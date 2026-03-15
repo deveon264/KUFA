@@ -51,7 +51,7 @@ export default function ChatScreen() {
     query: {
       enabled: !!convId && !!token,
       refetchInterval: 5000,
-    } as any,
+    },
   });
 
   const messages: ChatMessage[] = useMemo(() => {

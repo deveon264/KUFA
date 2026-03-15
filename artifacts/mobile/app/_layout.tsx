@@ -32,7 +32,7 @@ function getBaseUrl(): string {
 
 configureFetch({
   baseUrl: getBaseUrl(),
-  getAuthToken: () => AsyncStorage.getItem("token"),
+  getAuthToken: () => AsyncStorage.getItem("kufa_token"),
 });
 
 const queryClient = new QueryClient();

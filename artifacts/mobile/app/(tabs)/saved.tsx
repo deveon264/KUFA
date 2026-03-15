@@ -23,7 +23,7 @@ export default function SavedScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: listings = [], isLoading: loading, refetch } = useGetSavedListings({
-    query: { enabled: !!token } as any,
+    query: { enabled: !!token },
   });
 
   useFocusEffect(

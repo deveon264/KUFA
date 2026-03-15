@@ -24,7 +24,7 @@ export default function MessagesScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: conversations = [], isLoading: loading, refetch } = useGetConversations({
-    query: { enabled: !!token } as any,
+    query: { enabled: !!token },
   });
 
   useFocusEffect(
@@ -85,6 +85,8 @@ export default function MessagesScreen() {
                 pathname: "/chat/[id]",
                 params: {
                   id: item.id.toString(),
+                  receiverId: item.otherUser?.id?.toString() ?? "",
+                  listingId: item.listingId?.toString() ?? "",
                   otherUserName: item.otherUser?.name ?? "",
                   listingTitle: item.listingTitle ?? "",
                 },

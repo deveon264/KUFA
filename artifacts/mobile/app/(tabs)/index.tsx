@@ -52,7 +52,7 @@ export default function HomeScreen() {
 
   const { data: nearbyData, refetch: refetchNearby } = useGetListings(
     userLocation ? { lat: userLocation.lat, lng: userLocation.lng, radius: 25, limit: 6 } : undefined,
-    { query: { enabled: !!userLocation } as any },
+    { query: { enabled: !!userLocation } },
   );
 
   const featuredListings = featuredData?.listings ?? [];

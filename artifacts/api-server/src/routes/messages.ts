@@ -127,6 +127,14 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
 
     let convId = conversationId;
 
+    if (convId) {
+      const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+      if (!existingConv || (existingConv.buyerId !== req.userId && existingConv.sellerId !== req.userId)) {
+        res.status(403).json({ error: "Not authorized for this conversation" });
+        return;
+      }
+    }
+
     if (!convId) {
       const existing = await db
         .select()

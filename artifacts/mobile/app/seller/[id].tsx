@@ -25,12 +25,12 @@ export default function SellerScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: seller, isLoading: sellerLoading } = useGetUserById(sellerId, {
-    query: { enabled: sellerId > 0 } as any,
+    query: { enabled: sellerId > 0 },
   });
 
   const { data: listingsData, isLoading: listingsLoading } = useGetListings(
     { userId: sellerId },
-    { query: { enabled: sellerId > 0 } as any },
+    { query: { enabled: sellerId > 0 } },
   );
 
   const listings = listingsData?.listings ?? [];

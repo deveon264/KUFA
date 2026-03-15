@@ -38,13 +38,13 @@ export default function ListingDetailScreen() {
   const { data: listing, isLoading: loading } = useGetListingById(listingId, {
     query: {
       enabled: listingId > 0,
-      select: (data: any) => {
+      select: (data) => {
         if (data.isSaved !== undefined && saved !== data.isSaved) {
           setSaved(data.isSaved);
         }
         return data;
       },
-    } as any,
+    },
   });
 
   const saveMutation = useSaveListing();
