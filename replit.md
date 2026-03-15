@@ -62,10 +62,10 @@ artifacts-monorepo/
   - Saved: Saved listings grid (auth required)
   - Messages: Conversations list with unread badges (auth required)
   - Profile: User stats, menu items, auth prompt for unauthenticated users
-  - Listing Detail: Image slider, price, seller card, WhatsApp/Call/Message actions
+  - Listing Detail: Image slider, price, seller card, in-app Message button
   - Auth: Login/Register modal with form validation
   - Post: Create listing with image picker, category/condition chips, city selector
-  - Chat: Inverted message list, real-time polling (5s), send/receive messages
+  - Chat: Inverted message list, real-time polling (5s), send/receive messages, image/file/location sharing
   - Seller Profile: Seller info + their listings
 
 ### API Endpoints

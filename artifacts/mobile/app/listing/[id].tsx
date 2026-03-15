@@ -7,7 +7,6 @@ import {
   Pressable,
   Dimensions,
   Platform,
-  Linking,
   ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
@@ -68,18 +67,6 @@ export default function ListingDetailScreen() {
     } catch (e) {
       console.error("Failed to toggle save:", e);
     }
-  };
-
-  const handleWhatsApp = () => {
-    if (!listing) return;
-    const phone = (listing.contactPhone ?? "").replace(/\D/g, "");
-    const message = `Hi, I'm interested in your listing "${listing.title}" on KUFA.`;
-    Linking.openURL(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
-  };
-
-  const handleCall = () => {
-    if (!listing) return;
-    Linking.openURL(`tel:${listing.contactPhone}`);
   };
 
   const handleMessage = () => {
@@ -270,14 +257,6 @@ export default function ListingDetailScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
-        <Pressable style={styles.actionButton} onPress={handleWhatsApp}>
-          <Feather name="message-square" size={20} color={Colors.dark.primary} />
-          <Text style={styles.actionText}>WhatsApp</Text>
-        </Pressable>
-        <Pressable style={styles.actionButton} onPress={handleCall}>
-          <Feather name="phone" size={20} color={Colors.dark.primary} />
-          <Text style={styles.actionText}>Call</Text>
-        </Pressable>
         <Pressable style={styles.messageButton} onPress={handleMessage}>
           <Feather name="send" size={18} color={Colors.dark.background} />
           <Text style={styles.messageButtonText}>Message</Text>
@@ -509,21 +488,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.tabBar,
     borderTopWidth: 1,
     borderTopColor: Colors.dark.border,
-  },
-  actionButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.dark.primary,
-  },
-  actionText: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
   },
   messageButton: {
     flex: 1,

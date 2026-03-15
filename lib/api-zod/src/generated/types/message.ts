@@ -11,5 +11,9 @@ export interface Message {
   conversationId: number;
   senderId: number;
   text: string;
+  imageUrl?: string | null;
+  locationLat?: string | null;
+  locationLng?: string | null;
+  locationName?: string | null;
   createdAt: Date;
 }

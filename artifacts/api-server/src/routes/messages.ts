@@ -107,6 +107,10 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
         conversationId: m.conversationId,
         senderId: m.senderId,
         text: m.text,
+        imageUrl: m.imageUrl || null,
+        locationLat: m.locationLat || null,
+        locationLng: m.locationLng || null,
+        locationName: m.locationName || null,
         createdAt: m.createdAt.toISOString(),
       }))
     );
@@ -118,7 +122,7 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
 
 router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const { conversationId, receiverId, listingId, text } = req.body;
+    const { conversationId, receiverId, listingId, text, imageUrl, locationLat, locationLng, locationName } = req.body;
 
     if (!receiverId || !listingId || !text) {
       res.status(400).json({ error: "receiverId, listingId, and text are required" });
@@ -170,6 +174,10 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       conversationId: convId,
       senderId: req.userId!,
       text,
+      imageUrl: imageUrl || null,
+      locationLat: locationLat || null,
+      locationLng: locationLng || null,
+      locationName: locationName || null,
     }).returning();
 
     res.status(201).json({
@@ -177,6 +185,10 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       conversationId: message.conversationId,
       senderId: message.senderId,
       text: message.text,
+      imageUrl: message.imageUrl || null,
+      locationLat: message.locationLat || null,
+      locationLng: message.locationLng || null,
+      locationName: message.locationName || null,
       createdAt: message.createdAt.toISOString(),
     });
   } catch (error) {

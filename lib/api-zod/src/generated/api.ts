@@ -92,7 +92,7 @@ export const UpdateMyProfileBody = zod.object({
   name: zod.string().optional(),
   phone: zod.string().optional(),
   city: zod.string().optional(),
-  profilePhoto: zod.string().optional(),
+  profilePhoto: zod.string().nullish(),
 });
 
 export const UpdateMyProfileResponse = zod.object({
@@ -404,6 +404,10 @@ export const GetMessagesResponseItem = zod.object({
   conversationId: zod.number(),
   senderId: zod.number(),
   text: zod.string(),
+  imageUrl: zod.string().nullish(),
+  locationLat: zod.string().nullish(),
+  locationLng: zod.string().nullish(),
+  locationName: zod.string().nullish(),
   createdAt: zod.date(),
 });
 export const GetMessagesResponse = zod.array(GetMessagesResponseItem);
@@ -416,6 +420,10 @@ export const SendMessageBody = zod.object({
   receiverId: zod.number(),
   listingId: zod.number(),
   text: zod.string(),
+  imageUrl: zod.string().optional(),
+  locationLat: zod.string().optional(),
+  locationLng: zod.string().optional(),
+  locationName: zod.string().optional(),
 });
 
 /**

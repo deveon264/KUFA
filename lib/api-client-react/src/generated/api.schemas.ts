@@ -71,7 +71,7 @@ export interface UpdateProfileRequest {
   name?: string;
   phone?: string;
   city?: string;
-  profilePhoto?: string;
+  profilePhoto?: string | null;
 }
 
 export interface Category {
@@ -203,6 +203,10 @@ export interface Message {
   conversationId: number;
   senderId: number;
   text: string;
+  imageUrl?: string | null;
+  locationLat?: string | null;
+  locationLng?: string | null;
+  locationName?: string | null;
   createdAt: string;
 }
 
@@ -211,6 +215,10 @@ export interface SendMessageRequest {
   receiverId: number;
   listingId: number;
   text: string;
+  imageUrl?: string;
+  locationLat?: string;
+  locationLng?: string;
+  locationName?: string;
 }
 
 export interface CreateReportRequest {

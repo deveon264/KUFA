@@ -17,6 +17,10 @@ export const messagesTable = pgTable("messages", {
   conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id),
   senderId: integer("sender_id").notNull().references(() => usersTable.id),
   text: text("text").notNull(),
+  imageUrl: text("image_url"),
+  locationLat: text("location_lat"),
+  locationLng: text("location_lng"),
+  locationName: text("location_name"),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

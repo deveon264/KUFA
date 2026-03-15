@@ -10,5 +10,5 @@ export interface UpdateProfileRequest {
   name?: string;
   phone?: string;
   city?: string;
-  profilePhoto?: string;
+  profilePhoto?: string | null;
 }

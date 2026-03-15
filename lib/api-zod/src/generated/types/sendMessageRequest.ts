@@ -11,4 +11,8 @@ export interface SendMessageRequest {
   receiverId: number;
   listingId: number;
   text: string;
+  imageUrl?: string;
+  locationLat?: string;
+  locationLng?: string;
+  locationName?: string;
 }

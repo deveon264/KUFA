@@ -926,6 +926,18 @@ components:
           type: integer
         text:
           type: string
+        imageUrl:
+          type: string
+          nullable: true
+        locationLat:
+          type: string
+          nullable: true
+        locationLng:
+          type: string
+          nullable: true
+        locationName:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -946,6 +958,14 @@ components:
         listingId:
           type: integer
         text:
+          type: string
+        imageUrl:
+          type: string
+        locationLat:
+          type: string
+        locationLng:
+          type: string
+        locationName:
           type: string
       required:
         - receiverId

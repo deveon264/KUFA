@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,13 +8,25 @@ import {
   Pressable,
   Platform,
   ActivityIndicator,
+  Alert,
+  Linking,
 } from "react-native";
+import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useGetMessages, useSendMessage, getGetMessagesQueryKey } from "@workspace/api-client-react";
+import {
+  useGetMessages,
+  useSendMessage,
+  useGetConversations,
+  getGetMessagesQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
+import * as Location from "expo-location";
+import * as FileSystem from "expo-file-system";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -24,6 +36,10 @@ interface ChatMessage {
   conversationId: number;
   senderId: number;
   text: string;
+  imageUrl?: string | null;
+  locationLat?: string | null;
+  locationLng?: string | null;
+  locationName?: string | null;
   createdAt: string;
 }
 
@@ -42,10 +58,29 @@ export default function ChatScreen() {
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [convId, setConvId] = useState<number | null>(id === "new" ? null : parseInt(id));
-  const [pendingMessages, setPendingMessages] = useState<ChatMessage[]>([]);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  const { data: conversations } = useGetConversations({
+    query: {
+      enabled: id === "new" && !convId && !!token && !!receiverId && !!listingId,
+    },
+  });
+
+  useEffect(() => {
+    if (id === "new" && !convId && conversations && Array.isArray(conversations)) {
+      const rId = parseInt(receiverId || "0");
+      const lId = parseInt(listingId || "0");
+      const existing = (conversations as any[]).find(
+        (c: any) => c.listingId === lId && c.otherUser?.id === rId
+      );
+      if (existing) {
+        setConvId(existing.id);
+      }
+    }
+  }, [id, convId, conversations, receiverId, listingId]);
 
   const { data: fetchedMessages = [], isLoading: loading } = useGetMessages(convId ?? 0, {
     query: {
@@ -56,17 +91,15 @@ export default function ChatScreen() {
 
   const messages: ChatMessage[] = useMemo(() => {
     const serverMsgs = (fetchedMessages as ChatMessage[]).slice().reverse();
-    const serverIds = new Set(serverMsgs.map((m) => m.id));
-    const unsyncedPending = pendingMessages.filter((m) => !serverIds.has(m.id));
-    return [...unsyncedPending, ...serverMsgs];
-  }, [fetchedMessages, pendingMessages]);
+    return serverMsgs;
+  }, [fetchedMessages]);
 
   const sendMessageMutation = useSendMessage();
 
-  const sendMessage = useCallback(async () => {
-    if (!newMessage.trim() || !token) return;
-    const messageText = newMessage.trim();
-    setNewMessage("");
+  const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string }) => {
+    const messageText = (overrides?.text ?? newMessage).trim();
+    if (!messageText || !token) return;
+    if (!overrides) setNewMessage("");
     setSending(true);
 
     try {
@@ -75,38 +108,178 @@ export default function ChatScreen() {
         receiverId: number;
         listingId: number;
         conversationId?: number;
+        imageUrl?: string;
+        locationLat?: string;
+        locationLng?: string;
+        locationName?: string;
       } = {
         text: messageText,
         receiverId: parseInt(receiverId || "0"),
         listingId: parseInt(listingId || "0"),
       };
       if (convId) body.conversationId = convId;
+      if (overrides?.imageUrl) body.imageUrl = overrides.imageUrl;
+      if (overrides?.locationLat) body.locationLat = overrides.locationLat;
+      if (overrides?.locationLng) body.locationLng = overrides.locationLng;
+      if (overrides?.locationName) body.locationName = overrides.locationName;
 
       const data = await sendMessageMutation.mutateAsync({ data: body });
       const msg = data as ChatMessage;
       if (!convId && msg.conversationId) {
         setConvId(msg.conversationId);
       }
-      setPendingMessages((prev) => [msg, ...prev]);
 
       if (msg.conversationId) {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
       }
     } catch (e) {
       console.error("Failed to send message:", e);
-      setNewMessage(messageText);
+      if (!overrides) setNewMessage(messageText);
     } finally {
       setSending(false);
     }
   }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient]);
+
+  const handlePickImage = useCallback(async () => {
+    setShowAttachMenu(false);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.7,
+        base64: true,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        let base64Data = asset.base64;
+        if (!base64Data && asset.uri) {
+          base64Data = await FileSystem.readAsStringAsync(asset.uri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        }
+        if (base64Data) {
+          const imageUrl = `data:image/jpeg;base64,${base64Data}`;
+          await sendMessage({ text: "📷 Photo", imageUrl });
+        }
+      }
+    } catch (e) {
+      console.error("Image pick error:", e);
+      Alert.alert("Error", "Failed to pick image");
+    }
+  }, [sendMessage]);
+
+  const handlePickFile = useCallback(async () => {
+    setShowAttachMenu(false);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "*/*",
+        copyToCacheDirectory: true,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const file = result.assets[0];
+        await sendMessage({ text: `📎 File: ${file.name}` });
+      }
+    } catch (e) {
+      console.error("File pick error:", e);
+      Alert.alert("Error", "Failed to pick file");
+    }
+  }, [sendMessage]);
+
+  const handleShareLocation = useCallback(async () => {
+    setShowAttachMenu(false);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Denied", "Location permission is required to share your location.");
+        return;
+      }
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const lat = location.coords.latitude.toString();
+      const lng = location.coords.longitude.toString();
+
+      let locationName = "My Location";
+      try {
+        const [place] = await Location.reverseGeocodeAsync({
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+        });
+        if (place) {
+          const parts = [place.name, place.city, place.region].filter(Boolean);
+          if (parts.length > 0) locationName = parts.join(", ");
+        }
+      } catch {}
+
+      await sendMessage({
+        text: `📍 ${locationName}`,
+        locationLat: lat,
+        locationLng: lng,
+        locationName,
+      });
+    } catch (e) {
+      console.error("Location error:", e);
+      Alert.alert("Error", "Failed to get location");
+    }
+  }, [sendMessage]);
 
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   };
 
+  const openMap = (lat: string, lng: string) => {
+    const url = Platform.select({
+      ios: `maps:0,0?q=${lat},${lng}`,
+      android: `geo:${lat},${lng}?q=${lat},${lng}`,
+      default: `https://maps.google.com/?q=${lat},${lng}`,
+    });
+    Linking.openURL(url!);
+  };
+
   const renderMessage = ({ item }: { item: ChatMessage }) => {
     const isMe = item.senderId === user?.id;
+
+    if (item.locationLat && item.locationLng) {
+      return (
+        <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
+          <Pressable
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
+            onPress={() => openMap(item.locationLat!, item.locationLng!)}
+          >
+            <View style={styles.locationContainer}>
+              <View style={styles.locationIcon}>
+                <Feather name="map-pin" size={20} color={Colors.dark.primary} />
+              </View>
+              <Text style={[styles.locationName, isMe && { color: Colors.dark.background }]}>
+                {item.locationName || "Shared Location"}
+              </Text>
+              <Text style={[styles.locationTap, isMe && { color: "rgba(10,26,20,0.5)" }]}>
+                Tap to open in Maps
+              </Text>
+            </View>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
+              {formatTime(item.createdAt)}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (item.imageUrl) {
+      return (
+        <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
+          <View style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}>
+            <Image
+              source={{ uri: item.imageUrl }}
+              style={styles.messageImage}
+              contentFit="cover"
+            />
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
+              {formatTime(item.createdAt)}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
         <View style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}>
@@ -162,7 +335,36 @@ export default function ChatScreen() {
         />
       )}
 
+      {showAttachMenu && (
+        <View style={styles.attachMenu}>
+          <Pressable style={styles.attachOption} onPress={handlePickImage}>
+            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(74,222,128,0.15)" }]}>
+              <Feather name="image" size={20} color={Colors.dark.primary} />
+            </View>
+            <Text style={styles.attachLabel}>Photo</Text>
+          </Pressable>
+          <Pressable style={styles.attachOption} onPress={handlePickFile}>
+            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(96,165,250,0.15)" }]}>
+              <Feather name="file" size={20} color="#60A5FA" />
+            </View>
+            <Text style={styles.attachLabel}>File</Text>
+          </Pressable>
+          <Pressable style={styles.attachOption} onPress={handleShareLocation}>
+            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(251,146,60,0.15)" }]}>
+              <Feather name="map-pin" size={20} color="#FB923C" />
+            </View>
+            <Text style={styles.attachLabel}>Location</Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={[styles.inputBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
+        <Pressable
+          style={styles.attachButton}
+          onPress={() => setShowAttachMenu(!showAttachMenu)}
+        >
+          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={Colors.dark.primary} />
+        </Pressable>
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.input}
@@ -171,11 +373,12 @@ export default function ChatScreen() {
             placeholder="Type a message..."
             placeholderTextColor={Colors.dark.textMuted}
             multiline
+            onFocus={() => setShowAttachMenu(false)}
           />
         </View>
         <Pressable
           style={[styles.sendButton, (!newMessage.trim() || sending) && styles.sendDisabled]}
-          onPress={sendMessage}
+          onPress={() => sendMessage()}
           disabled={!newMessage.trim() || sending}
         >
           <Feather name="send" size={18} color={Colors.dark.background} />
@@ -269,6 +472,35 @@ const styles = StyleSheet.create({
   myMessageTime: {
     color: "rgba(10,26,20,0.6)",
   },
+  messageImage: {
+    width: 200,
+    height: 200,
+    borderRadius: 14,
+  },
+  locationContainer: {
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+  },
+  locationIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(74,222,128,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  locationName: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.text,
+    textAlign: "center",
+  },
+  locationTap: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+  },
   emptyChat: {
     alignItems: "center",
     gap: 8,
@@ -280,14 +512,48 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
   },
+  attachMenu: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 24,
+    backgroundColor: Colors.dark.tabBar,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+    justifyContent: "center",
+  },
+  attachOption: {
+    alignItems: "center",
+    gap: 6,
+  },
+  attachIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  attachLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.textSecondary,
+  },
   inputBar: {
     flexDirection: "row",
     padding: 12,
-    gap: 10,
+    gap: 8,
     borderTopWidth: 1,
     borderTopColor: Colors.dark.border,
     backgroundColor: Colors.dark.tabBar,
     alignItems: "flex-end",
+  },
+  attachButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.dark.surface,
   },
   inputContainer: {
     flex: 1,
