@@ -1,0 +1,278 @@
+You are an expert mobile app engineer, marketplace architect, and UI/UX designer.
+
+Build a scalable marketplace mobile application called **KUFA**.
+
+KUFA is a Namibian marketplace similar to OLX and Facebook Marketplace where users can buy and sell items or advertise services.
+
+The app must be optimized for mobile devices, low bandwidth networks, and mid-range Android phones.
+
+Use React Native with Expo for the frontend and Node.js + Express for the backend.
+
+Use MongoDB or PostgreSQL for the database.
+
+The project must run directly inside Replit.
+
+-------------------------------------
+
+APP BRANDING
+
+App name: KUFA
+Meaning: “Take” in Oshikwanyama.
+
+Design theme:
+
+• dark modern UI
+• green gradient color scheme
+• minimal design
+• smooth animations
+
+Use the provided KUFA logo as:
+
+• app icon
+• splash screen
+
+-------------------------------------
+
+CORE PURPOSE
+
+KUFA allows users to:
+
+• list items for sale
+• offer services
+• browse listings
+• search items
+• contact sellers
+
+The app must support thousands of listings.
+
+-------------------------------------
+
+AUTHENTICATION
+
+Users must be able to:
+
+• sign up
+• login
+• logout
+• reset password
+
+Optional:
+
+• Google login
+
+-------------------------------------
+
+USER PROFILE
+
+Profiles include:
+
+• profile photo
+• name
+• phone
+• location
+• join date
+• seller rating
+• listings posted
+
+-------------------------------------
+
+LISTING SYSTEM
+
+Users can create listings with:
+
+• title
+• description
+• price
+• category
+• condition
+• location
+• multiple images
+• optional video
+• contact phone
+
+Listings show:
+
+• images
+• price
+• title
+• location
+• seller name
+• date posted
+
+-------------------------------------
+
+CATEGORIES
+
+Electronics
+Vehicles
+Property
+Furniture
+Phones
+Clothing
+Home appliances
+Services
+Jobs
+Other
+
+-------------------------------------
+
+SEARCH SYSTEM
+
+Users must be able to:
+
+• search by keyword
+• filter by category
+• filter by location
+• filter by price
+• sort by newest
+• sort by price
+
+-------------------------------------
+
+LOCATION BASED BROWSING
+
+Implement GPS location detection.
+
+Show:
+
+• Items near the user
+• Distance from seller
+• City based listings
+
+Include filters:
+
+5km
+10km
+25km
+50km
+
+Allow manual city selection.
+
+-------------------------------------
+
+HOME SCREEN
+
+Include:
+
+• search bar
+• category grid
+• featured listings
+• newest listings
+• items near you
+
+-------------------------------------
+
+LISTING DETAILS PAGE
+
+Display:
+
+• image slider
+• price
+• description
+• seller info
+• location
+• posting date
+
+Buttons:
+
+• WhatsApp seller
+• Call seller
+• Message seller
+• Save item
+
+-------------------------------------
+
+POST LISTING PAGE
+
+Users can:
+
+• upload multiple images
+• add description
+• select category
+• set price
+• set location
+
+Include image compression.
+
+-------------------------------------
+
+MESSAGING SYSTEM
+
+Include in-app messaging.
+
+Users can:
+
+• send messages
+• receive notifications
+• see timestamps
+
+-------------------------------------
+
+SAVED ITEMS
+
+Users can save listings and view later.
+
+-------------------------------------
+
+SELLER VERIFICATION
+
+Allow sellers to verify accounts.
+
+Show verified badge.
+
+-------------------------------------
+
+ADMIN PANEL
+
+Admin must be able to:
+
+• remove listings
+• manage users
+• manage categories
+• review reports
+
+-------------------------------------
+
+MONETIZATION FEATURES
+
+Include optional features:
+
+• boosted listings
+• featured listings
+
+-------------------------------------
+
+DATABASE STRUCTURE
+
+Create tables/collections for:
+
+Users
+Listings
+Categories
+Messages
+SavedListings
+Reports
+BoostedListings
+
+-------------------------------------
+
+PERFORMANCE
+
+Optimize for:
+
+• low bandwidth
+• fast image loading
+• smooth scrolling
+
+-------------------------------------
+
+OUTPUT
+
+Generate:
+
+• full project structure
+• frontend code
+• backend code
+• database schema
+• instructions to run on Replit
+• instructions to deploy to Google Play and Apple App Store
