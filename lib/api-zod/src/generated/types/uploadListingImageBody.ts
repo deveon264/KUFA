@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type UploadListingImageBody = {
-  image?: Blob;
-};
+export interface UploadListingImageBody {
+  imageBase64: string;
+  fileName?: string;
+}

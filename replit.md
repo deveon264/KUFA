@@ -142,6 +142,16 @@ Generated Zod schemas from the OpenAPI spec. Used by `api-server` for response v
 
 Generated React Query hooks and fetch client from the OpenAPI spec.
 
+- **All mobile screens now use React Query hooks** instead of direct `fetch` calls:
+  - Home, Search, Saved, Messages: `useGetListings`, `useGetCategories`, `useGetConversations`, `useGetSavedListings`
+  - Listing Detail: `useGetListingById`, `useSaveListing`, `useUnsaveListing`
+  - Post: `useGetCategories`, `useCreateListing`
+  - Chat: `useGetMessages` (with 5s `refetchInterval`), `useSendMessage` (with deduped optimistic updates via `useQueryClient`)
+  - Seller Profile: `useGetUserById`, `useGetListings`
+- `configureFetch()` must be called at app startup (in `_layout.tsx`) with `baseUrl` and `getAuthToken`
+- Mutation hooks use `{ data: body }` wrapper pattern (orval convention)
+- Query options use `{ query: { enabled, ... } }` nesting
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

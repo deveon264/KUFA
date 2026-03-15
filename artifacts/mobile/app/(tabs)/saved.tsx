@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -11,71 +11,31 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
+import { useGetSavedListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
-
-interface ListingSeller {
-  id: number;
-  name: string;
-  isVerified: boolean;
-  profilePhoto?: string | null;
-  rating?: number | null;
-}
-
-interface SavedListing {
-  id: number;
-  title: string;
-  price: number;
-  city: string;
-  images: string[];
-  isFeatured: boolean;
-  distance?: number | null;
-  seller: ListingSeller;
-  createdAt: string;
-}
 
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [listings, setListings] = useState<SavedListing[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const fetchSaved = useCallback(async () => {
-    if (!token) {
-      setListings([]);
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch(`${API_BASE}/saved`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data: SavedListing[] = await res.json();
-        setListings(data);
-      }
-    } catch (e) {
-      console.error("Failed to load saved:", e);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const { data: listings = [], isLoading: loading, refetch } = useGetSavedListings({
+    query: { enabled: !!token } as any,
+  });
 
   useFocusEffect(
     useCallback(() => {
-      fetchSaved();
-    }, [fetchSaved])
+      if (token) refetch();
+    }, [token, refetch])
   );
 
+  const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchSaved();
+    await refetch();
     setRefreshing(false);
   };
 

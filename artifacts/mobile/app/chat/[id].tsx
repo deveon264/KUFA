@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,12 +13,13 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useGetMessages, useSendMessage, getGetMessagesQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 
-interface Message {
+interface ChatMessage {
   id: number;
   conversationId: number;
   senderId: number;
@@ -37,42 +38,32 @@ export default function ChatScreen() {
     }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const queryClient = useQueryClient();
   const [newMessage, setNewMessage] = useState("");
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [convId, setConvId] = useState<number | null>(id === "new" ? null : parseInt(id));
+  const [pendingMessages, setPendingMessages] = useState<ChatMessage[]>([]);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const fetchMessages = useCallback(async () => {
-    if (!convId || !token) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch(`${API_BASE}/messages/${convId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setMessages(data.reverse());
-      }
-    } catch (e) {
-      console.error("Failed to load messages:", e);
-    } finally {
-      setLoading(false);
-    }
-  }, [convId, token]);
+  const { data: fetchedMessages = [], isLoading: loading } = useGetMessages(convId ?? 0, {
+    query: {
+      enabled: !!convId && !!token,
+      refetchInterval: 5000,
+    } as any,
+  });
 
-  useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 5000);
-    return () => clearInterval(interval);
-  }, [fetchMessages]);
+  const messages: ChatMessage[] = useMemo(() => {
+    const serverMsgs = (fetchedMessages as ChatMessage[]).slice().reverse();
+    const serverIds = new Set(serverMsgs.map((m) => m.id));
+    const unsyncedPending = pendingMessages.filter((m) => !serverIds.has(m.id));
+    return [...unsyncedPending, ...serverMsgs];
+  }, [fetchedMessages, pendingMessages]);
 
-  const sendMessage = async () => {
+  const sendMessageMutation = useSendMessage();
+
+  const sendMessage = useCallback(async () => {
     if (!newMessage.trim() || !token) return;
     const messageText = newMessage.trim();
     setNewMessage("");
@@ -91,34 +82,30 @@ export default function ChatScreen() {
       };
       if (convId) body.conversationId = convId;
 
-      const res = await fetch(`${API_BASE}/messages/send`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
-      });
-
-      const data = await res.json();
-      if (!convId && data.conversationId) {
-        setConvId(data.conversationId);
+      const data = await sendMessageMutation.mutateAsync({ data: body });
+      const msg = data as ChatMessage;
+      if (!convId && msg.conversationId) {
+        setConvId(msg.conversationId);
       }
-      setMessages((prev) => [data, ...prev]);
+      setPendingMessages((prev) => [msg, ...prev]);
+
+      if (msg.conversationId) {
+        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
+      }
     } catch (e) {
       console.error("Failed to send message:", e);
       setNewMessage(messageText);
     } finally {
       setSending(false);
     }
-  };
+  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient]);
 
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   };
 
-  const renderMessage = ({ item }: { item: Message }) => {
+  const renderMessage = ({ item }: { item: ChatMessage }) => {
     const isMe = item.senderId === user?.id;
     return (
       <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,70 +13,34 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useGetConversations } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
-
-interface Conversation {
-  id: number;
-  listingId: number;
-  listingTitle: string;
-  listingImage: string | null;
-  otherUser: {
-    id: number;
-    name: string;
-    profilePhoto: string | null;
-    isVerified: boolean;
-  };
-  lastMessage: string | null;
-  lastMessageAt: string | null;
-  unreadCount: number;
-}
 
 export default function MessagesScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const fetchConversations = useCallback(async () => {
-    if (!token) {
-      setConversations([]);
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch(`${API_BASE}/messages/conversations`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setConversations(data);
-      }
-    } catch (e) {
-      console.error("Failed to load conversations:", e);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const { data: conversations = [], isLoading: loading, refetch } = useGetConversations({
+    query: { enabled: !!token } as any,
+  });
 
   useFocusEffect(
     useCallback(() => {
-      fetchConversations();
-    }, [fetchConversations])
+      if (token) refetch();
+    }, [token, refetch])
   );
 
+  const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchConversations();
+    await refetch();
     setRefreshing(false);
   };
 
-  const timeAgo = (dateStr: string | null) => {
+  const timeAgo = (dateStr: string | null | undefined) => {
     if (!dateStr) return "";
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60000);
@@ -121,21 +85,21 @@ export default function MessagesScreen() {
                 pathname: "/chat/[id]",
                 params: {
                   id: item.id.toString(),
-                  otherUserName: item.otherUser.name,
-                  listingTitle: item.listingTitle,
+                  otherUserName: item.otherUser?.name ?? "",
+                  listingTitle: item.listingTitle ?? "",
                 },
               })
             }
           >
             <View style={styles.avatarContainer}>
-              {item.otherUser.profilePhoto ? (
+              {item.otherUser?.profilePhoto ? (
                 <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
               ) : (
                 <View style={styles.avatarPlaceholder}>
                   <Feather name="user" size={20} color={Colors.dark.textMuted} />
                 </View>
               )}
-              {item.unreadCount > 0 && (
+              {(item.unreadCount ?? 0) > 0 && (
                 <View style={styles.unreadBadge}>
                   <Text style={styles.unreadText}>{item.unreadCount}</Text>
                 </View>
@@ -144,8 +108,8 @@ export default function MessagesScreen() {
             <View style={styles.conversationInfo}>
               <View style={styles.conversationTop}>
                 <Text style={styles.userName} numberOfLines={1}>
-                  {item.otherUser.name}
-                  {item.otherUser.isVerified && " "}
+                  {item.otherUser?.name ?? "User"}
+                  {item.otherUser?.isVerified && " "}
                 </Text>
                 <Text style={styles.timeText}>{timeAgo(item.lastMessageAt)}</Text>
               </View>
@@ -154,7 +118,7 @@ export default function MessagesScreen() {
               </Text>
               {item.lastMessage && (
                 <Text
-                  style={[styles.lastMessage, item.unreadCount > 0 && styles.unreadMessage]}
+                  style={[styles.lastMessage, (item.unreadCount ?? 0) > 0 && styles.unreadMessage]}
                   numberOfLines={1}
                 >
                   {item.lastMessage}

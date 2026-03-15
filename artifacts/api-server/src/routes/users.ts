@@ -67,7 +67,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
 
 router.get("/users/:id", async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id)).limit(1);
     if (!user) {
       res.status(404).json({ error: "User not found" });
@@ -79,8 +79,6 @@ router.get("/users/:id", async (req, res) => {
     res.json({
       id: user.id,
       name: user.name,
-      email: user.email,
-      phone: user.phone,
       city: user.city,
       profilePhoto: user.profilePhoto,
       isVerified: user.isVerified,

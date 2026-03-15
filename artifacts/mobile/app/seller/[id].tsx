@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import {
   StyleSheet,
   Text,
@@ -12,75 +12,29 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useGetUserById, useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
-import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
-
-interface SellerUser {
-  id: number;
-  name: string;
-  email: string;
-  phone: string;
-  city?: string;
-  profilePhoto?: string | null;
-  isVerified: boolean;
-  rating?: number | null;
-  listingsCount: number;
-  createdAt: string;
-}
-
-interface SellerListing {
-  id: number;
-  title: string;
-  price: number;
-  city: string;
-  images: string[];
-  isFeatured: boolean;
-  distance?: number | null;
-  seller: { id: number; name: string; isVerified: boolean; profilePhoto?: string | null; rating?: number | null };
-  createdAt: string;
-}
 
 export default function SellerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
-  const [seller, setSeller] = useState<SellerUser | null>(null);
-  const [listings, setListings] = useState<SellerListing[]>([]);
-  const [loading, setLoading] = useState(true);
+  const sellerId = parseInt(id || "0");
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  useEffect(() => {
-    fetchSeller();
-  }, [id]);
+  const { data: seller, isLoading: sellerLoading } = useGetUserById(sellerId, {
+    query: { enabled: sellerId > 0 } as any,
+  });
 
-  const fetchSeller = async () => {
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
+  const { data: listingsData, isLoading: listingsLoading } = useGetListings(
+    { userId: sellerId },
+    { query: { enabled: sellerId > 0 } as any },
+  );
 
-      const [userRes, listingsRes] = await Promise.all([
-        fetch(`${API_BASE}/users/${id}`),
-        fetch(`${API_BASE}/listings?userId=${id}`, { headers }),
-      ]);
-
-      if (!userRes.ok) throw new Error("Seller not found");
-      const userData = await userRes.json();
-      setSeller(userData);
-
-      if (listingsRes.ok) {
-        const listingsData = await listingsRes.json();
-        setListings(listingsData.listings || []);
-      }
-    } catch (e) {
-      console.error("Failed to load seller:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const listings = listingsData?.listings ?? [];
+  const loading = sellerLoading || listingsLoading;
 
   if (loading) {
     return (

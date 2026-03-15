@@ -14,7 +14,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KeyboardAwareScrollViewCompat } from "react-native-keyboard-controller";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -75,7 +75,7 @@ export default function AuthScreen() {
         <Feather name="x" size={24} color={Colors.dark.text} />
       </Pressable>
 
-      <KeyboardAwareScrollViewCompat
+      <KeyboardAwareScrollView
         bottomOffset={30}
         style={styles.scroll}
         contentContainerStyle={[
@@ -218,7 +218,7 @@ export default function AuthScreen() {
             </Text>
           </Pressable>
         </View>
-      </KeyboardAwareScrollViewCompat>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

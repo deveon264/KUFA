@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -16,51 +16,15 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
+import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { ListingCard } from "@/components/ListingCard";
 
 const { width } = Dimensions.get("window");
-
-interface Category {
-  id: number;
-  name: string;
-  icon: string;
-  listingsCount: number;
-}
-
-interface ListingSeller {
-  id: number;
-  name: string;
-  isVerified: boolean;
-  profilePhoto?: string | null;
-  rating?: number | null;
-}
-
-interface ListingItem {
-  id: number;
-  title: string;
-  price: number;
-  city: string;
-  images: string[];
-  isFeatured: boolean;
-  isBoosted: boolean;
-  isSaved: boolean;
-  distance?: number | null;
-  seller: ListingSeller;
-  createdAt: string;
-  categoryName: string;
-  description: string;
-  categoryId: number;
-  condition: string;
-  contactPhone: string;
-  lat?: number | null;
-  lng?: number | null;
-}
 
 interface UserLocation {
   lat: number;
@@ -71,16 +35,29 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [search, setSearch] = useState("");
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [featuredListings, setFeaturedListings] = useState<ListingItem[]>([]);
-  const [newestListings, setNewestListings] = useState<ListingItem[]>([]);
-  const [nearbyListings, setNearbyListings] = useState<ListingItem[]>([]);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const { data: categories = [] } = useGetCategories();
+
+  const { data: featuredData, refetch: refetchFeatured } = useGetListings(
+    { featured: true, limit: 6 },
+  );
+
+  const { data: newestData, refetch: refetchNewest, isLoading: loading } = useGetListings(
+    { sort: "newest" as const, limit: 10 },
+  );
+
+  const { data: nearbyData, refetch: refetchNearby } = useGetListings(
+    userLocation ? { lat: userLocation.lat, lng: userLocation.lng, radius: 25, limit: 6 } : undefined,
+    { query: { enabled: !!userLocation } as any },
+  );
+
+  const featuredListings = featuredData?.listings ?? [];
+  const newestListings = newestData?.listings ?? [];
+  const nearbyListings = nearbyData?.listings ?? [];
 
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
@@ -88,80 +65,22 @@ export default function HomeScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === "granted") {
         const loc = await Location.getCurrentPositionAsync({});
-        const coords: UserLocation = {
+        setUserLocation({
           lat: loc.coords.latitude,
           lng: loc.coords.longitude,
-        };
-        setUserLocation(coords);
-        return coords;
+        });
       }
     } catch (e) {
       console.error("Location error:", e);
     } finally {
       setLocationLoading(false);
     }
-    return null;
   }, []);
 
-  const fetchNearby = useCallback(async (coords: UserLocation) => {
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(
-        `${API_BASE}/listings?lat=${coords.lat}&lng=${coords.lng}&radius=25&limit=6`,
-        { headers }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setNearbyListings(data.listings || []);
-      }
-    } catch (e) {
-      console.error("Failed to load nearby:", e);
-    }
-  }, [token]);
-
-  const fetchData = useCallback(async () => {
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const [catRes, featuredRes, newestRes] = await Promise.all([
-        fetch(`${API_BASE}/categories`),
-        fetch(`${API_BASE}/listings?featured=true&limit=6`, { headers }),
-        fetch(`${API_BASE}/listings?sort=newest&limit=10`, { headers }),
-      ]);
-
-      if (catRes.ok) {
-        setCategories(await catRes.json());
-      }
-      if (featuredRes.ok) {
-        const featuredData = await featuredRes.json();
-        setFeaturedListings(featuredData.listings || []);
-      }
-      if (newestRes.ok) {
-        const newestData = await newestRes.json();
-        setNewestListings(newestData.listings || []);
-      }
-    } catch (e) {
-      console.error("Failed to load home data:", e);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    fetchData();
-    requestLocation().then((coords) => {
-      if (coords) fetchNearby(coords);
-    });
-  }, [fetchData, requestLocation, fetchNearby]);
-
+  const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchData();
-    if (userLocation) {
-      await fetchNearby(userLocation);
-    }
+    await Promise.all([refetchFeatured(), refetchNewest(), ...(userLocation ? [refetchNearby()] : [])]);
     setRefreshing(false);
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,7 +8,6 @@ import {
   Dimensions,
   Platform,
   Linking,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
@@ -16,44 +15,18 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
 
 const { width } = Dimensions.get("window");
 
-interface Listing {
-  id: number;
-  title: string;
-  description: string;
-  price: number;
-  categoryName: string;
-  condition: string;
-  city: string;
-  images: string[];
-  contactPhone: string;
-  isFeatured: boolean;
-  isBoosted: boolean;
-  isSaved: boolean;
-  seller: {
-    id: number;
-    name: string;
-    profilePhoto: string | null;
-    isVerified: boolean;
-    rating: number | null;
-  };
-  createdAt: string;
-  distance: number | null;
-}
-
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [currentImage, setCurrentImage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -61,25 +34,21 @@ export default function ListingDetailScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  useEffect(() => {
-    fetchListing();
-  }, [id]);
+  const listingId = parseInt(id || "0");
+  const { data: listing, isLoading: loading } = useGetListingById(listingId, {
+    query: {
+      enabled: listingId > 0,
+      select: (data: any) => {
+        if (data.isSaved !== undefined && saved !== data.isSaved) {
+          setSaved(data.isSaved);
+        }
+        return data;
+      },
+    } as any,
+  });
 
-  const fetchListing = async () => {
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await fetch(`${API_BASE}/listings/${id}`, { headers });
-      const data = await res.json();
-      setListing(data);
-      setSaved(data.isSaved);
-    } catch (e) {
-      console.error("Failed to load listing:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const saveMutation = useSaveListing();
+  const unsaveMutation = useUnsaveListing();
 
   const toggleSave = async () => {
     if (!token) {
@@ -90,11 +59,11 @@ export default function ListingDetailScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     try {
-      const method = saved ? "DELETE" : "POST";
-      await fetch(`${API_BASE}/saved/${id}`, {
-        method,
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      if (saved) {
+        await unsaveMutation.mutateAsync({ listingId });
+      } else {
+        await saveMutation.mutateAsync({ listingId });
+      }
       setSaved(!saved);
     } catch (e) {
       console.error("Failed to toggle save:", e);
@@ -103,7 +72,7 @@ export default function ListingDetailScreen() {
 
   const handleWhatsApp = () => {
     if (!listing) return;
-    const phone = listing.contactPhone.replace(/\D/g, "");
+    const phone = (listing.contactPhone ?? "").replace(/\D/g, "");
     const message = `Hi, I'm interested in your listing "${listing.title}" on KUFA.`;
     Linking.openURL(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
   };
@@ -158,6 +127,8 @@ export default function ListingDetailScreen() {
     });
   };
 
+  const images = listing.images ?? [];
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -175,8 +146,8 @@ export default function ListingDetailScreen() {
               setCurrentImage(idx);
             }}
           >
-            {listing.images.length > 0 ? (
-              listing.images.map((img, i) => (
+            {images.length > 0 ? (
+              images.map((img, i) => (
                 <Image key={i} source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
               ))
             ) : (
@@ -198,15 +169,15 @@ export default function ListingDetailScreen() {
             onPress={toggleSave}
           >
             <Feather
-              name={saved ? "heart" : "heart"}
+              name="heart"
               size={22}
               color={saved ? Colors.dark.error : Colors.dark.text}
             />
           </Pressable>
 
-          {listing.images.length > 1 && (
+          {images.length > 1 && (
             <View style={styles.pagination}>
-              {listing.images.map((_, i) => (
+              {images.map((_, i) => (
                 <View
                   key={i}
                   style={[styles.dot, currentImage === i && styles.dotActive]}
@@ -248,7 +219,7 @@ export default function ListingDetailScreen() {
             <View style={styles.infoCard}>
               <Text style={styles.infoLabel}>Condition</Text>
               <Text style={styles.infoValue}>
-                {CONDITION_LABELS[listing.condition] || listing.condition}
+                {CONDITION_LABELS[listing.condition ?? ""] || listing.condition}
               </Text>
             </View>
           </View>
@@ -285,7 +256,7 @@ export default function ListingDetailScreen() {
                     </View>
                   )}
                 </View>
-                {listing.seller.rating && (
+                {listing.seller.rating != null && (
                   <View style={styles.ratingRow}>
                     <Feather name="star" size={12} color={Colors.dark.warning} />
                     <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)}</Text>

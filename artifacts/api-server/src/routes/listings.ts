@@ -175,7 +175,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
 
 router.get("/listings/:id", optionalAuth, async (req: AuthRequest, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
     if (!listing) {
       res.status(404).json({ error: "Listing not found" });
@@ -258,7 +258,7 @@ router.post("/listings/upload-image", authMiddleware, async (req: AuthRequest, r
 
 router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
 
     if (!existing) {
@@ -296,7 +296,7 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
 
 router.delete("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
 
     if (!existing) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -15,47 +15,13 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
+import { useGetCategories, useGetListings } from "@workspace/api-client-react";
+import type { GetListingsParams } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
-import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
 import { NAMIBIAN_CITIES, CONDITION_LABELS, RADIUS_OPTIONS } from "@/constants/categories";
-
-interface ListingSeller {
-  id: number;
-  name: string;
-  isVerified: boolean;
-  profilePhoto?: string | null;
-  rating?: number | null;
-}
-
-interface ListingItem {
-  id: number;
-  title: string;
-  price: number;
-  city: string;
-  images: string[];
-  isFeatured: boolean;
-  isBoosted: boolean;
-  isSaved: boolean;
-  distance?: number | null;
-  seller: ListingSeller;
-  createdAt: string;
-  categoryName: string;
-  description: string;
-  categoryId: number;
-  condition: string;
-  contactPhone: string;
-}
-
-interface Category {
-  id: number;
-  name: string;
-  icon: string;
-  listingsCount: number;
-}
 
 type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
@@ -69,14 +35,9 @@ export default function SearchScreen() {
     lng?: string;
     radius?: string;
   }>();
-  const { token } = useAuth();
 
   const [search, setSearch] = useState(params.q || "");
-  const [listings, setListings] = useState<ListingItem[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
 
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(
     params.categoryId ? parseInt(params.categoryId) : undefined
@@ -101,26 +62,43 @@ export default function SearchScreen() {
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
+  const { data: categories = [] } = useGetCategories();
 
-  useEffect(() => {
-    setPage(1);
-    fetchListings(1);
-  }, [search, selectedCategory, selectedCity, selectedCondition, sortBy, minPrice, maxPrice, nearbyMode, radius]);
-
-  const fetchCategories = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/categories`);
-      if (res.ok) {
-        const data = await res.json();
-        setCategories(data);
-      }
-    } catch (e) {
-      console.error("Failed to load categories:", e);
+  const queryParams = useMemo((): GetListingsParams => {
+    const p: GetListingsParams = {
+      page,
+      limit: 20,
+      sort: (sortBy === "distance" ? "newest" : sortBy) as GetListingsParams["sort"],
+    };
+    if (search) p.search = search;
+    if (selectedCategory) p.categoryId = selectedCategory;
+    if (selectedCity) p.city = selectedCity;
+    if (selectedCondition) p.condition = selectedCondition;
+    if (minPrice) p.minPrice = parseInt(minPrice);
+    if (maxPrice) p.maxPrice = parseInt(maxPrice);
+    if (nearbyMode && userLat !== null && userLng !== null) {
+      p.lat = userLat;
+      p.lng = userLng;
+      p.radius = radius;
     }
-  };
+    return p;
+  }, [search, selectedCategory, selectedCity, selectedCondition, minPrice, maxPrice, sortBy, page, nearbyMode, userLat, userLng, radius]);
+
+  const { data, isLoading: loading } = useGetListings(queryParams);
+
+  const listings = useMemo(() => {
+    const items = data?.listings ?? [];
+    if (sortBy === "distance" && nearbyMode) {
+      return [...items].sort((a, b) => {
+        if (a.distance === null || a.distance === undefined) return 1;
+        if (b.distance === null || b.distance === undefined) return -1;
+        return (a.distance ?? 0) - (b.distance ?? 0);
+      });
+    }
+    return items;
+  }, [data?.listings, sortBy, nearbyMode]);
+
+  const totalPages = data?.totalPages ?? 1;
 
   const enableNearbyMode = async () => {
     try {
@@ -137,69 +115,15 @@ export default function SearchScreen() {
     }
   };
 
-  const fetchListings = useCallback(
-    async (pageNum: number) => {
-      setLoading(true);
-      try {
-        const headers: Record<string, string> = {};
-        if (token) headers.Authorization = `Bearer ${token}`;
-
-        const queryParams = new URLSearchParams();
-        if (search) queryParams.set("search", search);
-        if (selectedCategory) queryParams.set("categoryId", selectedCategory.toString());
-        if (selectedCity) queryParams.set("city", selectedCity);
-        if (selectedCondition) queryParams.set("condition", selectedCondition);
-        if (minPrice) queryParams.set("minPrice", minPrice);
-        if (maxPrice) queryParams.set("maxPrice", maxPrice);
-        if (nearbyMode && userLat !== null && userLng !== null) {
-          queryParams.set("lat", userLat.toString());
-          queryParams.set("lng", userLng.toString());
-          queryParams.set("radius", radius.toString());
-        }
-        queryParams.set("sort", sortBy === "distance" ? "newest" : sortBy);
-        queryParams.set("page", pageNum.toString());
-        queryParams.set("limit", "20");
-
-        const res = await fetch(`${API_BASE}/listings?${queryParams}`, { headers });
-        if (!res.ok) throw new Error("Failed to fetch listings");
-        const data = await res.json();
-
-        let fetchedListings: ListingItem[] = data.listings || [];
-        if (sortBy === "distance" && nearbyMode) {
-          fetchedListings = fetchedListings.sort((a: ListingItem, b: ListingItem) => {
-            if (a.distance === null) return 1;
-            if (b.distance === null) return -1;
-            return (a.distance ?? 0) - (b.distance ?? 0);
-          });
-        }
-
-        if (pageNum === 1) {
-          setListings(fetchedListings);
-        } else {
-          setListings((prev) => [...prev, ...fetchedListings]);
-        }
-        setTotalPages(data.totalPages || 1);
-      } catch (e) {
-        console.error("Search failed:", e);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [search, selectedCategory, selectedCity, selectedCondition, minPrice, maxPrice, sortBy, token, nearbyMode, userLat, userLng, radius]
-  );
-
   const loadMore = () => {
     if (page < totalPages && !loading) {
-      const nextPage = page + 1;
-      setPage(nextPage);
-      fetchListings(nextPage);
+      setPage((p) => p + 1);
     }
   };
 
   const applyFilters = () => {
     setShowFilters(false);
     setPage(1);
-    fetchListings(1);
   };
 
   const clearFilters = () => {
@@ -226,7 +150,7 @@ export default function SearchScreen() {
           <Pressable
             key={s.key}
             style={[styles.chip, sortBy === s.key && styles.chipActive]}
-            onPress={() => setSortBy(s.key)}
+            onPress={() => { setSortBy(s.key); setPage(1); }}
           >
             <Text style={[styles.chipText, sortBy === s.key && styles.chipTextActive]}>
               {s.label}
@@ -251,11 +175,8 @@ export default function SearchScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
         <SearchBar
           value={search}
-          onChangeText={setSearch}
-          onSubmit={() => {
-            setPage(1);
-            fetchListings(1);
-          }}
+          onChangeText={(text) => { setSearch(text); setPage(1); }}
+          onSubmit={() => setPage(1)}
           onFilterPress={() => setShowFilters(true)}
           placeholder="Search listings..."
         />

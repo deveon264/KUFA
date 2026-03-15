@@ -6,6 +6,17 @@ export type ErrorType<T = unknown> = ApiError<T>;
 
 export type BodyType<T> = T;
 
+interface FetchConfig {
+  baseUrl: string;
+  getAuthToken?: () => string | null | Promise<string | null>;
+}
+
+let _config: FetchConfig = { baseUrl: "" };
+
+export function configureFetch(config: Partial<FetchConfig>): void {
+  _config = { ..._config, ...config };
+}
+
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
@@ -297,9 +308,21 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  const requestInfo = { method, url: resolveUrl(input) };
+  if (_config.getAuthToken && !headers.has("authorization")) {
+    const token = await _config.getAuthToken();
+    if (token) {
+      headers.set("authorization", `Bearer ${token}`);
+    }
+  }
 
-  const response = await fetch(input, { ...init, method, headers });
+  let resolvedUrl = resolveUrl(input);
+  if (_config.baseUrl && resolvedUrl.startsWith("/")) {
+    resolvedUrl = `${_config.baseUrl}${resolvedUrl}`;
+  }
+
+  const requestInfo = { method, url: resolvedUrl };
+
+  const response = await fetch(resolvedUrl, { ...init, method, headers });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

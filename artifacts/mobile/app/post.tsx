@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -15,27 +15,22 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import { useGetCategories, useCreateListing, CreateListingRequestCondition } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
-
-interface Category {
-  id: number;
-  name: string;
-  icon: string;
-}
 
 export default function PostScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { data: categories = [] } = useGetCategories();
+  const createListingMutation = useCreateListing();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [condition, setCondition] = useState("good");
+  const [condition, setCondition] = useState<CreateListingRequestCondition>(CreateListingRequestCondition.good);
   const [city, setCity] = useState("");
   const [phone, setPhone] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -44,20 +39,6 @@ export default function PostScreen() {
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/categories`);
-      const data = await res.json();
-      setCategories(data);
-    } catch (e) {
-      console.error("Failed to load categories:", e);
-    }
-  };
 
   const pickImages = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -85,13 +66,8 @@ export default function PostScreen() {
 
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/listings`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      await createListingMutation.mutateAsync({
+        data: {
           title,
           description,
           price: parseFloat(price),
@@ -100,14 +76,8 @@ export default function PostScreen() {
           city,
           images,
           contactPhone: phone,
-        }),
+        },
       });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to create listing");
-      }
-
       router.back();
     } catch (e: unknown) {
       const errorMessage = e instanceof Error ? e.message : "Failed to post listing";
@@ -213,7 +183,7 @@ export default function PostScreen() {
                 <Pressable
                   key={key}
                   style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => setCondition(key)}
+                  onPress={() => setCondition(key as CreateListingRequestCondition)}
                 >
                   <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
                     {label}

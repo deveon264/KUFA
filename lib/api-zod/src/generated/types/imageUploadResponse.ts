@@ -8,4 +8,5 @@
 
 export interface ImageUploadResponse {
   url: string;
+  fileName?: string;
 }

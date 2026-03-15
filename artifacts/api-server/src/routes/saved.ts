@@ -59,7 +59,7 @@ router.get("/saved", authMiddleware, async (req: AuthRequest, res) => {
 
 router.post("/saved/:listingId", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const listingId = parseInt(req.params.listingId);
+    const listingId = parseInt(req.params.listingId as string);
     const existing = await db
       .select()
       .from(savedListingsTable)
@@ -85,7 +85,7 @@ router.post("/saved/:listingId", authMiddleware, async (req: AuthRequest, res) =
 
 router.delete("/saved/:listingId", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const listingId = parseInt(req.params.listingId);
+    const listingId = parseInt(req.params.listingId as string);
     await db
       .delete(savedListingsTable)
       .where(and(eq(savedListingsTable.userId, req.userId!), eq(savedListingsTable.listingId, listingId)));

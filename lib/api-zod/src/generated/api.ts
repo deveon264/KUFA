@@ -63,6 +63,13 @@ export const ResetPasswordResponse = zod.object({
 });
 
 /**
+ * @summary Logout
+ */
+export const LogoutResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
  * @summary Get current user profile
  */
 export const GetMyProfileResponse = zod.object({
@@ -301,11 +308,13 @@ export const DeleteListingResponse = zod.object({
  * @summary Upload a listing image
  */
 export const UploadListingImageBody = zod.object({
-  image: zod.instanceof(File).optional(),
+  imageBase64: zod.string(),
+  fileName: zod.string().optional(),
 });
 
 export const UploadListingImageResponse = zod.object({
   url: zod.string(),
+  fileName: zod.string().optional(),
 });
 
 /**

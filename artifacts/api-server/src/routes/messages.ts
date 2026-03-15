@@ -76,7 +76,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
 
 router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const conversationId = parseInt(req.params.conversationId);
+    const conversationId = parseInt(req.params.conversationId as string);
 
     const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, conversationId)).limit(1);
     if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {

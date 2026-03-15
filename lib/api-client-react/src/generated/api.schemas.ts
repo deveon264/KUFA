@@ -163,8 +163,14 @@ export interface PaginatedListings {
   totalPages: number;
 }
 
+export interface UploadListingImageBody {
+  imageBase64: string;
+  fileName?: string;
+}
+
 export interface ImageUploadResponse {
   url: string;
+  fileName?: string;
 }
 
 export interface Conversation {
@@ -226,7 +232,3 @@ export const GetListingsSort = {
   price_asc: "price_asc",
   price_desc: "price_desc",
 } as const;
-
-export type UploadListingImageBody = {
-  image?: Blob;
-};
