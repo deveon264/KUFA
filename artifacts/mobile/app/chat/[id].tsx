@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import {
@@ -30,6 +30,7 @@ import * as FileSystem from "expo-file-system";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import ImageViewer from "@/components/ImageViewer";
 
 interface ChatMessage {
   id: number;
@@ -59,6 +60,7 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [convId, setConvId] = useState<number | null>(id === "new" ? null : parseInt(id));
   const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -184,40 +186,18 @@ export default function ChatScreen() {
     }
   }, [sendMessage]);
 
-  const handleShareLocation = useCallback(async () => {
+  const handleShareLocation = useCallback(() => {
     setShowAttachMenu(false);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert("Permission Denied", "Location permission is required to share your location.");
-        return;
-      }
-      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const lat = location.coords.latitude.toString();
-      const lng = location.coords.longitude.toString();
-
-      let locationName = "My Location";
-      try {
-        const [place] = await Location.reverseGeocodeAsync({
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-        });
-        if (place) {
-          const parts = [place.name, place.city, place.region].filter(Boolean);
-          if (parts.length > 0) locationName = parts.join(", ");
-        }
-      } catch {}
-
+    (globalThis as any).__locationPickerCallback = async (data: { lat: string; lng: string; name: string }) => {
+      (globalThis as any).__locationPickerCallback = null;
       await sendMessage({
-        text: `📍 ${locationName}`,
-        locationLat: lat,
-        locationLng: lng,
-        locationName,
+        text: `📍 ${data.name}`,
+        locationLat: data.lat,
+        locationLng: data.lng,
+        locationName: data.name,
       });
-    } catch (e) {
-      console.error("Location error:", e);
-      Alert.alert("Error", "Failed to get location");
-    }
+    };
+    router.push("/location-picker");
   }, [sendMessage]);
 
   const formatTime = (dateStr: string) => {
@@ -266,7 +246,10 @@ export default function ChatScreen() {
     if (item.imageUrl) {
       return (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
-          <View style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}>
+          <Pressable
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
+            onPress={() => setViewingImage(item.imageUrl!)}
+          >
             <Image
               source={{ uri: item.imageUrl }}
               style={styles.messageImage}
@@ -275,7 +258,7 @@ export default function ChatScreen() {
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
               {formatTime(item.createdAt)}
             </Text>
-          </View>
+          </Pressable>
         </View>
       );
     }
@@ -384,6 +367,12 @@ export default function ChatScreen() {
           <Feather name="send" size={18} color={Colors.dark.background} />
         </Pressable>
       </View>
+
+      <ImageViewer
+        visible={!!viewingImage}
+        imageUrl={viewingImage || ""}
+        onClose={() => setViewingImage(null)}
+      />
     </KeyboardAvoidingView>
   );
 }
