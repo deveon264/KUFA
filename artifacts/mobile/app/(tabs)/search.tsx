@@ -62,7 +62,8 @@ export default function SearchScreen() {
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const { data: categories = [] } = useGetCategories();
+  const { data: rawCategories } = useGetCategories();
+  const categories = rawCategories ?? [];
 
   const queryParams = useMemo((): GetListingsParams => {
     const p: GetListingsParams = {

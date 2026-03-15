@@ -24,7 +24,8 @@ import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 export default function PostScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const { data: categories = [] } = useGetCategories();
+  const { data: rawCategories } = useGetCategories();
+  const categories = rawCategories ?? [];
   const createListingMutation = useCreateListing();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
