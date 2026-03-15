@@ -8,6 +8,7 @@ import {
   Platform,
   TextInput,
   Alert,
+  ScrollView,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -102,27 +103,67 @@ export default function LocationPickerScreen() {
     router.back();
   };
 
+  const [searchResults, setSearchResults] = useState<Array<{ lat: number; lng: number; name: string }>>([]);
+  const [searching, setSearching] = useState(false);
+
   const handleSearch = useCallback(async () => {
     if (!searchText.trim()) return;
+    setSearching(true);
+    setSearchResults([]);
     try {
-      const results = await Location.geocodeAsync(searchText.trim());
-      if (results.length > 0) {
-        const { latitude, longitude } = results[0];
-        setSelectedLocation({ latitude, longitude });
-        setRegion({
-          latitude,
-          longitude,
-          latitudeDelta: 0.005,
-          longitudeDelta: 0.005,
-        });
-        await reverseGeocode(latitude, longitude);
+      const viewbox = selectedLocation
+        ? `&viewbox=${selectedLocation.longitude - 0.5},${selectedLocation.latitude - 0.5},${selectedLocation.longitude + 0.5},${selectedLocation.latitude + 0.5}&bounded=0`
+        : "";
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchText.trim())}&format=json&limit=5&addressdetails=1${viewbox}`,
+        { headers: { "User-Agent": "KUFA-App/1.0" } }
+      );
+      const data = await res.json();
+      if (data.length > 0) {
+        const results = data.map((item: any) => ({
+          lat: parseFloat(item.lat),
+          lng: parseFloat(item.lon),
+          name: item.display_name,
+        }));
+        setSearchResults(results);
       } else {
-        Alert.alert("Not Found", "Could not find that location. Try a different search.");
+        Alert.alert("Not Found", "No results found. Try a different search term.");
       }
     } catch (e) {
-      console.error("Geocode error:", e);
+      console.error("Search error:", e);
+      try {
+        const results = await Location.geocodeAsync(searchText.trim());
+        if (results.length > 0) {
+          const { latitude, longitude } = results[0];
+          await selectSearchResult(latitude, longitude);
+        } else {
+          Alert.alert("Not Found", "Could not find that location.");
+        }
+      } catch {
+        Alert.alert("Error", "Search failed. Please try again.");
+      }
+    } finally {
+      setSearching(false);
     }
-  }, [searchText]);
+  }, [searchText, selectedLocation]);
+
+  const selectSearchResult = async (lat: number, lng: number, name?: string) => {
+    setSelectedLocation({ latitude: lat, longitude: lng });
+    setRegion({
+      latitude: lat,
+      longitude: lng,
+      latitudeDelta: 0.005,
+      longitudeDelta: 0.005,
+    });
+    if (name) {
+      const shortName = name.split(",").slice(0, 3).join(",").trim();
+      setLocationName(shortName);
+    } else {
+      await reverseGeocode(lat, lng);
+    }
+    setSearchResults([]);
+    setSearchText("");
+  };
 
   const handleMyLocation = useCallback(async () => {
     try {
@@ -175,12 +216,36 @@ export default function LocationPickerScreen() {
           onSubmitEditing={handleSearch}
           returnKeyType="search"
         />
-        {searchText.length > 0 && (
-          <Pressable onPress={() => setSearchText("")}>
+        {searching && (
+          <ActivityIndicator size="small" color={Colors.dark.primary} />
+        )}
+        {!searching && searchText.length > 0 && (
+          <Pressable onPress={() => { setSearchText(""); setSearchResults([]); }}>
             <Feather name="x" size={18} color={Colors.dark.textMuted} />
           </Pressable>
         )}
       </View>
+
+      {searchResults.length > 0 && (
+        <View style={styles.searchResultsContainer}>
+          <ScrollView style={styles.searchResults} keyboardShouldPersistTaps="handled">
+            {searchResults.map((result, index) => (
+              <Pressable
+                key={index}
+                style={({ pressed }) => [styles.searchResultItem, pressed && { opacity: 0.7 }]}
+                onPress={() => selectSearchResult(result.lat, result.lng, result.name)}
+              >
+                <View style={styles.searchResultIcon}>
+                  <Feather name="map-pin" size={16} color={Colors.dark.primary} />
+                </View>
+                <Text style={styles.searchResultText} numberOfLines={2}>
+                  {result.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       <View style={styles.mapContainer}>
         <MapView
@@ -289,6 +354,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.dark.border,
     gap: 10,
+  },
+  searchResultsContainer: {
+    maxHeight: 200,
+    marginHorizontal: 12,
+    marginTop: -4,
+    backgroundColor: Colors.dark.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    overflow: "hidden",
+  },
+  searchResults: {
+    maxHeight: 200,
+  },
+  searchResultItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  searchResultIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(74,222,128,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchResultText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+    lineHeight: 18,
   },
   searchInput: {
     flex: 1,

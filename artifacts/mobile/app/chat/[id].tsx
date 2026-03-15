@@ -205,13 +205,27 @@ export default function ChatScreen() {
     return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   };
 
-  const openMap = (lat: string, lng: string) => {
-    const url = Platform.select({
-      ios: `maps:0,0?q=${lat},${lng}`,
-      android: `geo:${lat},${lng}?q=${lat},${lng}`,
-      default: `https://maps.google.com/?q=${lat},${lng}`,
-    });
-    Linking.openURL(url!);
+  const openMap = (lat: string, lng: string, name?: string | null) => {
+    const label = name ? encodeURIComponent(name) : `${lat},${lng}`;
+    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    const appleMapsUrl = `maps:0,0?q=${label}@${lat},${lng}`;
+    const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${label})`;
+
+    if (Platform.OS === "ios") {
+      Alert.alert("Open Location", "Choose how to view this location", [
+        { text: "Apple Maps", onPress: () => Linking.openURL(appleMapsUrl) },
+        { text: "Google Maps", onPress: () => Linking.openURL(googleMapsUrl) },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    } else if (Platform.OS === "android") {
+      Alert.alert("Open Location", "Choose how to view this location", [
+        { text: "Maps App", onPress: () => Linking.openURL(geoUrl) },
+        { text: "Google Maps (Browser)", onPress: () => Linking.openURL(googleMapsUrl) },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    } else {
+      Linking.openURL(googleMapsUrl);
+    }
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
@@ -222,7 +236,7 @@ export default function ChatScreen() {
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
-            onPress={() => openMap(item.locationLat!, item.locationLng!)}
+            onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
           >
             <View style={styles.locationContainer}>
               <View style={styles.locationIcon}>
