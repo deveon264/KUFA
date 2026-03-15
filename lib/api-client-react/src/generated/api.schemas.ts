@@ -53,6 +53,20 @@ export interface AuthResponse {
   user: User;
 }
 
+/**
+ * Public user profile (no PII like email/phone)
+ */
+export interface PublicUser {
+  id: number;
+  name: string;
+  city?: string;
+  profilePhoto?: string | null;
+  isVerified: boolean;
+  rating?: number | null;
+  listingsCount: number;
+  createdAt: string;
+}
+
 export interface UpdateProfileRequest {
   name?: string;
   phone?: string;

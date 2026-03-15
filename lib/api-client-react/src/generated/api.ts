@@ -31,6 +31,7 @@ import type {
   Message,
   MessageResponse,
   PaginatedListings,
+  PublicUser,
   RegisterRequest,
   ResetPasswordRequest,
   SendMessageRequest,
@@ -623,7 +624,8 @@ export const useUpdateMyProfile = <
 };
 
 /**
- * @summary Get user by ID
+ * Returns public profile info only (no email or phone).
+ * @summary Get public user profile by ID
  */
 export const getGetUserByIdUrl = (id: number) => {
   return `/api/users/${id}`;
@@ -632,8 +634,8 @@ export const getGetUserByIdUrl = (id: number) => {
 export const getUserById = async (
   id: number,
   options?: RequestInit,
-): Promise<User> => {
-  return customFetch<User>(getGetUserByIdUrl(id), {
+): Promise<PublicUser> => {
+  return customFetch<PublicUser>(getGetUserByIdUrl(id), {
     ...options,
     method: "GET",
   });
@@ -683,7 +685,7 @@ export type GetUserByIdQueryResult = NonNullable<
 export type GetUserByIdQueryError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Get user by ID
+ * @summary Get public user profile by ID
  */
 
 export function useGetUserById<

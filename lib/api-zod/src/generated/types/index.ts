@@ -23,6 +23,7 @@ export * from "./loginRequest";
 export * from "./message";
 export * from "./messageResponse";
 export * from "./paginatedListings";
+export * from "./publicUser";
 export * from "./registerRequest";
 export * from "./resetPasswordRequest";
 export * from "./sellerInfo";

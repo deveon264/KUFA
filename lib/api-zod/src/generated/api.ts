@@ -109,24 +109,25 @@ export const UpdateMyProfileResponse = zod.object({
 });
 
 /**
- * @summary Get user by ID
+ * Returns public profile info only (no email or phone).
+ * @summary Get public user profile by ID
  */
 export const GetUserByIdParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const GetUserByIdResponse = zod.object({
-  id: zod.number(),
-  name: zod.string(),
-  email: zod.string(),
-  phone: zod.string(),
-  city: zod.string().optional(),
-  profilePhoto: zod.string().nullish(),
-  isVerified: zod.boolean(),
-  rating: zod.number().nullish(),
-  listingsCount: zod.number(),
-  createdAt: zod.date(),
-});
+export const GetUserByIdResponse = zod
+  .object({
+    id: zod.number(),
+    name: zod.string(),
+    city: zod.string().optional(),
+    profilePhoto: zod.string().nullish(),
+    isVerified: zod.boolean(),
+    rating: zod.number().nullish(),
+    listingsCount: zod.number(),
+    createdAt: zod.date(),
+  })
+  .describe("Public user profile (no PII like email\/phone)");
 
 /**
  * @summary Get all categories

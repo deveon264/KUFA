@@ -160,7 +160,8 @@ paths:
     get:
       operationId: getUserById
       tags: [users]
-      summary: Get user by ID
+      summary: Get public user profile by ID
+      description: Returns public profile info only (no email or phone).
       parameters:
         - name: id
           in: path
@@ -169,11 +170,11 @@ paths:
             type: integer
       responses:
         "200":
-          description: User profile
+          description: Public user profile
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/PublicUser"
         "404":
           description: Not found
           content:
@@ -634,6 +635,36 @@ components:
         - name
         - email
         - phone
+        - isVerified
+        - listingsCount
+        - createdAt
+
+    PublicUser:
+      type: object
+      description: Public user profile (no PII like email/phone)
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+        profilePhoto:
+          type: string
+          nullable: true
+        isVerified:
+          type: boolean
+        rating:
+          type: number
+          nullable: true
+        listingsCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
         - isVerified
         - listingsCount
         - createdAt
