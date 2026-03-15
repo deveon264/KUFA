@@ -15,7 +15,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
-import { useGetCategories, useCreateListing, CreateListingRequestCondition } from "@workspace/api-client-react";
+import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -59,6 +59,21 @@ export default function PostScreen() {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const convertToBase64 = async (uri: string): Promise<string> => {
+    if (uri.startsWith("data:")) return uri.split(",")[1];
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        resolve(result.split(",")[1]);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  };
+
   const handleSubmit = async () => {
     if (!title || !description || !price || !categoryId || !city || !phone) {
       Alert.alert("Missing Fields", "Please fill in all required fields");
@@ -67,6 +82,13 @@ export default function PostScreen() {
 
     setLoading(true);
     try {
+      const uploadedUrls: string[] = [];
+      for (const uri of images) {
+        const base64 = await convertToBase64(uri);
+        const result = await uploadListingImage({ imageBase64: base64, fileName: `listing_${Date.now()}.jpg` });
+        uploadedUrls.push(result.url);
+      }
+
       await createListingMutation.mutateAsync({
         data: {
           title,
@@ -75,7 +97,7 @@ export default function PostScreen() {
           categoryId,
           condition,
           city,
-          images,
+          images: uploadedUrls,
           contactPhone: phone,
         },
       });

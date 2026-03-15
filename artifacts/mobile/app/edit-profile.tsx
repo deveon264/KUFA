@@ -71,7 +71,7 @@ export default function EditProfileScreen() {
         name: name.trim(),
         phone: phone.trim(),
         city,
-        profilePhoto: profilePhoto || null,
+        profilePhoto: profilePhoto || undefined,
       },
     });
   };

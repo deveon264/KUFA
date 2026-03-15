@@ -680,6 +680,7 @@ components:
           type: string
         profilePhoto:
           type: string
+          nullable: true
 
     Category:
       type: object
