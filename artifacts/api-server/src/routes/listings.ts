@@ -1,0 +1,273 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { listingsTable, usersTable, categoriesTable, savedListingsTable } from "@workspace/db/schema";
+import { eq, and, gte, lte, ilike, desc, asc, count, sql, or } from "drizzle-orm";
+import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+function formatListing(listing: any, category: any, seller: any, isSaved: boolean, userLat?: number, userLng?: number) {
+  let distance: number | null = null;
+  if (userLat && userLng && listing.lat && listing.lng) {
+    const R = 6371;
+    const dLat = ((listing.lat - userLat) * Math.PI) / 180;
+    const dLng = ((listing.lng - userLng) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((userLat * Math.PI) / 180) *
+        Math.cos((listing.lat * Math.PI) / 180) *
+        Math.sin(dLng / 2) *
+        Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    distance = Math.round(R * c * 10) / 10;
+  }
+
+  return {
+    id: listing.id,
+    title: listing.title,
+    description: listing.description,
+    price: listing.price,
+    categoryId: listing.categoryId,
+    categoryName: category?.name || "Other",
+    condition: listing.condition,
+    city: listing.city,
+    lat: listing.lat,
+    lng: listing.lng,
+    images: listing.images || [],
+    contactPhone: listing.contactPhone,
+    isFeatured: listing.isFeatured,
+    isBoosted: listing.isBoosted,
+    isSaved,
+    seller: {
+      id: seller.id,
+      name: seller.name,
+      profilePhoto: seller.profilePhoto,
+      isVerified: seller.isVerified,
+      rating: seller.rating,
+    },
+    createdAt: listing.createdAt.toISOString(),
+    distance,
+  };
+}
+
+router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
+  try {
+    const {
+      search,
+      categoryId,
+      minPrice,
+      maxPrice,
+      condition,
+      city,
+      lat,
+      lng,
+      radius,
+      sort,
+      page = "1",
+      limit = "20",
+      featured,
+      userId,
+    } = req.query;
+
+    const pageNum = parseInt(page as string) || 1;
+    const limitNum = Math.min(parseInt(limit as string) || 20, 50);
+    const offset = (pageNum - 1) * limitNum;
+
+    const conditions = [eq(listingsTable.isActive, true)];
+
+    if (search) {
+      conditions.push(
+        or(
+          ilike(listingsTable.title, `%${search}%`),
+          ilike(listingsTable.description, `%${search}%`)
+        )!
+      );
+    }
+    if (categoryId) conditions.push(eq(listingsTable.categoryId, parseInt(categoryId as string)));
+    if (minPrice) conditions.push(gte(listingsTable.price, parseFloat(minPrice as string)));
+    if (maxPrice) conditions.push(lte(listingsTable.price, parseFloat(maxPrice as string)));
+    if (condition) conditions.push(eq(listingsTable.condition, condition as string));
+    if (city) conditions.push(ilike(listingsTable.city, `%${city}%`));
+    if (featured === "true") conditions.push(eq(listingsTable.isFeatured, true));
+    if (userId) conditions.push(eq(listingsTable.userId, parseInt(userId as string)));
+
+    let orderBy: any = desc(listingsTable.createdAt);
+    if (sort === "price_asc") orderBy = asc(listingsTable.price);
+    else if (sort === "price_desc") orderBy = desc(listingsTable.price);
+
+    const whereClause = and(...conditions);
+
+    const [totalResult] = await db.select({ value: count() }).from(listingsTable).where(whereClause);
+    const listings = await db
+      .select()
+      .from(listingsTable)
+      .where(whereClause)
+      .orderBy(orderBy)
+      .limit(limitNum)
+      .offset(offset);
+
+    const userLat = lat ? parseFloat(lat as string) : undefined;
+    const userLng = lng ? parseFloat(lng as string) : undefined;
+    const radiusKm = radius ? parseFloat(radius as string) : undefined;
+
+    const formattedListings = await Promise.all(
+      listings.map(async (listing) => {
+        const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
+        const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+
+        let isSaved = false;
+        if (req.userId) {
+          const [saved] = await db
+            .select()
+            .from(savedListingsTable)
+            .where(and(eq(savedListingsTable.userId, req.userId), eq(savedListingsTable.listingId, listing.id)))
+            .limit(1);
+          isSaved = !!saved;
+        }
+
+        return formatListing(listing, category, seller, isSaved, userLat, userLng);
+      })
+    );
+
+    let filteredListings = formattedListings;
+    if (userLat && userLng && radiusKm) {
+      filteredListings = formattedListings.filter(
+        (l) => l.distance !== null && l.distance <= radiusKm
+      );
+    }
+
+    res.json({
+      listings: filteredListings,
+      total: totalResult.value,
+      page: pageNum,
+      totalPages: Math.ceil(totalResult.value / limitNum),
+    });
+  } catch (error) {
+    console.error("Get listings error:", error);
+    res.status(500).json({ error: "Failed to get listings" });
+  }
+});
+
+router.get("/listings/:id", optionalAuth, async (req: AuthRequest, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
+    if (!listing) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+
+    const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
+    const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+
+    let isSaved = false;
+    if (req.userId) {
+      const [saved] = await db
+        .select()
+        .from(savedListingsTable)
+        .where(and(eq(savedListingsTable.userId, req.userId), eq(savedListingsTable.listingId, listing.id)))
+        .limit(1);
+      isSaved = !!saved;
+    }
+
+    res.json(formatListing(listing, category, seller, isSaved));
+  } catch (error) {
+    console.error("Get listing error:", error);
+    res.status(500).json({ error: "Failed to get listing" });
+  }
+});
+
+router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone } = req.body;
+
+    if (!title || !description || price === undefined || !categoryId || !condition || !city || !images || !contactPhone) {
+      res.status(400).json({ error: "All required fields must be provided" });
+      return;
+    }
+
+    const [listing] = await db.insert(listingsTable).values({
+      title,
+      description,
+      price: parseFloat(price),
+      categoryId: parseInt(categoryId),
+      condition,
+      city,
+      lat: lat ? parseFloat(lat) : null,
+      lng: lng ? parseFloat(lng) : null,
+      images,
+      contactPhone,
+      userId: req.userId!,
+    }).returning();
+
+    const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
+    const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+
+    res.status(201).json(formatListing(listing, category, seller, false));
+  } catch (error) {
+    console.error("Create listing error:", error);
+    res.status(500).json({ error: "Failed to create listing" });
+  }
+});
+
+router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+    if (existing.userId !== req.userId) {
+      res.status(403).json({ error: "Not authorized to update this listing" });
+      return;
+    }
+
+    const updateData: Record<string, unknown> = {};
+    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone } = req.body;
+    if (title) updateData.title = title;
+    if (description) updateData.description = description;
+    if (price !== undefined) updateData.price = parseFloat(price);
+    if (categoryId) updateData.categoryId = parseInt(categoryId);
+    if (condition) updateData.condition = condition;
+    if (city) updateData.city = city;
+    if (lat !== undefined) updateData.lat = lat ? parseFloat(lat) : null;
+    if (lng !== undefined) updateData.lng = lng ? parseFloat(lng) : null;
+    if (images) updateData.images = images;
+    if (contactPhone) updateData.contactPhone = contactPhone;
+
+    const [listing] = await db.update(listingsTable).set(updateData).where(eq(listingsTable.id, id)).returning();
+    const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
+    const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+
+    res.json(formatListing(listing, category, seller, false));
+  } catch (error) {
+    console.error("Update listing error:", error);
+    res.status(500).json({ error: "Failed to update listing" });
+  }
+});
+
+router.delete("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+    if (existing.userId !== req.userId) {
+      res.status(403).json({ error: "Not authorized to delete this listing" });
+      return;
+    }
+
+    await db.update(listingsTable).set({ isActive: false }).where(eq(listingsTable.id, id));
+    res.json({ message: "Listing deleted" });
+  } catch (error) {
+    console.error("Delete listing error:", error);
+    res.status(500).json({ error: "Failed to delete listing" });
+  }
+});
+
+export default router;

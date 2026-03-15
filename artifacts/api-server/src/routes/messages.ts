@@ -1,0 +1,180 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { conversationsTable, messagesTable, usersTable, listingsTable } from "@workspace/db/schema";
+import { eq, and, or, desc } from "drizzle-orm";
+import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const conversations = await db
+      .select()
+      .from(conversationsTable)
+      .where(
+        or(
+          eq(conversationsTable.buyerId, req.userId!),
+          eq(conversationsTable.sellerId, req.userId!)
+        )
+      );
+
+    const result = await Promise.all(
+      conversations.map(async (conv) => {
+        const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+        const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
+        const [otherUser] = await db.select().from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
+
+        const messages = await db
+          .select()
+          .from(messagesTable)
+          .where(eq(messagesTable.conversationId, conv.id))
+          .orderBy(desc(messagesTable.createdAt))
+          .limit(1);
+
+        const unreadMessages = await db
+          .select()
+          .from(messagesTable)
+          .where(
+            and(
+              eq(messagesTable.conversationId, conv.id),
+              eq(messagesTable.isRead, false),
+              eq(messagesTable.senderId, otherUserId)
+            )
+          );
+
+        return {
+          id: conv.id,
+          listingId: conv.listingId,
+          listingTitle: listing?.title || "Deleted listing",
+          listingImage: listing?.images?.[0] || null,
+          otherUser: {
+            id: otherUser.id,
+            name: otherUser.name,
+            profilePhoto: otherUser.profilePhoto,
+            isVerified: otherUser.isVerified,
+            rating: otherUser.rating,
+          },
+          lastMessage: messages[0]?.text || null,
+          lastMessageAt: messages[0]?.createdAt?.toISOString() || null,
+          unreadCount: unreadMessages.length,
+        };
+      })
+    );
+
+    result.sort((a, b) => {
+      if (!a.lastMessageAt) return 1;
+      if (!b.lastMessageAt) return -1;
+      return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error("Get conversations error:", error);
+    res.status(500).json({ error: "Failed to get conversations" });
+  }
+});
+
+router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const conversationId = parseInt(req.params.conversationId);
+
+    const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, conversationId)).limit(1);
+    if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
+      res.status(404).json({ error: "Conversation not found" });
+      return;
+    }
+
+    const messages = await db
+      .select()
+      .from(messagesTable)
+      .where(eq(messagesTable.conversationId, conversationId))
+      .orderBy(messagesTable.createdAt);
+
+    await db
+      .update(messagesTable)
+      .set({ isRead: true })
+      .where(
+        and(
+          eq(messagesTable.conversationId, conversationId),
+          eq(messagesTable.isRead, false),
+          eq(messagesTable.senderId, conv.buyerId === req.userId ? conv.sellerId : conv.buyerId)
+        )
+      );
+
+    res.json(
+      messages.map((m) => ({
+        id: m.id,
+        conversationId: m.conversationId,
+        senderId: m.senderId,
+        text: m.text,
+        createdAt: m.createdAt.toISOString(),
+      }))
+    );
+  } catch (error) {
+    console.error("Get messages error:", error);
+    res.status(500).json({ error: "Failed to get messages" });
+  }
+});
+
+router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { conversationId, receiverId, listingId, text } = req.body;
+
+    if (!receiverId || !listingId || !text) {
+      res.status(400).json({ error: "receiverId, listingId, and text are required" });
+      return;
+    }
+
+    let convId = conversationId;
+
+    if (!convId) {
+      const existing = await db
+        .select()
+        .from(conversationsTable)
+        .where(
+          and(
+            eq(conversationsTable.listingId, listingId),
+            or(
+              and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, receiverId)),
+              and(eq(conversationsTable.buyerId, receiverId), eq(conversationsTable.sellerId, req.userId!))
+            )
+          )
+        )
+        .limit(1);
+
+      if (existing.length > 0) {
+        convId = existing[0].id;
+      } else {
+        const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+        const sellerId = listing?.userId || receiverId;
+        const buyerId = sellerId === req.userId ? receiverId : req.userId!;
+
+        const [newConv] = await db.insert(conversationsTable).values({
+          listingId,
+          buyerId,
+          sellerId,
+        }).returning();
+        convId = newConv.id;
+      }
+    }
+
+    const [message] = await db.insert(messagesTable).values({
+      conversationId: convId,
+      senderId: req.userId!,
+      text,
+    }).returning();
+
+    res.status(201).json({
+      id: message.id,
+      conversationId: message.conversationId,
+      senderId: message.senderId,
+      text: message.text,
+      createdAt: message.createdAt.toISOString(),
+    });
+  } catch (error) {
+    console.error("Send message error:", error);
+    res.status(500).json({ error: "Failed to send message" });
+  }
+});
+
+export default router;

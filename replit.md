@@ -12,6 +12,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
+- **Mobile**: Expo (React Native) — web preview
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
@@ -21,19 +22,70 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server (port 8080)
+│   └── mobile/             # Expo (React Native) marketplace app
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
+├── scripts/                # Utility scripts
+├── pnpm-workspace.yaml     # pnpm workspace config
+├── tsconfig.base.json      # Shared TS options
 ├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+└── package.json            # Root package
 ```
+
+## KUFA Marketplace App
+
+**KUFA** is a Namibian buy/sell/services marketplace mobile app modeled after OLX and Facebook Marketplace.
+
+### Theme & Branding
+- Dark green gradient: background `#0A1A14`, primary `#4ADE80`, surface `#122A1F`
+- Logo at `artifacts/mobile/assets/images/icon.png`
+- Namibian Dollar (N$) currency formatting
+
+### Backend (artifacts/api-server)
+- **Auth**: JWT-based (bcryptjs + jsonwebtoken), register/login/reset password
+- **Middleware**: `src/middlewares/auth.ts` — JWT verification, attaches `req.userId`
+- **Routes**: auth, users, categories, listings (CRUD+search+filter), saved, messages/conversations, reports
+- **Database tables**: users, categories, listings, conversations, messages, saved_listings, reports, boosted_listings
+- **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
+
+### Mobile App (artifacts/mobile)
+- **Navigation**: 5-tab layout (Home, Search, Saved, Messages, Profile) via expo-router
+- **Auth**: Context-based (`context/AuthContext.tsx`), stored in AsyncStorage
+- **API Base**: `constants/api.ts` uses `EXPO_PUBLIC_DOMAIN` env var
+- **Screens**:
+  - Home: Logo, search bar, categories grid, featured listings, latest listings
+  - Search: Full-text search, sort chips, filter modal (category, city, condition)
+  - Saved: Saved listings grid (auth required)
+  - Messages: Conversations list with unread badges (auth required)
+  - Profile: User stats, menu items, auth prompt for unauthenticated users
+  - Listing Detail: Image slider, price, seller card, WhatsApp/Call/Message actions
+  - Auth: Login/Register modal with form validation
+  - Post: Create listing with image picker, category/condition chips, city selector
+  - Chat: Inverted message list, real-time polling (5s), send/receive messages
+  - Seller Profile: Seller info + their listings
+
+### API Endpoints
+- `POST /api/auth/register` — register with name, email, password, phone, city
+- `POST /api/auth/login` — login, returns JWT + user
+- `GET /api/categories` — list all categories
+- `GET /api/listings` — search/filter listings (query: search, categoryId, city, condition, sort, page)
+- `GET /api/listings/:id` — single listing detail
+- `POST /api/listings` — create listing (auth required)
+- `PUT /api/listings/:id` — update listing (auth required, owner only)
+- `DELETE /api/listings/:id` — delete listing (auth required, owner only)
+- `GET /api/saved` — list saved items (auth required)
+- `POST /api/saved/:listingId` — save item (auth required)
+- `DELETE /api/saved/:listingId` — unsave item (auth required)
+- `GET /api/messages/conversations` — list conversations (auth required)
+- `GET /api/messages/:conversationId` — get messages (auth required)
+- `POST /api/messages/send` — send message (auth required)
+- `GET /api/users/:id` — get user profile
+- `GET /api/users/me` — get authenticated user profile
+- `POST /api/reports` — report a listing (auth required)
 
 ## TypeScript & Composite Projects
 
@@ -56,11 +108,10 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
+- Routes: `src/routes/index.ts` mounts sub-routers
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
 
 ### `lib/db` (`@workspace/db`)
 
@@ -68,8 +119,8 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
+- Schema tables: users, categories, listings, conversations, messages, savedListings, reports, boostedListings
+- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
 
 Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
@@ -85,11 +136,11 @@ Run codegen: `pnpm --filter @workspace/api-spec run codegen`
 
 ### `lib/api-zod` (`@workspace/api-zod`)
 
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
+Generated Zod schemas from the OpenAPI spec. Used by `api-server` for response validation.
 
 ### `lib/api-client-react` (`@workspace/api-client-react`)
 
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
+Generated React Query hooks and fetch client from the OpenAPI spec.
 
 ### `scripts` (`@workspace/scripts`)
 

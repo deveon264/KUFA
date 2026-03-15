@@ -1,0 +1,454 @@
+import React, { useState, useEffect } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  Pressable,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
+import { Image } from "expo-image";
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+
+import Colors from "@/constants/colors";
+import { API_BASE } from "@/constants/api";
+import { useAuth } from "@/context/AuthContext";
+import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+
+interface Category {
+  id: number;
+  name: string;
+  icon: string;
+}
+
+export default function PostScreen() {
+  const insets = useSafeAreaInsets();
+  const { token } = useAuth();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [condition, setCondition] = useState("good");
+  const [city, setCity] = useState("");
+  const [phone, setPhone] = useState("");
+  const [images, setImages] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showCities, setShowCities] = useState(false);
+
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/categories`);
+      const data = await res.json();
+      setCategories(data);
+    } catch (e) {
+      console.error("Failed to load categories:", e);
+    }
+  };
+
+  const pickImages = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsMultipleSelection: true,
+      quality: 0.7,
+      selectionLimit: 5,
+    });
+
+    if (!result.canceled) {
+      const newImages = result.assets.map((a) => a.uri);
+      setImages((prev) => [...prev, ...newImages].slice(0, 5));
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async () => {
+    if (!title || !description || !price || !categoryId || !city || !phone) {
+      Alert.alert("Missing Fields", "Please fill in all required fields");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/listings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title,
+          description,
+          price: parseFloat(price),
+          categoryId,
+          condition,
+          city,
+          images,
+          contactPhone: phone,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to create listing");
+      }
+
+      router.back();
+    } catch (e: any) {
+      Alert.alert("Error", e.message || "Failed to post listing");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+        <Pressable onPress={() => router.back()}>
+          <Feather name="x" size={24} color={Colors.dark.text} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Post Listing</Text>
+        <View style={{ width: 24 }} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.imageSection}>
+          <Text style={styles.label}>Photos (up to 5)</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imageRow}>
+            <Pressable style={styles.addImageButton} onPress={pickImages}>
+              <Feather name="camera" size={24} color={Colors.dark.primary} />
+              <Text style={styles.addImageText}>Add Photos</Text>
+            </Pressable>
+            {images.map((uri, index) => (
+              <View key={index} style={styles.imageThumb}>
+                <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                <Pressable style={styles.removeImage} onPress={() => removeImage(index)}>
+                  <Feather name="x" size={14} color={Colors.dark.white} />
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.formSection}>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Title *</Text>
+            <TextInput
+              style={styles.input}
+              value={title}
+              onChangeText={setTitle}
+              placeholder="What are you selling?"
+              placeholderTextColor={Colors.dark.textMuted}
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Description *</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Describe your item..."
+              placeholderTextColor={Colors.dark.textMuted}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Price (N$) *</Text>
+            <TextInput
+              style={styles.input}
+              value={price}
+              onChangeText={setPrice}
+              placeholder="0.00"
+              placeholderTextColor={Colors.dark.textMuted}
+              keyboardType="numeric"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Category *</Text>
+            <View style={styles.chipRow}>
+              {categories.map((cat) => (
+                <Pressable
+                  key={cat.id}
+                  style={[styles.chip, categoryId === cat.id && styles.chipActive]}
+                  onPress={() => setCategoryId(cat.id)}
+                >
+                  <Text style={[styles.chipText, categoryId === cat.id && styles.chipTextActive]}>
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Condition *</Text>
+            <View style={styles.chipRow}>
+              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
+                <Pressable
+                  key={key}
+                  style={[styles.chip, condition === key && styles.chipActive]}
+                  onPress={() => setCondition(key)}
+                >
+                  <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>City *</Text>
+            <Pressable style={styles.input} onPress={() => setShowCities(!showCities)}>
+              <Text style={city ? styles.inputText : styles.placeholderText}>
+                {city || "Select your city"}
+              </Text>
+            </Pressable>
+            {showCities && (
+              <View style={styles.cityList}>
+                {NAMIBIAN_CITIES.map((c) => (
+                  <Pressable
+                    key={c}
+                    style={[styles.cityItem, city === c && styles.cityItemActive]}
+                    onPress={() => {
+                      setCity(c);
+                      setShowCities(false);
+                    }}
+                  >
+                    <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Contact Phone *</Text>
+            <TextInput
+              style={styles.input}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="+264 81 234 5678"
+              placeholderTextColor={Colors.dark.textMuted}
+              keyboardType="phone-pad"
+            />
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
+        <Pressable
+          style={[styles.postButton, loading && styles.postButtonDisabled]}
+          onPress={handleSubmit}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color={Colors.dark.background} />
+          ) : (
+            <Text style={styles.postButtonText}>Post Listing</Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.text,
+  },
+  scroll: {
+    flex: 1,
+  },
+  imageSection: {
+    padding: 16,
+    gap: 10,
+  },
+  imageRow: {
+    gap: 10,
+  },
+  addImageButton: {
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.dark.primary,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  addImageText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.primary,
+  },
+  imageThumb: {
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  thumbImage: {
+    width: "100%",
+    height: "100%",
+  },
+  removeImage: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  formSection: {
+    padding: 16,
+    gap: 18,
+  },
+  inputGroup: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.textSecondary,
+  },
+  input: {
+    backgroundColor: Colors.dark.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  inputText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+  },
+  placeholderText: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+  },
+  textArea: {
+    minHeight: 100,
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: Colors.dark.surface,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  chipActive: {
+    backgroundColor: Colors.dark.primaryMuted,
+    borderColor: Colors.dark.primary,
+  },
+  chipText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.textSecondary,
+  },
+  chipTextActive: {
+    color: Colors.dark.primary,
+  },
+  cityList: {
+    backgroundColor: Colors.dark.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    maxHeight: 200,
+    overflow: "hidden",
+  },
+  cityItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  cityItemActive: {
+    backgroundColor: Colors.dark.primaryMuted,
+  },
+  cityText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+  },
+  cityTextActive: {
+    color: Colors.dark.primary,
+    fontFamily: "Inter_600SemiBold",
+  },
+  bottomBar: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+    backgroundColor: Colors.dark.tabBar,
+  },
+  postButton: {
+    backgroundColor: Colors.dark.primary,
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  postButtonDisabled: {
+    opacity: 0.7,
+  },
+  postButtonText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.background,
+  },
+});
