@@ -18,7 +18,7 @@ import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
 
-interface User {
+interface SellerUser {
   id: number;
   name: string;
   email: string;
@@ -31,12 +31,24 @@ interface User {
   createdAt: string;
 }
 
+interface SellerListing {
+  id: number;
+  title: string;
+  price: number;
+  city: string;
+  images: string[];
+  isFeatured: boolean;
+  distance?: number | null;
+  seller: { id: number; name: string; isVerified: boolean; profilePhoto?: string | null; rating?: number | null };
+  createdAt: string;
+}
+
 export default function SellerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [seller, setSeller] = useState<User | null>(null);
-  const [listings, setListings] = useState<any[]>([]);
+  const [seller, setSeller] = useState<SellerUser | null>(null);
+  const [listings, setListings] = useState<SellerListing[]>([]);
   const [loading, setLoading] = useState(true);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;

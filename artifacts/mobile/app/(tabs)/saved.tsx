@@ -17,10 +17,30 @@ import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
 
+interface ListingSeller {
+  id: number;
+  name: string;
+  isVerified: boolean;
+  profilePhoto?: string | null;
+  rating?: number | null;
+}
+
+interface SavedListing {
+  id: number;
+  title: string;
+  price: number;
+  city: string;
+  images: string[];
+  isFeatured: boolean;
+  distance?: number | null;
+  seller: ListingSeller;
+  createdAt: string;
+}
+
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<SavedListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -37,7 +57,7 @@ export default function SavedScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        const data = await res.json();
+        const data: SavedListing[] = await res.json();
         setListings(data);
       }
     } catch (e) {

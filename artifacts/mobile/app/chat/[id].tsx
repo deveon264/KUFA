@@ -79,7 +79,12 @@ export default function ChatScreen() {
     setSending(true);
 
     try {
-      const body: any = {
+      const body: {
+        text: string;
+        receiverId: number;
+        listingId: number;
+        conversationId?: number;
+      } = {
         text: messageText,
         receiverId: parseInt(receiverId || "0"),
         listingId: parseInt(listingId || "0"),

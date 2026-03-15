@@ -109,8 +109,9 @@ export default function PostScreen() {
       }
 
       router.back();
-    } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to post listing");
+    } catch (e: unknown) {
+      const errorMessage = e instanceof Error ? e.message : "Failed to post listing";
+      Alert.alert("Error", errorMessage);
     } finally {
       setLoading(false);
     }

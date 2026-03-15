@@ -59,8 +59,8 @@ export default function AuthScreen() {
         await register({ name, email, password, phone, city: city || undefined });
       }
       router.back();
-    } catch (e: any) {
-      setError(e.message || "Something went wrong");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setLoading(false);
     }

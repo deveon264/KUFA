@@ -15,6 +15,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Location from "expo-location";
 
 import Colors from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
@@ -32,7 +33,15 @@ interface Category {
   listingsCount: number;
 }
 
-interface Listing {
+interface ListingSeller {
+  id: number;
+  name: string;
+  isVerified: boolean;
+  profilePhoto?: string | null;
+  rating?: number | null;
+}
+
+interface ListingItem {
   id: number;
   title: string;
   price: number;
@@ -42,7 +51,7 @@ interface Listing {
   isBoosted: boolean;
   isSaved: boolean;
   distance?: number | null;
-  seller: { id: number; name: string; isVerified: boolean; profilePhoto?: string | null; rating?: number | null };
+  seller: ListingSeller;
   createdAt: string;
   categoryName: string;
   description: string;
@@ -53,17 +62,63 @@ interface Listing {
   lng?: number | null;
 }
 
+interface UserLocation {
+  lat: number;
+  lng: number;
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [search, setSearch] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
-  const [featuredListings, setFeaturedListings] = useState<Listing[]>([]);
-  const [newestListings, setNewestListings] = useState<Listing[]>([]);
+  const [featuredListings, setFeaturedListings] = useState<ListingItem[]>([]);
+  const [newestListings, setNewestListings] = useState<ListingItem[]>([]);
+  const [nearbyListings, setNearbyListings] = useState<ListingItem[]>([]);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const requestLocation = useCallback(async () => {
+    setLocationLoading(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === "granted") {
+        const loc = await Location.getCurrentPositionAsync({});
+        const coords: UserLocation = {
+          lat: loc.coords.latitude,
+          lng: loc.coords.longitude,
+        };
+        setUserLocation(coords);
+        return coords;
+      }
+    } catch (e) {
+      console.error("Location error:", e);
+    } finally {
+      setLocationLoading(false);
+    }
+    return null;
+  }, []);
+
+  const fetchNearby = useCallback(async (coords: UserLocation) => {
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(
+        `${API_BASE}/listings?lat=${coords.lat}&lng=${coords.lng}&radius=25&limit=6`,
+        { headers }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setNearbyListings(data.listings || []);
+      }
+    } catch (e) {
+      console.error("Failed to load nearby:", e);
+    }
+  }, [token]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -96,11 +151,17 @@ export default function HomeScreen() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+    requestLocation().then((coords) => {
+      if (coords) fetchNearby(coords);
+    });
+  }, [fetchData, requestLocation, fetchNearby]);
 
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchData();
+    if (userLocation) {
+      await fetchNearby(userLocation);
+    }
     setRefreshing(false);
   };
 
@@ -159,6 +220,59 @@ export default function HomeScreen() {
           }
         />
       </View>
+
+      {nearbyListings.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <Feather name="map-pin" size={16} color={Colors.dark.primary} />
+              <Text style={styles.sectionTitle}>Nearby Items</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                if (userLocation) {
+                  router.push({
+                    pathname: "/(tabs)/search",
+                    params: {
+                      lat: userLocation.lat.toString(),
+                      lng: userLocation.lng.toString(),
+                      radius: "25",
+                    },
+                  });
+                }
+              }}
+            >
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            horizontal
+            data={nearbyListings}
+            keyExtractor={(item) => `nearby-${item.id}`}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            renderItem={({ item }) => (
+              <View style={{ width: (width - 48) / 2 }}>
+                <ListingCard listing={item} />
+              </View>
+            )}
+          />
+        </View>
+      )}
+
+      {locationLoading && nearbyListings.length === 0 && (
+        <View style={styles.locationPrompt}>
+          <ActivityIndicator size="small" color={Colors.dark.primary} />
+          <Text style={styles.locationText}>Finding nearby items...</Text>
+        </View>
+      )}
+
+      {!userLocation && !locationLoading && (
+        <Pressable style={styles.locationPrompt} onPress={requestLocation}>
+          <Feather name="map-pin" size={16} color={Colors.dark.primary} />
+          <Text style={styles.locationText}>Enable location for nearby items</Text>
+        </Pressable>
+      )}
 
       {featuredListings.length > 0 && (
         <View style={styles.section}>
@@ -287,6 +401,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
   },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   sectionTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
@@ -300,6 +419,23 @@ const styles = StyleSheet.create({
   row: {
     paddingHorizontal: 16,
     justifyContent: "space-between",
+  },
+  locationPrompt: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 14,
+    backgroundColor: Colors.dark.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  locationText: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.primary,
   },
   emptyContainer: {
     alignItems: "center",

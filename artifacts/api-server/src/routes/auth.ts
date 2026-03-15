@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-import { generateToken } from "../middlewares/auth";
+import { usersTable, listingsTable } from "@workspace/db/schema";
+import { eq, count } from "drizzle-orm";
+import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -33,7 +33,6 @@ router.post("/auth/register", async (req, res) => {
 
     const token = generateToken(user.id);
 
-    const listingsCount = 0;
     res.status(201).json({
       token,
       user: {
@@ -45,7 +44,7 @@ router.post("/auth/register", async (req, res) => {
         profilePhoto: user.profilePhoto,
         isVerified: user.isVerified,
         rating: user.rating,
-        listingsCount,
+        listingsCount: 0,
         createdAt: user.createdAt.toISOString(),
       },
     });
@@ -78,8 +77,10 @@ router.post("/auth/login", async (req, res) => {
 
     const token = generateToken(user.id);
 
-    const listings = await db.select().from((await import("@workspace/db/schema")).listingsTable).where(eq((await import("@workspace/db/schema")).listingsTable.userId, user.id));
-    const listingsCount = listings.length;
+    const [listingsCountResult] = await db
+      .select({ value: count() })
+      .from(listingsTable)
+      .where(eq(listingsTable.userId, user.id));
 
     res.json({
       token,
@@ -92,7 +93,7 @@ router.post("/auth/login", async (req, res) => {
         profilePhoto: user.profilePhoto,
         isVerified: user.isVerified,
         rating: user.rating,
-        listingsCount,
+        listingsCount: listingsCountResult.value,
         createdAt: user.createdAt.toISOString(),
       },
     });
@@ -102,17 +103,15 @@ router.post("/auth/login", async (req, res) => {
   }
 });
 
+router.post("/auth/logout", authMiddleware, (_req: AuthRequest, res) => {
+  res.json({ message: "Logged out successfully" });
+});
+
 router.post("/auth/reset-password", async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) {
       res.status(400).json({ error: "Email is required" });
-      return;
-    }
-
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-    if (!user) {
-      res.json({ message: "If an account exists with that email, a reset link has been sent." });
       return;
     }
 

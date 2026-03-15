@@ -1,12 +1,34 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { listingsTable, usersTable, categoriesTable, savedListingsTable } from "@workspace/db/schema";
-import { eq, and, gte, lte, ilike, desc, asc, count, sql, or } from "drizzle-orm";
+import type { Listing } from "@workspace/db/schema";
+import { eq, and, gte, lte, ilike, desc, asc, count, or } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
-function formatListing(listing: any, category: any, seller: any, isSaved: boolean, userLat?: number, userLng?: number) {
+interface CategoryRow {
+  id: number;
+  name: string;
+  icon: string;
+}
+
+interface SellerRow {
+  id: number;
+  name: string;
+  profilePhoto: string | null;
+  isVerified: boolean;
+  rating: number | null;
+}
+
+function formatListing(
+  listing: Listing,
+  category: CategoryRow | undefined,
+  seller: SellerRow,
+  isSaved: boolean,
+  userLat?: number,
+  userLng?: number
+) {
   let distance: number | null = null;
   if (userLat && userLng && listing.lat && listing.lng) {
     const R = 6371;
@@ -91,9 +113,12 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     if (featured === "true") conditions.push(eq(listingsTable.isFeatured, true));
     if (userId) conditions.push(eq(listingsTable.userId, parseInt(userId as string)));
 
-    let orderBy: any = desc(listingsTable.createdAt);
-    if (sort === "price_asc") orderBy = asc(listingsTable.price);
-    else if (sort === "price_desc") orderBy = desc(listingsTable.price);
+    const sortStr = sort as string | undefined;
+    const orderByClause = sortStr === "price_asc"
+      ? asc(listingsTable.price)
+      : sortStr === "price_desc"
+        ? desc(listingsTable.price)
+        : desc(listingsTable.createdAt);
 
     const whereClause = and(...conditions);
 
@@ -102,7 +127,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       .select()
       .from(listingsTable)
       .where(whereClause)
-      .orderBy(orderBy)
+      .orderBy(orderByClause)
       .limit(limitNum)
       .offset(offset);
 
@@ -207,6 +232,27 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error("Create listing error:", error);
     res.status(500).json({ error: "Failed to create listing" });
+  }
+});
+
+router.post("/listings/upload-image", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { imageBase64, fileName } = req.body;
+
+    if (!imageBase64) {
+      res.status(400).json({ error: "Image data is required" });
+      return;
+    }
+
+    const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
+
+    res.json({
+      url: imageUrl,
+      fileName: fileName || "image.jpg",
+    });
+  } catch (error) {
+    console.error("Upload image error:", error);
+    res.status(500).json({ error: "Failed to upload image" });
   }
 });
 
