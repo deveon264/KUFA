@@ -15,11 +15,11 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import { useUpdateMyProfile } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
-import { API_BASE } from "@/constants/api";
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -32,7 +32,22 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState(user?.city ?? "");
   const [profilePhoto, setProfilePhoto] = useState(user?.profilePhoto ?? "");
   const [showCities, setShowCities] = useState(false);
-  const [saving, setSaving] = useState(false);
+
+  const updateProfile = useUpdateMyProfile({
+    mutation: {
+      onSuccess: async () => {
+        await refreshProfile();
+        Alert.alert("Success", "Profile updated successfully");
+        router.back();
+      },
+      onError: (error: unknown) => {
+        const msg = error instanceof Error ? error.message : "Failed to save";
+        Alert.alert("Error", msg);
+      },
+    },
+  });
+
+  const saving = updateProfile.isPending;
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -46,39 +61,19 @@ export default function EditProfileScreen() {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!name.trim()) {
       Alert.alert("Error", "Name is required");
       return;
     }
-    setSaving(true);
-    try {
-      const res = await fetch(`${API_BASE}/users/me`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: name.trim(),
-          phone: phone.trim(),
-          city,
-          profilePhoto: profilePhoto || null,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to update profile");
-      }
-      await refreshProfile();
-      Alert.alert("Success", "Profile updated successfully");
-      router.back();
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Failed to save";
-      Alert.alert("Error", msg);
-    } finally {
-      setSaving(false);
-    }
+    updateProfile.mutate({
+      data: {
+        name: name.trim(),
+        phone: phone.trim(),
+        city,
+        profilePhoto: profilePhoto || null,
+      },
+    });
   };
 
   return (

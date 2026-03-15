@@ -87,17 +87,32 @@ export default function SearchScreen() {
 
   const { data, isLoading: loading } = useGetListings(queryParams);
 
+  const rawListings = data?.listings ?? [];
+
+  const [accumulatedListings, setAccumulatedListings] = useState<(typeof rawListings)[number][]>([]);
+
+  React.useEffect(() => {
+    if (page === 1) {
+      setAccumulatedListings(rawListings);
+    } else if (rawListings.length > 0) {
+      setAccumulatedListings((prev) => {
+        const existingIds = new Set(prev.map((l) => l.id));
+        const newItems = rawListings.filter((l) => !existingIds.has(l.id));
+        return [...prev, ...newItems];
+      });
+    }
+  }, [rawListings, page]);
+
   const listings = useMemo(() => {
-    const items = data?.listings ?? [];
     if (sortBy === "distance" && nearbyMode) {
-      return [...items].sort((a, b) => {
+      return [...accumulatedListings].sort((a, b) => {
         if (a.distance === null || a.distance === undefined) return 1;
         if (b.distance === null || b.distance === undefined) return -1;
         return (a.distance ?? 0) - (b.distance ?? 0);
       });
     }
-    return items;
-  }, [data?.listings, sortBy, nearbyMode]);
+    return accumulatedListings;
+  }, [accumulatedListings, sortBy, nearbyMode]);
 
   const totalPages = data?.totalPages ?? 1;
 
