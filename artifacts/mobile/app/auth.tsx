@@ -60,7 +60,14 @@ export default function AuthScreen() {
       }
       router.back();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      let msg = "Something went wrong";
+      if (e && typeof e === "object" && "data" in e) {
+        const apiErr = e as { data?: { error?: string } };
+        msg = apiErr.data?.error || (e instanceof Error ? e.message : msg);
+      } else if (e instanceof Error) {
+        msg = e.message;
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
