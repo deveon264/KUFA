@@ -132,7 +132,7 @@ export default function HomeScreen() {
       </LinearGradient>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Categories</Text>
+        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
         <CategoryGrid
           categories={categories}
           onSelect={(cat) =>
@@ -314,6 +314,7 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 20,
     gap: 12,
+    paddingHorizontal: 0,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -338,7 +339,7 @@ const styles = StyleSheet.create({
   },
   row: {
     paddingHorizontal: 16,
-    justifyContent: "space-between",
+    gap: 16,
   },
   locationPrompt: {
     flexDirection: "row",

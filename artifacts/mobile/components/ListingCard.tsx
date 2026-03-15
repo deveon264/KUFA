@@ -5,8 +5,8 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 
-const { width } = Dimensions.get("window");
-const CARD_WIDTH = (width - 48) / 2;
+const { width: screenWidth } = Dimensions.get("window");
+const CARD_WIDTH = (screenWidth - 48) / 2;
 
 interface ListingCardProps {
   listing: {
