@@ -60,23 +60,7 @@ export default function AuthScreen() {
       }
       router.back();
     } catch (e: unknown) {
-      let msg = "Something went wrong";
-      if (e && typeof e === "object") {
-        const err = e as Record<string, unknown>;
-        const data = err.data as Record<string, unknown> | undefined;
-        if (data && typeof data.error === "string") {
-          msg = data.error;
-        } else if (typeof err.status === "number" && err.status === 401) {
-          msg = "Invalid email or password";
-        } else if (typeof err.status === "number" && err.status === 400) {
-          msg = "Email already registered. Try signing in instead.";
-        } else if (e instanceof Error && e.message) {
-          msg = e.message.replace(/^HTTP \d+\s*:?\s*/, "").trim() || msg;
-        }
-      } else if (e instanceof Error) {
-        msg = e.message;
-      }
-      setError(msg);
+      setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setLoading(false);
     }
