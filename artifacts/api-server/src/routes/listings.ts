@@ -155,17 +155,19 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     );
 
     let filteredListings = formattedListings;
+    let totalCount = totalResult.value;
     if (userLat && userLng && radiusKm) {
       filteredListings = formattedListings.filter(
         (l) => l.distance !== null && l.distance <= radiusKm
       );
+      totalCount = filteredListings.length;
     }
 
     res.json({
       listings: filteredListings,
-      total: totalResult.value,
+      total: totalCount,
       page: pageNum,
-      totalPages: Math.ceil(totalResult.value / limitNum),
+      totalPages: Math.ceil(totalCount / limitNum),
     });
   } catch (error) {
     console.error("Get listings error:", error);
