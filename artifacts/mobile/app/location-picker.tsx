@@ -90,23 +90,16 @@ export default function LocationPickerScreen() {
 
   const handleConfirm = () => {
     if (!selectedLocation) return;
-    router.back();
-    setTimeout(() => {
-      const event = new CustomEvent("locationPicked", {
-        detail: {
-          lat: selectedLocation.latitude.toString(),
-          lng: selectedLocation.longitude.toString(),
-          name: locationName,
-        },
+    const callback = (globalThis as any).__locationPickerCallback;
+    if (callback) {
+      (globalThis as any).__locationPickerCallback = null;
+      callback({
+        lat: selectedLocation.latitude.toString(),
+        lng: selectedLocation.longitude.toString(),
+        name: locationName,
       });
-      if (typeof globalThis !== "undefined" && (globalThis as any).__locationPickerCallback) {
-        (globalThis as any).__locationPickerCallback({
-          lat: selectedLocation.latitude.toString(),
-          lng: selectedLocation.longitude.toString(),
-          name: locationName,
-        });
-      }
-    }, 100);
+    }
+    router.back();
   };
 
   const handleSearch = useCallback(async () => {
