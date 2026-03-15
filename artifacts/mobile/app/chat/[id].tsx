@@ -169,6 +169,37 @@ export default function ChatScreen() {
     }
   }, [sendMessage]);
 
+  const handleTakePhoto = useCallback(async () => {
+    setShowAttachMenu(false);
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Denied", "Camera permission is required to take photos.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        quality: 0.7,
+        base64: true,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        let base64Data = asset.base64;
+        if (!base64Data && asset.uri) {
+          base64Data = await FileSystem.readAsStringAsync(asset.uri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        }
+        if (base64Data) {
+          const imageUrl = `data:image/jpeg;base64,${base64Data}`;
+          await sendMessage({ text: "📷 Photo", imageUrl });
+        }
+      }
+    } catch (e) {
+      console.error("Camera error:", e);
+      Alert.alert("Error", "Failed to take photo");
+    }
+  }, [sendMessage]);
+
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
     try {
@@ -334,11 +365,17 @@ export default function ChatScreen() {
 
       {showAttachMenu && (
         <View style={styles.attachMenu}>
+          <Pressable style={styles.attachOption} onPress={handleTakePhoto}>
+            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(168,85,247,0.15)" }]}>
+              <Feather name="camera" size={20} color="#A855F7" />
+            </View>
+            <Text style={styles.attachLabel}>Camera</Text>
+          </Pressable>
           <Pressable style={styles.attachOption} onPress={handlePickImage}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(74,222,128,0.15)" }]}>
               <Feather name="image" size={20} color={Colors.dark.primary} />
             </View>
-            <Text style={styles.attachLabel}>Photo</Text>
+            <Text style={styles.attachLabel}>Gallery</Text>
           </Pressable>
           <Pressable style={styles.attachOption} onPress={handlePickFile}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(96,165,250,0.15)" }]}>

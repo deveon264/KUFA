@@ -13,10 +13,12 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import MapView, { Marker, Region, PROVIDER_DEFAULT } from "react-native-maps";
 import * as Location from "expo-location";
 
 import Colors from "@/constants/colors";
+import MapViewWrapper from "@/components/MapViewWrapper";
+
+type Region = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 
 export default function LocationPickerScreen() {
   const insets = useSafeAreaInsets();
@@ -106,46 +108,77 @@ export default function LocationPickerScreen() {
   const [searchResults, setSearchResults] = useState<Array<{ lat: number; lng: number; name: string }>>([]);
   const [searching, setSearching] = useState(false);
 
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+
+  useEffect(() => {
+    if (selectedLocation && !userCoords) {
+      setUserCoords({ lat: selectedLocation.latitude, lng: selectedLocation.longitude });
+    }
+  }, [selectedLocation, userCoords]);
+
   const handleSearch = useCallback(async () => {
     if (!searchText.trim()) return;
     setSearching(true);
     setSearchResults([]);
     try {
-      const viewbox = selectedLocation
-        ? `&viewbox=${selectedLocation.longitude - 0.5},${selectedLocation.latitude - 0.5},${selectedLocation.longitude + 0.5},${selectedLocation.latitude + 0.5}&bounded=0`
-        : "";
+      const loc = userCoords || (selectedLocation ? { lat: selectedLocation.latitude, lng: selectedLocation.longitude } : null);
+      let params = `q=${encodeURIComponent(searchText.trim())}&format=json&limit=8&addressdetails=1`;
+      if (loc) {
+        params += `&viewbox=${loc.lng - 0.3},${loc.lat + 0.3},${loc.lng + 0.3},${loc.lat - 0.3}&bounded=0`;
+      }
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchText.trim())}&format=json&limit=5&addressdetails=1${viewbox}`,
+        `https://nominatim.openstreetmap.org/search?${params}`,
         { headers: { "User-Agent": "KUFA-App/1.0" } }
       );
       const data = await res.json();
+
+      if (loc && data.length > 0) {
+        data.sort((a: any, b: any) => {
+          const distA = Math.abs(parseFloat(a.lat) - loc.lat) + Math.abs(parseFloat(a.lon) - loc.lng);
+          const distB = Math.abs(parseFloat(b.lat) - loc.lat) + Math.abs(parseFloat(b.lon) - loc.lng);
+          return distA - distB;
+        });
+      }
+
       if (data.length > 0) {
-        const results = data.map((item: any) => ({
+        const results = data.slice(0, 5).map((item: any) => ({
           lat: parseFloat(item.lat),
           lng: parseFloat(item.lon),
           name: item.display_name,
         }));
         setSearchResults(results);
+
+        if (results.length > 0) {
+          const bounds = results.reduce(
+            (acc: any, r: any) => ({
+              minLat: Math.min(acc.minLat, r.lat),
+              maxLat: Math.max(acc.maxLat, r.lat),
+              minLng: Math.min(acc.minLng, r.lng),
+              maxLng: Math.max(acc.maxLng, r.lng),
+            }),
+            { minLat: results[0].lat, maxLat: results[0].lat, minLng: results[0].lng, maxLng: results[0].lng }
+          );
+          const centerLat = (bounds.minLat + bounds.maxLat) / 2;
+          const centerLng = (bounds.minLng + bounds.maxLng) / 2;
+          const latDelta = Math.max(0.01, (bounds.maxLat - bounds.minLat) * 1.5);
+          const lngDelta = Math.max(0.01, (bounds.maxLng - bounds.minLng) * 1.5);
+          setRegion({
+            latitude: centerLat,
+            longitude: centerLng,
+            latitudeDelta: latDelta,
+            longitudeDelta: lngDelta,
+          });
+        }
       } else {
         Alert.alert("Not Found", "No results found. Try a different search term.");
       }
     } catch (e) {
       console.error("Search error:", e);
-      try {
-        const results = await Location.geocodeAsync(searchText.trim());
-        if (results.length > 0) {
-          const { latitude, longitude } = results[0];
-          await selectSearchResult(latitude, longitude);
-        } else {
-          Alert.alert("Not Found", "Could not find that location.");
-        }
-      } catch {
-        Alert.alert("Error", "Search failed. Please try again.");
-      }
+      Alert.alert("Error", "Search failed. Please try again.");
     } finally {
       setSearching(false);
     }
-  }, [searchText, selectedLocation]);
+  }, [searchText, selectedLocation, userCoords]);
 
   const selectSearchResult = async (lat: number, lng: number, name?: string) => {
     setSelectedLocation({ latitude: lat, longitude: lng });
@@ -248,27 +281,19 @@ export default function LocationPickerScreen() {
       )}
 
       <View style={styles.mapContainer}>
-        <MapView
-          style={styles.map}
-          provider={PROVIDER_DEFAULT}
+        <MapViewWrapper
           region={region}
           onRegionChangeComplete={setRegion}
           onPress={handleMapPress}
-          showsUserLocation
-          showsMyLocationButton={false}
-        >
-          {selectedLocation && (
-            <Marker
-              coordinate={selectedLocation}
-              draggable
-              onDragEnd={(e) => {
-                const { latitude, longitude } = e.nativeEvent.coordinate;
-                setSelectedLocation({ latitude, longitude });
-                reverseGeocode(latitude, longitude);
-              }}
-            />
-          )}
-        </MapView>
+          selectedLocation={selectedLocation}
+          searchResults={searchResults}
+          onMarkerDragEnd={(lat, lng) => {
+            setSelectedLocation({ latitude: lat, longitude: lng });
+            reverseGeocode(lat, lng);
+          }}
+          onSearchResultPress={(lat, lng, name) => selectSearchResult(lat, lng, name)}
+          style={styles.map}
+        />
 
         <Pressable style={styles.myLocationButton} onPress={handleMyLocation}>
           <Feather name="crosshair" size={22} color={Colors.dark.primary} />
