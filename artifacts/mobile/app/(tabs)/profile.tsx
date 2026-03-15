@@ -115,21 +115,21 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.menuSection}>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>
             <Feather name="package" size={20} color={Colors.dark.primary} />
             <Text style={styles.menuText}>My Listings</Text>
           </View>
           <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => router.push("/edit-profile")}>
           <View style={styles.menuLeft}>
             <Feather name="edit-3" size={20} color={Colors.dark.primary} />
             <Text style={styles.menuText}>Edit Profile</Text>
           </View>
           <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Account verification is coming soon. You'll be able to verify your identity to build trust with buyers.")}>
           <View style={styles.menuLeft}>
             <Feather name="shield" size={20} color={Colors.dark.primary} />
             <Text style={styles.menuText}>Verify Account</Text>
@@ -141,7 +141,7 @@ export default function ProfileScreen() {
           )}
           <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Boost Listings", "Listing boosting is coming soon. You'll be able to promote your listings for more visibility.")}>
           <View style={styles.menuLeft}>
             <Feather name="star" size={20} color={Colors.dark.primary} />
             <Text style={styles.menuText}>Boost Listings</Text>
@@ -151,14 +151,14 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.menuSection}>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Help & Support", "Need help? Email us at support@kufa.com.na")}>
           <View style={styles.menuLeft}>
             <Feather name="help-circle" size={20} color={Colors.dark.textSecondary} />
             <Text style={styles.menuText}>Help & Support</Text>
           </View>
           <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("About KUFA", "KUFA is Namibia's marketplace for buying, selling, and finding services.\n\nVersion 1.0.0")}>
           <View style={styles.menuLeft}>
             <Feather name="info" size={20} color={Colors.dark.textSecondary} />
             <Text style={styles.menuText}>About KUFA</Text>
