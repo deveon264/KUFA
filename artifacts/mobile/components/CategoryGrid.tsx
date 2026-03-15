@@ -30,6 +30,7 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 };
 
 export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridProps) {
+  if (!categories || categories.length === 0) return null;
   return (
     <ScrollView
       horizontal
