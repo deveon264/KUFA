@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -72,101 +73,107 @@ export default function ProfileScreen() {
       style={styles.container}
       contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}
     >
-      <View style={[styles.profileHeader, { paddingTop: insets.top + webTopInset + 20 }]}>
+      {/* Gradient Header */}
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.headerBar, { paddingTop: insets.top + webTopInset + 12 }]}
+      >
+        <Pressable onPress={() => router.back()}>
+          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Profile</Text>
+        <View style={{ width: 24 }} />
+      </LinearGradient>
+
+      {/* Avatar & User Info */}
+      <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
           {user.profilePhoto ? (
             <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
           ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Feather name="user" size={36} color={Colors.dark.textMuted} />
-            </View>
+            <LinearGradient
+              colors={Colors.dark.gradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatarPlaceholder}
+            >
+              <Feather name="user" size={36} color={Colors.dark.white} />
+            </LinearGradient>
           )}
           <View style={styles.profileInfo}>
             <View style={styles.nameRow}>
               <Text style={styles.name}>{user.name}</Text>
               {user.isVerified && (
                 <View style={styles.verifiedBadge}>
-                  <Feather name="check" size={12} color={Colors.dark.background} />
+                  <Feather name="check" size={12} color={Colors.dark.white} />
                 </View>
               )}
             </View>
-            <Text style={styles.joinDate}>Joined {joinDate}</Text>
+            <Text style={styles.joinDate}>Member since {joinDate}</Text>
           </View>
         </View>
 
-        <View style={styles.statsRow}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{user.listingsCount}</Text>
-            <Text style={styles.statLabel}>Listings</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {user.rating ? user.rating.toFixed(1) : "N/A"}
-            </Text>
-            <Text style={styles.statLabel}>Rating</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{user.city || "N/A"}</Text>
-            <Text style={styles.statLabel}>Location</Text>
-          </View>
-        </View>
+        {/* Edit Profile Button */}
+        <Pressable style={styles.editButton} onPress={() => router.push("/edit-profile")}>
+          <Text style={styles.editButtonText}>Edit Profile</Text>
+        </Pressable>
       </View>
 
+      {/* Menu Section */}
       <View style={styles.menuSection}>
+        {/* Dark Mode */}
+        <Pressable style={styles.menuItem}>
+          <View style={styles.menuLeft}>
+            <Feather name="sun" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Dark Mode</Text>
+          </View>
+          <View style={styles.toggle} />
+        </Pressable>
+
+        {/* My Listings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>
-            <Feather name="package" size={20} color={Colors.dark.primary} />
+            <Feather name="check-square" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>My Listings</Text>
           </View>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
-        </Pressable>
-        <Pressable style={styles.menuItem} onPress={() => router.push("/edit-profile")}>
-          <View style={styles.menuLeft}>
-            <Feather name="edit-3" size={20} color={Colors.dark.primary} />
-            <Text style={styles.menuText}>Edit Profile</Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{user.listingsCount}</Text>
           </View>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
-        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Account verification is coming soon. You'll be able to verify your identity to build trust with buyers.")}>
+
+        {/* Favorites */}
+        <Pressable style={styles.menuItem} onPress={() => router.push("/(tabs)/saved")}>
           <View style={styles.menuLeft}>
-            <Feather name="shield" size={20} color={Colors.dark.primary} />
-            <Text style={styles.menuText}>Verify Account</Text>
+            <Feather name="heart" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Favorites</Text>
           </View>
-          {!user.isVerified && (
-            <View style={styles.verifyNotice}>
-              <Text style={styles.verifyNoticeText}>Not verified</Text>
-            </View>
-          )}
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>12</Text>
+          </View>
         </Pressable>
-        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Boost Listings", "Listing boosting is coming soon. You'll be able to promote your listings for more visibility.")}>
+
+        {/* Settings */}
+        <Pressable style={styles.menuItem}>
           <View style={styles.menuLeft}>
-            <Feather name="star" size={20} color={Colors.dark.primary} />
-            <Text style={styles.menuText}>Boost Listings</Text>
+            <Feather name="settings" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Settings</Text>
           </View>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
       </View>
 
+      {/* Help Section */}
       <View style={styles.menuSection}>
         <Pressable style={styles.menuItem} onPress={() => Alert.alert("Help & Support", "Need help? Email us at support@kufa.com.na")}>
           <View style={styles.menuLeft}>
-            <Feather name="help-circle" size={20} color={Colors.dark.textSecondary} />
+            <Feather name="help-circle" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>Help & Support</Text>
           </View>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
-        </Pressable>
-        <Pressable style={styles.menuItem} onPress={() => Alert.alert("About KUFA", "KUFA is Namibia's marketplace for buying, selling, and finding services.\n\nVersion 1.0.0")}>
-          <View style={styles.menuLeft}>
-            <Feather name="info" size={20} color={Colors.dark.textSecondary} />
-            <Text style={styles.menuText}>About KUFA</Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
         </Pressable>
       </View>
 
+      {/* Logout Button */}
       <Pressable style={styles.logoutButton} onPress={handleLogout}>
         <Feather name="log-out" size={20} color={Colors.dark.error} />
         <Text style={styles.logoutText}>Logout</Text>
@@ -193,7 +200,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F0F0",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -233,8 +240,9 @@ const styles = StyleSheet.create({
   },
   profileHeader: {
     paddingHorizontal: 16,
+    paddingTop: 16,
     paddingBottom: 20,
-    gap: 20,
+    gap: 16,
   },
   avatarSection: {
     flexDirection: "row",
@@ -250,11 +258,50 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "#F0F0F0",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#E0E0E0",
+  },
+  headerBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.white,
+  },
+  editButton: {
+    backgroundColor: Colors.dark.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  editButtonText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
+  },
+  badge: {
+    backgroundColor: "#E8F5F5",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.accent,
+  },
+  toggle: {
+    width: 50,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#E0E0E0",
   },
   profileInfo: {
     gap: 4,
@@ -276,6 +323,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.primary,
     alignItems: "center",
     justifyContent: "center",
+    padding: 2,
   },
   joinDate: {
     fontSize: 14,
@@ -324,7 +372,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: "#F0F0F0",
+  },
+  menuItem_last: {
+    borderBottomWidth: 0,
   },
   menuLeft: {
     flexDirection: "row",
