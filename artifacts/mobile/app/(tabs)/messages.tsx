@@ -13,6 +13,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { useGetConversations } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
@@ -70,9 +71,14 @@ export default function MessagesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
+      >
         <Text style={styles.title}>Messages</Text>
-      </View>
+      </LinearGradient>
 
       <FlatList
         data={conversations}
@@ -163,7 +169,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   conversationItem: {
     flexDirection: "row",
