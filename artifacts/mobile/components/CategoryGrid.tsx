@@ -84,8 +84,10 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   iconSelected: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: "#D0E8E8",
     borderWidth: 0,
+    borderColor: Colors.dark.accent,
+    borderWidth: 2,
   },
   label: {
     fontSize: 11,
@@ -94,6 +96,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   labelSelected: {
-    color: Colors.dark.primary,
+    color: Colors.dark.text,
+    fontFamily: "Inter_600SemiBold",
   },
 });
