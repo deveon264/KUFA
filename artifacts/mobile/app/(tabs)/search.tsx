@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 import type { GetListingsParams } from "@workspace/api-client-react";
@@ -27,6 +28,7 @@ type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const params = useLocalSearchParams<{
     q?: string;
     categoryId?: string;
@@ -188,28 +190,43 @@ export default function SearchScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
-        <SearchBar
-          value={search}
-          onChangeText={(text) => { setSearch(text); setPage(1); }}
-          onSubmit={() => setPage(1)}
-          onFilterPress={() => setShowFilters(true)}
-          placeholder="Search listings..."
-        />
-        <View style={{ marginTop: 12 }}>
-          {renderSortChips()}
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.headerGradient, { paddingTop: insets.top + webTopInset + 12 }]}
+      >
+        <View style={styles.headerTop}>
+          <Pressable onPress={() => router.back()}>
+            <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          </Pressable>
+          <Text style={styles.headerTitle}>Search</Text>
+          <View style={{ width: 24 }} />
         </View>
-        {activeFilterCount > 0 && (
-          <View style={styles.activeFilters}>
-            <Text style={styles.activeFilterText}>
-              {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
-            </Text>
-            <Pressable onPress={clearFilters}>
-              <Text style={styles.clearFiltersLink}>Clear all</Text>
-            </Pressable>
+        
+        <View style={styles.headerContent}>
+          <SearchBar
+            value={search}
+            onChangeText={(text) => { setSearch(text); setPage(1); }}
+            onSubmit={() => setPage(1)}
+            onFilterPress={() => setShowFilters(true)}
+            placeholder="Search KUFA..."
+          />
+          <View style={{ marginTop: 12 }}>
+            {renderSortChips()}
           </View>
-        )}
-      </View>
+          {activeFilterCount > 0 && (
+            <View style={styles.activeFilters}>
+              <Text style={styles.activeFilterText}>
+                {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
+              </Text>
+              <Pressable onPress={clearFilters}>
+                <Text style={styles.clearFiltersLink}>Clear all</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </LinearGradient>
 
       <FlatList
         data={listings}
@@ -399,6 +416,24 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.dark.background,
+  },
+  headerGradient: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  headerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.white,
+  },
+  headerContent: {
+    gap: 12,
   },
   header: {
     paddingBottom: 12,
