@@ -20,6 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
+  const [darkMode, setDarkMode] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -29,6 +30,10 @@ export default function ProfileScreen() {
       if (token) refreshProfile();
     }, [token, refreshProfile])
   );
+
+  const toggleDarkMode = () => {
+    setDarkMode(!darkMode);
+  };
 
   const handleLogout = () => {
     if (Platform.OS === "web") {
@@ -124,12 +129,17 @@ export default function ProfileScreen() {
       {/* Menu Section */}
       <View style={styles.menuSection}>
         {/* Dark Mode */}
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={toggleDarkMode}>
           <View style={styles.menuLeft}>
-            <Feather name="sun" size={20} color={Colors.dark.accent} />
+            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>Dark Mode</Text>
           </View>
-          <View style={styles.toggle} />
+          <Pressable 
+            style={[styles.toggle, darkMode && styles.toggleActive]}
+            onPress={toggleDarkMode}
+          >
+            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
+          </Pressable>
         </Pressable>
 
         {/* My Listings */}
@@ -302,6 +312,21 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     backgroundColor: "#E0E0E0",
+    justifyContent: "center",
+    paddingHorizontal: 2,
+  },
+  toggleActive: {
+    backgroundColor: Colors.dark.primary,
+  },
+  toggleCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.white,
+    alignSelf: "flex-start",
+  },
+  toggleCircleActive: {
+    alignSelf: "flex-end",
   },
   profileInfo: {
     gap: 4,
