@@ -417,12 +417,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: Colors.dark.white,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
   },
   chipActive: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: "#FFF3E8",
     borderColor: Colors.dark.primary,
   },
   chipText: {
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: Colors.dark.background,
+    backgroundColor: Colors.dark.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "80%",

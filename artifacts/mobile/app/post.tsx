@@ -14,6 +14,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage } from "@workspace/api-client-react";
 
@@ -112,13 +113,18 @@ export default function PostScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()}>
-          <Feather name="x" size={24} color={Colors.dark.text} />
+          <Feather name="x" size={24} color={Colors.dark.white} />
         </Pressable>
-        <Text style={styles.headerTitle}>Post Listing</Text>
+        <Text style={styles.headerTitle}>Post a Listing</Text>
         <View style={{ width: 24 }} />
-      </View>
+      </LinearGradient>
 
       <ScrollView
         style={styles.scroll}
@@ -283,13 +289,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomWidth: 0,
+    backgroundColor: Colors.dark.primary,
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   scroll: {
     flex: 1,
@@ -351,7 +357,7 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   input: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: Colors.dark.white,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
@@ -359,7 +365,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.text,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
   },
   inputText: {
     fontSize: 15,
@@ -383,12 +389,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 16,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: Colors.dark.white,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
   },
   chipActive: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: "#FFF3E8",
     borderColor: Colors.dark.primary,
   },
   chipText: {
@@ -443,6 +449,6 @@ const styles = StyleSheet.create({
   postButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: Colors.dark.white,
   },
 });

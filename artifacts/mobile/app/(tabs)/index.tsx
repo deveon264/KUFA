@@ -94,7 +94,9 @@ export default function HomeScreen() {
   const renderHeader = () => (
     <View style={styles.headerContent}>
       <LinearGradient
-        colors={[Colors.dark.background, Colors.dark.surface]}
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
         style={styles.headerGradient}
       >
         <View style={[styles.topBar, { paddingTop: insets.top + webTopInset + 8 }]}>
@@ -294,14 +296,14 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.primary,
+    color: Colors.dark.white,
     letterSpacing: 1,
   },
   postButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: Colors.dark.white,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
@@ -309,7 +311,7 @@ const styles = StyleSheet.create({
   postButtonText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: Colors.dark.primary,
   },
   section: {
     marginTop: 20,
@@ -348,10 +350,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 16,
     padding: 14,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F8F8",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#D0E8E8",
   },
   locationText: {
     fontSize: 14,

@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
@@ -62,6 +62,30 @@ export default function TabLayout() {
           title: "Saved",
           tabBarIcon: ({ color, size }) => (
             <Feather name="heart" size={size || 22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="../post"
+        options={{
+          title: "Sell",
+          tabBarIcon: ({ size }) => (
+            <View style={{
+              width: 50,
+              height: 50,
+              borderRadius: 25,
+              backgroundColor: Colors.dark.primary,
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: 10,
+            }}>
+              <Feather name="plus" size={size || 24} color={Colors.dark.white} />
+            </View>
+          ),
+          tabBarLabel: () => (
+            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: 0 }}>
+              Sell
+            </Text>
           ),
         }}
       />

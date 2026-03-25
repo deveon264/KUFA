@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   imageSlider: {
     width,
     height: width * 0.8,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F0F0",
   },
   sliderImage: {
     width,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   placeholderImage: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F0F0",
   },
   backButton: {
     position: "absolute",
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   featuredText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: Colors.dark.white,
   },
   title: {
     fontSize: 22,

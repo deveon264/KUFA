@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   signInButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: Colors.dark.white,
   },
   registerText: {
     fontSize: 14,
@@ -250,11 +250,11 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F0F0",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
   },
   profileInfo: {
     gap: 4,
@@ -284,11 +284,11 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: Colors.dark.white,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
   },
   stat: {
     flex: 1,
@@ -312,10 +312,10 @@ const styles = StyleSheet.create({
   menuSection: {
     marginTop: 16,
     marginHorizontal: 16,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: Colors.dark.white,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: "#E0E0E0",
     overflow: "hidden",
   },
   menuItem: {

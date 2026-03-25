@@ -50,7 +50,7 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
               <Feather
                 name={iconName}
                 size={22}
-                color={isSelected ? Colors.dark.background : Colors.dark.primary}
+                color={isSelected ? Colors.dark.white : Colors.dark.accent}
               />
             </View>
             <Text style={[styles.label, isSelected && styles.labelSelected]} numberOfLines={1}>
@@ -78,15 +78,14 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#E8F5F5",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderWidth: 0,
   },
   iconSelected: {
     backgroundColor: Colors.dark.primary,
-    borderColor: Colors.dark.primary,
+    borderWidth: 0,
   },
   label: {
     fontSize: 11,

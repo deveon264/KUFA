@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   theirMessage: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: "#F0F0F0",
     borderBottomLeftRadius: 4,
   },
   messageText: {
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   myMessageText: {
-    color: Colors.dark.background,
+    color: Colors.dark.white,
   },
   messageTime: {
     fontSize: 10,

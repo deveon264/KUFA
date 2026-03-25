@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   featuredText: {
     fontSize: 10,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: Colors.dark.white,
   },
   info: {
     padding: 10,
