@@ -26,6 +26,13 @@ export const messagesTable = pgTable("messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const conversationArchivesTable = pgTable("conversation_archives", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id),
+  userId: integer("user_id").notNull().references(() => usersTable.id),
+  archivedAt: timestamp("archived_at").notNull().defaultNow(),
+});
+
 export const insertConversationSchema = createInsertSchema(conversationsTable).omit({ id: true, createdAt: true });
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Conversation = typeof conversationsTable.$inferSelect;

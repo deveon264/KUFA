@@ -61,7 +61,7 @@ artifacts-monorepo/
   - Home: Sticky gradient header (logo + search bar + List button), categories grid with tap-to-filter (highlights selected, filters listings inline), location-based sorting (nearest first), featured carousel, main listings grid
   - Search: Full-text search, sort chips, filter modal (category, city, condition)
   - Saved: Saved listings grid (auth required)
-  - Messages: Conversations list with unread badges (auth required)
+  - Messages: Conversations list with unread badges, swipe-left-to-archive, archived chats view (auth required)
   - Profile: User stats, menu items, auth prompt for unauthenticated users
   - Listing Detail: Image slider with full-screen pinch-zoom viewer, price, share button, seller card with verified badge, owner edit button
   - Edit Listing: Pre-filled form to update own listings (price, images, description, title, condition, category, city)
@@ -86,6 +86,8 @@ artifacts-monorepo/
 - `GET /api/messages/:conversationId` — get messages (auth required)
 - `POST /api/messages/send` — send message (auth required, supports replyToId)
 - `GET /api/messages/unread-count` — total unread message count (auth required)
+- `POST /api/messages/conversations/:id/archive` — archive a conversation (auth required)
+- `DELETE /api/messages/conversations/:id/archive` — unarchive a conversation (auth required)
 - `GET /api/users/:id` — get user profile
 - `GET /api/users/me` — get authenticated user profile
 - `POST /api/reports` — report a listing (auth required)
