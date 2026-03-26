@@ -72,19 +72,19 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
-        <View style={styles.timeBadge}>
-          <Text style={styles.timeBadgeText}>{timeAgo(listing.createdAt)}</Text>
-        </View>
       </View>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
         <Text style={styles.price}>{formatPrice(listing.price)}</Text>
-        <View style={styles.meta}>
-          <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {listing.city}
-            {listing.distance != null ? ` · ${listing.distance}km` : ""}
-          </Text>
+        <View style={styles.metaRow}>
+          <View style={styles.meta}>
+            <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {listing.city}
+              {listing.distance != null ? ` · ${listing.distance}km` : ""}
+            </Text>
+          </View>
+          <Text style={styles.time}>{timeAgo(listing.createdAt)}</Text>
         </View>
       </View>
     </Pressable>
@@ -138,23 +138,15 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.white,
   },
-  timeBadge: {
-    position: "absolute",
-    bottom: 8,
-    right: 8,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  timeBadgeText: {
-    fontSize: 10,
-    fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
-  },
   info: {
     padding: 10,
     gap: 3,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 2,
   },
   price: {
     fontSize: 16,
@@ -171,12 +163,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginTop: 2,
+    flex: 1,
   },
   metaText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
     flex: 1,
+  },
+  time: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
   },
 });
