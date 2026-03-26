@@ -16,7 +16,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage } from "@workspace/api-client-react";
+import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage, getGetListingsQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -25,6 +26,7 @@ import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 export default function PostScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
   const createListingMutation = useCreateListing();
@@ -104,6 +106,7 @@ export default function PostScreen() {
           images: uploadedUrls,
         },
       });
+      await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
       router.back();
     } catch (e: unknown) {
       const errorMessage = e instanceof Error ? e.message : "Failed to post listing";

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  RefreshControl,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -25,11 +26,18 @@ export default function MyListingsScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const { data: rawData, isLoading, isFetching } = useGetListings(
+  const [refreshing, setRefreshing] = useState(false);
+  const { data: rawData, isLoading, isFetching, refetch } = useGetListings(
     user ? { userId: user.id } : undefined,
     { query: { enabled: !!user && !!token, staleTime: 30000 } },
   );
   const listings = rawData?.listings ?? [];
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   return (
     <View style={styles.container}>
@@ -68,6 +76,14 @@ export default function MyListingsScreen() {
           numColumns={2}
           columnWrapperStyle={styles.row}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + webBottomInset + 20 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.dark.primary}
+              colors={[Colors.dark.primary]}
+            />
+          }
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
               <ListingCard
