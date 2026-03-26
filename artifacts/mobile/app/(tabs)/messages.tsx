@@ -77,7 +77,11 @@ export default function MessagesScreen() {
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
       >
+        <Pressable onPress={() => router.back()}>
+          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+        </Pressable>
         <Text style={styles.title}>Messages</Text>
+        <View style={{ width: 24 }} />
       </LinearGradient>
 
       <FlatList
@@ -163,15 +167,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    alignItems: "center",
   },
   title: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
     color: Colors.dark.white,
-    textAlign: "center",
   },
   conversationItem: {
     flexDirection: "row",
