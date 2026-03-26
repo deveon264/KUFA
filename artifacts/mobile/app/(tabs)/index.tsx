@@ -257,19 +257,6 @@ export default function HomeScreen() {
             />
             <Text style={styles.appName}>KUFA</Text>
           </View>
-          <Pressable
-            style={styles.postButton}
-            onPress={() => {
-              if (!token) {
-                router.push("/auth");
-              } else {
-                router.push("/post");
-              }
-            }}
-          >
-            <Feather name="plus" size={22} color={Colors.dark.primary} />
-            <Text style={styles.postButtonText}>List</Text>
-          </Pressable>
         </View>
 
         <View style={{ marginTop: 12, paddingBottom: 16 }}>
@@ -354,20 +341,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     color: Colors.dark.white,
     letterSpacing: 8,
-  },
-  postButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: Colors.dark.white,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  postButtonText: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.primary,
   },
   section: {
     marginTop: 20,
