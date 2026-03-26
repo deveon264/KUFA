@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useEffect } from "react";
 import { StyleSheet, Text, View, Pressable, ScrollView } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
@@ -29,10 +29,29 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
   package: "package",
 };
 
+const ITEM_WIDTH = 72;
+const ITEM_GAP = 12;
+const PADDING_H = 16;
+
 export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridProps) {
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (selectedId != null && categories.length > 0) {
+      const index = categories.findIndex((c) => c.id === selectedId);
+      if (index > 0) {
+        const offset = Math.max(0, index * (ITEM_WIDTH + ITEM_GAP) - PADDING_H);
+        setTimeout(() => {
+          scrollRef.current?.scrollTo({ x: offset, animated: false });
+        }, 50);
+      }
+    }
+  }, [selectedId, categories]);
+
   if (!categories || categories.length === 0) return null;
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}
@@ -65,12 +84,12 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 16,
-    gap: 12,
+    paddingHorizontal: PADDING_H,
+    gap: ITEM_GAP,
   },
   item: {
     alignItems: "center",
-    width: 72,
+    width: ITEM_WIDTH,
     gap: 6,
   },
   itemSelected: {},
