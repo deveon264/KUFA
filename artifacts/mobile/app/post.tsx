@@ -37,12 +37,15 @@ export default function PostScreen() {
   const [condition, setCondition] = useState<CreateListingRequestCondition>(CreateListingRequestCondition.good);
   const [city, setCity] = useState("");
   const [images, setImages] = useState<string[]>([]);
+  const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
+  const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
   const showCondition = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+  const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -104,7 +107,8 @@ export default function PostScreen() {
           condition,
           city,
           images: uploadedUrls,
-        },
+          priceType: showPriceType ? priceType : null,
+        } as any,
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
       router.back();
@@ -191,6 +195,25 @@ export default function PostScreen() {
               placeholderTextColor={Colors.dark.textMuted}
               keyboardType="numeric"
             />
+            {showPriceType && (
+              <View style={styles.priceTypeRow}>
+                {[
+                  { key: "per_hour", label: "Per Hour" },
+                  { key: "per_week", label: "Per Week" },
+                  { key: "per_month", label: "Per Month" },
+                ].map((pt) => (
+                  <Pressable
+                    key={pt.key}
+                    style={[styles.chip, priceType === pt.key && styles.chipActive]}
+                    onPress={() => setPriceType(priceType === pt.key ? null : pt.key)}
+                  >
+                    <Text style={[styles.chipText, priceType === pt.key && styles.chipTextActive]}>
+                      {pt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
 
           <View style={styles.inputGroup}>
@@ -393,6 +416,11 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 100,
+  },
+  priceTypeRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 10,
   },
   chipRow: {
     flexDirection: "row",

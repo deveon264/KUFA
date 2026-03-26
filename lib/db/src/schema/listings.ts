@@ -15,6 +15,7 @@ export const listingsTable = pgTable("listings", {
   lat: real("lat"),
   lng: real("lng"),
   images: json("images").$type<string[]>().notNull().default([]),
+  priceType: text("price_type"),
   contactPhone: text("contact_phone").notNull(),
   userId: integer("user_id").notNull().references(() => usersTable.id),
   isFeatured: boolean("is_featured").notNull().default(false),

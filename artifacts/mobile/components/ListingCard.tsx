@@ -9,11 +9,18 @@ import { useAuth } from "@/context/AuthContext";
 import Colors from "@/constants/colors";
 
 
+const PRICE_TYPE_LABELS: Record<string, string> = {
+  per_hour: "/hr",
+  per_week: "/wk",
+  per_month: "/mo",
+};
+
 interface ListingCardProps {
   listing: {
     id: number;
     title: string;
     price: number;
+    priceType?: string | null;
     city: string;
     images: string[];
     isFeatured: boolean;
@@ -75,7 +82,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
   }, [saved, user, listing.id, saveMutation, unsaveMutation, queryClient]);
 
   const formatPrice = (price: number) => {
-    return `N$${price.toLocaleString()}`;
+    const suffix = listing.priceType ? PRICE_TYPE_LABELS[listing.priceType] || "" : "";
+    return `N$${price.toLocaleString()}${suffix}`;
   };
 
   const timeAgo = (dateStr: string) => {

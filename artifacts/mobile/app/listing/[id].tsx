@@ -201,7 +201,15 @@ export default function ListingDetailScreen() {
     );
   }
 
-  const formatPrice = (price: number) => `N$${price.toLocaleString()}`;
+  const PRICE_TYPE_LABELS: Record<string, string> = {
+    per_hour: "/hr",
+    per_week: "/wk",
+    per_month: "/mo",
+  };
+  const formatPrice = (price: number) => {
+    const suffix = (listing as any).priceType ? PRICE_TYPE_LABELS[(listing as any).priceType] || "" : "";
+    return `N$${price.toLocaleString()}${suffix}`;
+  };
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("en-US", {

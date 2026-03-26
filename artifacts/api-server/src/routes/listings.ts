@@ -56,6 +56,7 @@ function formatListing(
     lat: listing.lat,
     lng: listing.lng,
     images: listing.images || [],
+    priceType: listing.priceType || null,
     contactPhone: listing.contactPhone,
     isFeatured: listing.isFeatured,
     isBoosted: listing.isBoosted,
@@ -272,7 +273,7 @@ router.get("/listings/:id", optionalAuth, async (req: AuthRequest, res) => {
 
 router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone } = req.body;
+    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone, priceType } = req.body;
 
     if (!title || !description || price === undefined || !categoryId || !condition || !city || !images) {
       res.status(400).json({ error: "All required fields must be provided" });
@@ -289,6 +290,7 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       lat: lat ? parseFloat(lat) : null,
       lng: lng ? parseFloat(lng) : null,
       images,
+      priceType: priceType || null,
       contactPhone: contactPhone || "",
       userId: req.userId!,
     }).returning();
@@ -339,7 +341,7 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     }
 
     const updateData: Record<string, unknown> = {};
-    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone } = req.body;
+    const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone, priceType } = req.body;
     if (title) updateData.title = title;
     if (description) updateData.description = description;
     if (price !== undefined) updateData.price = parseFloat(price);
@@ -350,6 +352,7 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     if (lng !== undefined) updateData.lng = lng ? parseFloat(lng) : null;
     if (images) updateData.images = images;
     if (contactPhone) updateData.contactPhone = contactPhone;
+    if (priceType !== undefined) updateData.priceType = priceType || null;
 
     const [listing] = await db.update(listingsTable).set(updateData).where(eq(listingsTable.id, id)).returning();
     const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
