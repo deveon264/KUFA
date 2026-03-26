@@ -72,6 +72,9 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
+        <View style={styles.timeBadge}>
+          <Text style={styles.timeBadgeText}>{timeAgo(listing.createdAt)}</Text>
+        </View>
       </View>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
@@ -83,7 +86,6 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             {listing.distance != null ? ` · ${listing.distance}km` : ""}
           </Text>
         </View>
-        <Text style={styles.time}>{timeAgo(listing.createdAt)}</Text>
       </View>
     </Pressable>
   );
@@ -136,6 +138,20 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.white,
   },
+  timeBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  timeBadgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.white,
+  },
   info: {
     padding: 10,
     gap: 3,
@@ -162,10 +178,5 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
     flex: 1,
-  },
-  time: {
-    fontSize: 10,
-    fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
   },
 });
