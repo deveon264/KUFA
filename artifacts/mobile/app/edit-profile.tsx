@@ -160,7 +160,12 @@ export default function EditProfileScreen() {
             <Feather name={showCities ? "chevron-up" : "chevron-down"} size={18} color={Colors.dark.textMuted} />
           </Pressable>
           {showCities && (
-            <View style={styles.cityList}>
+            <ScrollView
+              style={styles.cityList}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+            >
               {NAMIBIAN_CITIES.map((c) => (
                 <Pressable
                   key={c}
@@ -170,7 +175,7 @@ export default function EditProfileScreen() {
                   <Text style={[styles.cityItemText, city === c && styles.cityItemTextActive]}>{c}</Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
           )}
         </View>
       </ScrollView>
@@ -290,7 +295,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.dark.border,
     maxHeight: 200,
-    overflow: "hidden",
   },
   cityItem: {
     padding: 12,
