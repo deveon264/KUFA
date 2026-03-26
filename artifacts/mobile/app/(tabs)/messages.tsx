@@ -27,6 +27,7 @@ interface ConversationItem {
   listingId: number;
   listingTitle: string;
   listingImage: string | null;
+  isBuyer?: boolean;
   otherUser: {
     id: number;
     name: string;
@@ -133,9 +134,16 @@ function SwipeableConversation({
             </Text>
             <Text style={styles.timeText}>{timeAgo(item.lastMessageAt)}</Text>
           </View>
-          <Text style={styles.listingTitle} numberOfLines={1}>
-            {item.listingTitle}
-          </Text>
+          <View style={styles.listingRow}>
+            <Text style={styles.listingTitle} numberOfLines={1}>
+              {item.listingTitle}
+            </Text>
+            <View style={[styles.roleBadge, item.isBuyer ? styles.buyingBadge : styles.sellingBadge]}>
+              <Text style={[styles.roleBadgeText, item.isBuyer ? styles.buyingText : styles.sellingText]}>
+                {item.isBuyer ? "Buying" : "Selling"}
+              </Text>
+            </View>
+          </View>
           {item.lastMessage && (
             <Text
               style={[styles.lastMessage, (item.unreadCount ?? 0) > 0 && styles.unreadMessage]}
@@ -411,9 +419,37 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
   },
+  listingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   listingTitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
+    color: Colors.dark.primary,
+    flexShrink: 1,
+  },
+  roleBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    flexShrink: 0,
+  },
+  buyingBadge: {
+    backgroundColor: "rgba(74,159,160,0.12)",
+  },
+  sellingBadge: {
+    backgroundColor: "rgba(232,167,111,0.12)",
+  },
+  roleBadgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+  },
+  buyingText: {
+    color: Colors.dark.accent,
+  },
+  sellingText: {
     color: Colors.dark.primary,
   },
   lastMessage: {

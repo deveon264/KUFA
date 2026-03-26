@@ -65,6 +65,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           listingId: conv.listingId,
           listingTitle: listing?.title || "Deleted listing",
           listingImage: listing?.images?.[0] || null,
+          isBuyer: conv.buyerId === req.userId,
           otherUser: {
             id: otherUser.id,
             name: otherUser.name,
