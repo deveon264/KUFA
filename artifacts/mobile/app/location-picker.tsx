@@ -13,6 +13,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 
 import Colors from "@/constants/colors";
@@ -230,13 +231,18 @@ export default function LocationPickerScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.text} />
+          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Pick Location</Text>
         <View style={{ width: 36 }} />
-      </View>
+      </LinearGradient>
 
       <View style={styles.searchBar}>
         <Feather name="search" size={18} color={Colors.dark.textMuted} />
@@ -353,8 +359,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
   },
   backButton: {
     width: 36,
@@ -364,9 +368,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerTitle: {
-    fontSize: 17,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.white,
   },
   searchBar: {
     flexDirection: "row",
