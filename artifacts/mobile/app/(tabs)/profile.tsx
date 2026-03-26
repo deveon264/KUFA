@@ -186,15 +186,17 @@ export default function ProfileScreen() {
           )}
         </Pressable>
 
-        {/* Favorites */}
+        {/* Saved */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/(tabs)/saved")}>
           <View style={styles.menuLeft}>
             <Feather name="heart" size={20} color={Colors.dark.accent} />
-            <Text style={styles.menuText}>Favorites</Text>
+            <Text style={styles.menuText}>Saved</Text>
           </View>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>12</Text>
-          </View>
+          {(user.savedCount ?? 0) > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{user.savedCount}</Text>
+            </View>
+          )}
         </Pressable>
 
         {/* Settings */}
