@@ -441,7 +441,7 @@ const styles = StyleSheet.create({
   },
   row: {
     paddingHorizontal: 16,
-    justifyContent: "space-between",
+    gap: 12,
   },
   chipRow: {
     flexDirection: "row",

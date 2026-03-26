@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet, Text, View, Pressable, Dimensions } from "react-native";
+import { StyleSheet, Text, View, Pressable } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -7,8 +7,6 @@ import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useAuth } from "@/context/AuthContext";
 import Colors from "@/constants/colors";
 
-const { width: screenWidth } = Dimensions.get("window");
-const CARD_WIDTH = (screenWidth - 48) / 2;
 
 interface ListingCardProps {
   listing: {
@@ -44,7 +42,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
     }
   };
 
-  const handleToggleSave = useCallback(async () => {
+  const handleToggleSave = useCallback(async (e?: any) => {
+    if (e?.stopPropagation) e.stopPropagation();
     if (!user) return;
     const prev = saved;
     setSaved(!prev);
@@ -102,8 +101,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         {user && (
           <Pressable
             style={[styles.heartButton, saved && styles.heartButtonSaved]}
-            onPress={handleToggleSave}
-            hitSlop={8}
+            onPress={(e) => { e.stopPropagation(); handleToggleSave(); }}
+            hitSlop={12}
           >
             <Feather name="heart" size={16} color={Colors.dark.white} />
           </Pressable>
@@ -131,7 +130,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    width: CARD_WIDTH,
+    flex: 1,
     backgroundColor: Colors.dark.card,
     borderRadius: 12,
     overflow: "hidden",
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     width: "100%",
-    height: CARD_WIDTH * 0.85,
+    aspectRatio: 1 / 0.85,
     backgroundColor: Colors.dark.surface,
   },
   image: {
@@ -180,12 +179,13 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 8,
     right: 8,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: "rgba(0,0,0,0.4)",
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 10,
   },
   heartButtonSaved: {
     backgroundColor: Colors.dark.error,
