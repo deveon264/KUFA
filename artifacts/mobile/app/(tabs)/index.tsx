@@ -213,7 +213,7 @@ export default function HomeScreen() {
 
   if (loading && !refreshing) {
     return (
-      <View style={[styles.container, styles.center]}>
+      <View style={styles.container}>
         <LinearGradient
           colors={Colors.dark.gradient}
           start={{ x: 0, y: 0 }}
@@ -231,7 +231,7 @@ export default function HomeScreen() {
             </View>
           </View>
         </LinearGradient>
-        <View style={styles.center}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={Colors.dark.primary} />
         </View>
       </View>
