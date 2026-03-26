@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, listingsTable } from "@workspace/db/schema";
+import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
 import { eq, count } from "drizzle-orm";
 import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/auth";
 
@@ -51,6 +51,7 @@ router.post("/auth/register", async (req, res) => {
         isVerified: user.isVerified,
         rating: user.rating,
         listingsCount: 0,
+        savedCount: 0,
         createdAt: user.createdAt.toISOString(),
       },
     });
@@ -98,6 +99,10 @@ router.post("/auth/login", async (req, res) => {
       .select({ value: count() })
       .from(listingsTable)
       .where(eq(listingsTable.userId, user.id));
+    const [savedCountResult] = await db
+      .select({ value: count() })
+      .from(savedListingsTable)
+      .where(eq(savedListingsTable.userId, user.id));
 
     res.json({
       token,
@@ -111,6 +116,7 @@ router.post("/auth/login", async (req, res) => {
         isVerified: user.isVerified,
         rating: user.rating,
         listingsCount: listingsCountResult.value,
+        savedCount: savedCountResult.value,
         createdAt: user.createdAt.toISOString(),
       },
       deletionCancelled,

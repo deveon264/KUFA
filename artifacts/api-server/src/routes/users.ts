@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, listingsTable } from "@workspace/db/schema";
+import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
 import { eq, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
@@ -20,6 +20,7 @@ router.get("/users/me", authMiddleware, async (req: AuthRequest, res) => {
     }
 
     const [countResult] = await db.select({ value: count() }).from(listingsTable).where(eq(listingsTable.userId, user.id));
+    const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
 
     res.json({
       id: user.id,
@@ -31,6 +32,7 @@ router.get("/users/me", authMiddleware, async (req: AuthRequest, res) => {
       isVerified: user.isVerified,
       rating: user.rating,
       listingsCount: countResult.value,
+      savedCount: savedCountResult.value,
       createdAt: user.createdAt.toISOString(),
     });
   } catch (error) {
@@ -51,6 +53,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
 
     const [user] = await db.update(usersTable).set(updateData).where(eq(usersTable.id, req.userId!)).returning();
     const [countResult] = await db.select({ value: count() }).from(listingsTable).where(eq(listingsTable.userId, user.id));
+    const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
 
     res.json({
       id: user.id,
@@ -62,6 +65,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
       isVerified: user.isVerified,
       rating: user.rating,
       listingsCount: countResult.value,
+      savedCount: savedCountResult.value,
       createdAt: user.createdAt.toISOString(),
     });
   } catch (error) {

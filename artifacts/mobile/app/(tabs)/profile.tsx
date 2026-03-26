@@ -172,11 +172,9 @@ export default function ProfileScreen() {
             <Feather name="heart" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>Saved</Text>
           </View>
-          {(user.savedCount ?? 0) > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{user.savedCount}</Text>
-            </View>
-          )}
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{user.savedCount ?? 0}</Text>
+          </View>
         </Pressable>
 
         {/* Verify Account */}
