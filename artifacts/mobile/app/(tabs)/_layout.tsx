@@ -1,10 +1,79 @@
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { Platform, StyleSheet, View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
 
 import Colors from "@/constants/colors";
+import { useAuth } from "@/context/AuthContext";
+import { API_BASE } from "@/constants/api";
+
+function MessageIcon({ color, size }: { color: string; size: number }) {
+  const { token } = useAuth();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!token) return;
+
+      let cancelled = false;
+      const fetchUnread = async () => {
+        try {
+          const res = await fetch(`${API_BASE}/messages/unread-count`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok && !cancelled) {
+            const data = await res.json();
+            setUnreadCount(data.unreadCount || 0);
+          }
+        } catch {}
+      };
+      fetchUnread();
+      const interval = setInterval(fetchUnread, 15000);
+      return () => {
+        cancelled = true;
+        clearInterval(interval);
+      };
+    }, [token])
+  );
+
+  return (
+    <View>
+      <Feather name="message-circle" size={size || 22} color={color} />
+      {unreadCount > 0 && (
+        <View style={badgeStyles.badge}>
+          <Text style={badgeStyles.badgeText}>
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const badgeStyles = StyleSheet.create({
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -8,
+    backgroundColor: "#E53935",
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: Colors.dark.white,
+  },
+  badgeText: {
+    color: Colors.dark.white,
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 12,
+  },
+});
 
 export default function TabLayout() {
   const isWeb = Platform.OS === "web";
@@ -94,7 +163,7 @@ export default function TabLayout() {
         options={{
           title: "Messages",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="message-circle" size={size || 22} color={color} />
+            <MessageIcon color={color} size={size || 22} />
           ),
         }}
       />

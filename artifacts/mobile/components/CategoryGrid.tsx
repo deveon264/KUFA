@@ -84,10 +84,9 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   iconSelected: {
-    backgroundColor: "#D0E8E8",
-    borderWidth: 0,
-    borderColor: Colors.dark.accent,
+    backgroundColor: Colors.dark.accent,
     borderWidth: 2,
+    borderColor: Colors.dark.accent,
   },
   label: {
     fontSize: 11,

@@ -53,11 +53,12 @@ artifacts-monorepo/
 - **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
 
 ### Mobile App (artifacts/mobile)
-- **Navigation**: 5-tab layout (Home, Search, Saved, Messages, Profile) via expo-router
+- **Navigation**: 5-tab layout (Home, Search, Saved, Messages, Profile) via expo-router; Messages tab shows red unread badge
+- **Unread Badge**: `_layout.tsx` polls `/api/messages/unread-count` every 15s for badge count
 - **Auth**: Context-based (`context/AuthContext.tsx`), stored in AsyncStorage
 - **API Base**: `constants/api.ts` uses `EXPO_PUBLIC_DOMAIN` env var
 - **Screens**:
-  - Home: Logo, search bar, categories grid, featured listings, latest listings
+  - Home: Sticky gradient header (logo + search bar + List button), categories grid with tap-to-filter (highlights selected, filters listings inline), location-based sorting (nearest first), featured carousel, main listings grid
   - Search: Full-text search, sort chips, filter modal (category, city, condition)
   - Saved: Saved listings grid (auth required)
   - Messages: Conversations list with unread badges (auth required)
@@ -73,7 +74,7 @@ artifacts-monorepo/
 - `POST /api/auth/register` — register with name, email, password, phone, city
 - `POST /api/auth/login` — login, returns JWT + user
 - `GET /api/categories` — list all categories
-- `GET /api/listings` — search/filter listings (query: search, categoryId, city, condition, sort, page)
+- `GET /api/listings` — search/filter listings (query: search, categoryId, city, condition, sort[newest/price_asc/price_desc/distance], lat, lng, radius, page)
 - `GET /api/listings/:id` — single listing detail
 - `POST /api/listings` — create listing (auth required)
 - `PUT /api/listings/:id` — update listing (auth required, owner only)
@@ -83,7 +84,8 @@ artifacts-monorepo/
 - `DELETE /api/saved/:listingId` — unsave item (auth required)
 - `GET /api/messages/conversations` — list conversations (auth required)
 - `GET /api/messages/:conversationId` — get messages (auth required)
-- `POST /api/messages/send` — send message (auth required)
+- `POST /api/messages/send` — send message (auth required, supports replyToId)
+- `GET /api/messages/unread-count` — total unread message count (auth required)
 - `GET /api/users/:id` — get user profile
 - `GET /api/users/me` — get authenticated user profile
 - `POST /api/reports` — report a listing (auth required)

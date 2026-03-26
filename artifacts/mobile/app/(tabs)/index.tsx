@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -37,28 +37,36 @@ export default function HomeScreen() {
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
 
+  const listingsParams = useMemo(() => {
+    const params: Record<string, any> = { limit: 20 };
+    if (selectedCategory) {
+      params.categoryId = selectedCategory.id;
+    }
+    if (userLocation) {
+      params.lat = userLocation.lat;
+      params.lng = userLocation.lng;
+      params.sort = "distance";
+    }
+    return params;
+  }, [selectedCategory, userLocation]);
+
   const { data: featuredData, refetch: refetchFeatured } = useGetListings(
     { featured: true, limit: 6 },
   );
 
-  const { data: newestData, refetch: refetchNewest, isLoading: loading } = useGetListings(
-    { sort: "newest" as const, limit: 10 },
-  );
-
-  const { data: nearbyData, refetch: refetchNearby } = useGetListings(
-    userLocation ? { lat: userLocation.lat, lng: userLocation.lng, radius: 25, limit: 6 } : undefined,
-    { query: { enabled: !!userLocation } },
+  const { data: mainData, refetch: refetchMain, isLoading: loading } = useGetListings(
+    listingsParams,
   );
 
   const featuredListings = featuredData?.listings ?? [];
-  const newestListings = newestData?.listings ?? [];
-  const nearbyListings = nearbyData?.listings ?? [];
+  const mainListings = mainData?.listings ?? [];
 
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
@@ -81,7 +89,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetchFeatured(), refetchNewest(), ...(userLocation ? [refetchNearby()] : [])]);
+    await Promise.all([refetchFeatured(), refetchMain()]);
     setRefreshing(false);
   };
 
@@ -91,112 +99,69 @@ export default function HomeScreen() {
     }
   };
 
-  const renderHeader = () => (
+  const handleCategorySelect = useCallback((cat: { id: number; name: string }) => {
+    if (selectedCategory?.id === cat.id) {
+      setSelectedCategory(null);
+    } else {
+      setSelectedCategory(cat);
+    }
+  }, [selectedCategory]);
+
+  const clearCategory = useCallback(() => {
+    setSelectedCategory(null);
+  }, []);
+
+  const sectionTitle = useMemo(() => {
+    if (selectedCategory && userLocation) {
+      return `${selectedCategory.name} — Nearest First`;
+    }
+    if (selectedCategory) {
+      return selectedCategory.name;
+    }
+    if (userLocation) {
+      return "Nearest to You";
+    }
+    return "Latest Listings";
+  }, [selectedCategory, userLocation]);
+
+  const renderScrollableContent = () => (
     <View style={styles.headerContent}>
-      <LinearGradient
-        colors={Colors.dark.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.headerGradient}
-      >
-        <View style={[styles.topBar, { paddingTop: insets.top + webTopInset + 8 }]}>
-          <View style={styles.logoRow}>
-            <Image
-              source={require("@/assets/images/icon.png")}
-              style={styles.logo}
-              contentFit="contain"
-            />
-            <Text style={styles.appName}>KUFA</Text>
-          </View>
-          <Pressable
-            style={styles.postButton}
-            onPress={() => {
-              if (!token) {
-                router.push("/auth");
-              } else {
-                router.push("/post");
-              }
-            }}
-          >
-            <Feather name="plus" size={22} color={Colors.dark.primary} />
-            <Text style={styles.postButtonText}>List</Text>
-          </Pressable>
-        </View>
-
-        <View style={{ marginTop: 16 }}>
-          <SearchBar
-            value={search}
-            onChangeText={setSearch}
-            onSubmit={handleSearch}
-            placeholder="What are you looking for?"
-          />
-        </View>
-      </LinearGradient>
-
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
         <CategoryGrid
           categories={categories}
-          onSelect={(cat) =>
-            router.push({ pathname: "/(tabs)/search", params: { categoryId: cat.id.toString() } })
-          }
+          onSelect={handleCategorySelect}
+          selectedId={selectedCategory?.id}
         />
       </View>
 
-      {nearbyListings.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Feather name="map-pin" size={16} color={Colors.dark.primary} />
-              <Text style={styles.sectionTitle}>Nearby Items</Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                if (userLocation) {
-                  router.push({
-                    pathname: "/(tabs)/search",
-                    params: {
-                      lat: userLocation.lat.toString(),
-                      lng: userLocation.lng.toString(),
-                      radius: "25",
-                    },
-                  });
-                }
-              }}
-            >
-              <Text style={styles.seeAll}>See all</Text>
-            </Pressable>
-          </View>
-          <FlatList
-            horizontal
-            data={nearbyListings}
-            keyExtractor={(item) => `nearby-${item.id}`}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-            renderItem={({ item }) => (
-              <View style={{ width: (width - 48) / 2 }}>
-                <ListingCard listing={item} />
-              </View>
-            )}
-          />
-        </View>
-      )}
-
-      {locationLoading && nearbyListings.length === 0 && (
+      {locationLoading && !userLocation && (
         <View style={styles.locationPrompt}>
-          <ActivityIndicator size="small" color={Colors.dark.primary} />
+          <ActivityIndicator size="small" color={Colors.dark.accent} />
           <Text style={styles.locationText}>Finding nearby items...</Text>
         </View>
       )}
 
       {!userLocation && !locationLoading && (
         <Pressable style={styles.locationPrompt} onPress={requestLocation}>
-          <Feather name="map-pin" size={16} color={Colors.dark.primary} />
+          <Feather name="map-pin" size={16} color={Colors.dark.accent} />
           <Text style={styles.locationText}>Enable location for nearby items</Text>
         </Pressable>
       )}
 
-      {featuredListings.length > 0 && (
+      {userLocation && (
+        <View style={styles.locationActiveRow}>
+          <View style={styles.locationActiveLeft}>
+            <Feather name="map-pin" size={14} color={Colors.dark.accent} />
+            <Text style={styles.locationActiveText}>Sorting by distance</Text>
+          </View>
+          <Pressable onPress={() => setUserLocation(null)}>
+            <Text style={styles.locationClear}>Clear</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {!selectedCategory && featuredListings.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Featured</Text>
@@ -220,31 +185,99 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Latest Listings</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+          <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
+        </View>
+        {selectedCategory && (
+          <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
+            <Feather name="x" size={14} color={Colors.dark.white} />
+            <Text style={styles.clearCategoryText}>Clear</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <LinearGradient
+          colors={Colors.dark.gradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 8 }]}
+        >
+          <View style={styles.topBar}>
+            <View style={styles.logoRow}>
+              <Image
+                source={require("@/assets/images/icon.png")}
+                style={styles.logo}
+                contentFit="contain"
+              />
+              <Text style={styles.appName}>KUFA</Text>
+            </View>
+          </View>
+        </LinearGradient>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={Colors.dark.primary} />
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
+        <View style={styles.topBar}>
+          <View style={styles.logoRow}>
+            <Image
+              source={require("@/assets/images/icon.png")}
+              style={styles.logo}
+              contentFit="contain"
+            />
+            <Text style={styles.appName}>KUFA</Text>
+          </View>
+          <Pressable
+            style={styles.postButton}
+            onPress={() => {
+              if (!token) {
+                router.push("/auth");
+              } else {
+                router.push("/post");
+              }
+            }}
+          >
+            <Feather name="plus" size={22} color={Colors.dark.primary} />
+            <Text style={styles.postButtonText}>List</Text>
+          </Pressable>
+        </View>
+
+        <View style={{ marginTop: 12, paddingBottom: 16 }}>
+          <SearchBar
+            value={search}
+            onChangeText={setSearch}
+            onSubmit={handleSearch}
+            placeholder="What are you looking for?"
+          />
+        </View>
+      </LinearGradient>
+
       <FlatList
-        data={newestListings}
+        data={mainListings}
         keyExtractor={(item) => item.id.toString()}
         numColumns={2}
         columnWrapperStyle={styles.row}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderScrollableContent}
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         showsVerticalScrollIndicator={false}
         decelerationRate={0.9}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -256,8 +289,12 @@ export default function HomeScreen() {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Feather name="package" size={48} color={Colors.dark.textMuted} />
-            <Text style={styles.emptyText}>No listings yet</Text>
-            <Text style={styles.emptySubtext}>Be the first to post something!</Text>
+            <Text style={styles.emptyText}>
+              {selectedCategory ? `No ${selectedCategory.name} listings` : "No listings yet"}
+            </Text>
+            <Text style={styles.emptySubtext}>
+              {selectedCategory ? "Try a different category" : "Be the first to post something!"}
+            </Text>
           </View>
         }
       />
@@ -271,13 +308,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.background,
   },
   center: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  headerContent: {},
-  headerGradient: {
-    paddingBottom: 20,
+  stickyHeader: {
+    paddingBottom: 0,
+    zIndex: 10,
   },
+  headerContent: {},
   topBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -324,6 +363,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    marginTop: 12,
   },
   sectionTitleRow: {
     flexDirection: "row",
@@ -359,7 +399,50 @@ const styles = StyleSheet.create({
   locationText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
+    color: Colors.dark.accent,
+  },
+  locationActiveRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: "#E8F5F5",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.dark.accent,
+  },
+  locationActiveLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  locationActiveText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.accent,
+  },
+  locationClear: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
     color: Colors.dark.primary,
+  },
+  clearCategoryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.dark.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    marginRight: 16,
+  },
+  clearCategoryText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.white,
   },
   emptyContainer: {
     alignItems: "center",

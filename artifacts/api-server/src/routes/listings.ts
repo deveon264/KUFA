@@ -114,6 +114,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     if (userId) conditions.push(eq(listingsTable.userId, parseInt(userId as string)));
 
     const sortStr = sort as string | undefined;
+    const isDistanceSort = sortStr === "distance";
     const orderByClause = sortStr === "price_asc"
       ? asc(listingsTable.price)
       : sortStr === "price_desc"
@@ -121,6 +122,56 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
         : desc(listingsTable.createdAt);
 
     const whereClause = and(...conditions);
+
+    const userLat = lat ? parseFloat(lat as string) : undefined;
+    const userLng = lng ? parseFloat(lng as string) : undefined;
+    const radiusKm = radius ? parseFloat(radius as string) : undefined;
+
+    if (isDistanceSort && userLat && userLng) {
+      const allListings = await db
+        .select()
+        .from(listingsTable)
+        .where(whereClause);
+
+      const formattedAll = await Promise.all(
+        allListings.map(async (listing) => {
+          const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
+          const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+          let isSaved = false;
+          if (req.userId) {
+            const [saved] = await db
+              .select()
+              .from(savedListingsTable)
+              .where(and(eq(savedListingsTable.userId, req.userId), eq(savedListingsTable.listingId, listing.id)))
+              .limit(1);
+            isSaved = !!saved;
+          }
+          return formatListing(listing, category, seller, isSaved, userLat, userLng);
+        })
+      );
+
+      let sorted = formattedAll.sort((a, b) => {
+        if (a.distance === null && b.distance === null) return 0;
+        if (a.distance === null) return 1;
+        if (b.distance === null) return 1;
+        return a.distance - b.distance;
+      });
+
+      if (radiusKm) {
+        sorted = sorted.filter((l) => l.distance !== null && l.distance <= radiusKm);
+      }
+
+      const totalCount = sorted.length;
+      const paged = sorted.slice(offset, offset + limitNum);
+
+      res.json({
+        listings: paged,
+        total: totalCount,
+        page: pageNum,
+        totalPages: Math.ceil(totalCount / limitNum),
+      });
+      return;
+    }
 
     const [totalResult] = await db.select({ value: count() }).from(listingsTable).where(whereClause);
     const listings = await db
@@ -130,10 +181,6 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       .orderBy(orderByClause)
       .limit(limitNum)
       .offset(offset);
-
-    const userLat = lat ? parseFloat(lat as string) : undefined;
-    const userLng = lng ? parseFloat(lng as string) : undefined;
-    const radiusKm = radius ? parseFloat(radius as string) : undefined;
 
     const formattedListings = await Promise.all(
       listings.map(async (listing) => {

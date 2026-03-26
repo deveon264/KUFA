@@ -74,6 +74,41 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
   }
 });
 
+router.get("/messages/unread-count", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const conversations = await db
+      .select()
+      .from(conversationsTable)
+      .where(
+        or(
+          eq(conversationsTable.buyerId, req.userId!),
+          eq(conversationsTable.sellerId, req.userId!)
+        )
+      );
+
+    let totalUnread = 0;
+    for (const conv of conversations) {
+      const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
+      const unread = await db
+        .select()
+        .from(messagesTable)
+        .where(
+          and(
+            eq(messagesTable.conversationId, conv.id),
+            eq(messagesTable.isRead, false),
+            eq(messagesTable.senderId, otherUserId)
+          )
+        );
+      totalUnread += unread.length;
+    }
+
+    res.json({ unreadCount: totalUnread });
+  } catch (error) {
+    console.error("Get unread count error:", error);
+    res.status(500).json({ error: "Failed to get unread count" });
+  }
+});
+
 router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const conversationId = parseInt(req.params.conversationId as string);
