@@ -149,15 +149,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   price: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
     color: Colors.dark.primary,
   },
   title: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   meta: {
     flexDirection: "row",
