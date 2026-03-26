@@ -74,8 +74,9 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: 1,
-    height: 24,
-    backgroundColor: Colors.dark.border,
+    height: 28,
+    backgroundColor: Colors.dark.textMuted,
+    opacity: 0.4,
   },
   filterButton: {
     width: 44,
