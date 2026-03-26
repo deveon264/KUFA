@@ -140,13 +140,12 @@ const styles = StyleSheet.create({
   },
   info: {
     padding: 10,
-    gap: 3,
+    gap: 6,
   },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 4,
   },
   price: {
     fontSize: 14,
