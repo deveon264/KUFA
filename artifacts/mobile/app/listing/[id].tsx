@@ -445,6 +445,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.surfaceLight,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: Colors.dark.border,
   },
   sellerInfo: {
     flex: 1,
