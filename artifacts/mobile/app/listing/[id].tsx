@@ -75,8 +75,15 @@ export default function ListingDetailScreen() {
       } else {
         await saveMutation.mutateAsync({ listingId });
       }
-      queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
-      queryClient.invalidateQueries({ queryKey: [`/api/listings/${listingId}`] });
+      queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
+        if (!old?.listings) return old;
+        return {
+          ...old,
+          listings: old.listings.map((l: any) =>
+            l.id === listingId ? { ...l, isSaved: next } : l
+          ),
+        };
+      });
     } catch (e) {
       setSaved(prev);
       console.error("Failed to toggle save:", e);
