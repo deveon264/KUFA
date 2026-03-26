@@ -163,18 +163,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    flex: 0,
     flexShrink: 1,
   },
   metaText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
+    flexShrink: 1,
   },
   time: {
     fontSize: 10,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
-    marginLeft: 8,
+    flexShrink: 0,
   },
 });
