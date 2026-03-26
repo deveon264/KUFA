@@ -14,6 +14,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
 
@@ -78,19 +79,24 @@ export default function EditProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.text} />
+          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <Pressable onPress={handleSave} disabled={saving}>
           {saving ? (
-            <ActivityIndicator size="small" color={Colors.dark.primary} />
+            <ActivityIndicator size="small" color={Colors.dark.white} />
           ) : (
             <Text style={styles.saveText}>Save</Text>
           )}
         </Pressable>
-      </View>
+      </LinearGradient>
 
       <ScrollView
         style={styles.scroll}
@@ -172,18 +178,16 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   saveText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.primary,
+    color: Colors.dark.white,
   },
   scroll: {
     flex: 1,

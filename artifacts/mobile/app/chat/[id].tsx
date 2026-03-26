@@ -16,6 +16,7 @@ import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   useGetMessages,
   useSendMessage,
@@ -326,9 +327,14 @@ export default function ChatScreen() {
       behavior="padding"
       keyboardVerticalOffset={0}
     >
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.text} />
+          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
         </Pressable>
         <View style={styles.headerInfo}>
           <Text style={styles.headerName} numberOfLines={1}>
@@ -340,7 +346,7 @@ export default function ChatScreen() {
             </Text>
           )}
         </View>
-      </View>
+      </LinearGradient>
 
       {loading ? (
         <View style={styles.center}>
@@ -443,8 +449,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
     gap: 12,
   },
   backButton: {
@@ -461,12 +465,12 @@ const styles = StyleSheet.create({
   headerName: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   headerListing: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.primary,
+    color: Colors.dark.white,
   },
   messageList: {
     padding: 16,

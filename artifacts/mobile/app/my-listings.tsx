@@ -12,6 +12,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
@@ -32,15 +33,20 @@ export default function MyListingsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.text} />
+          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
         </Pressable>
         <Text style={styles.headerTitle}>My Listings</Text>
         <Pressable onPress={() => router.push("/post")}>
-          <Feather name="plus" size={24} color={Colors.dark.primary} />
+          <Feather name="plus" size={24} color={Colors.dark.white} />
         </Pressable>
-      </View>
+      </LinearGradient>
 
       {!rawData ? (
         <View style={styles.center}>
@@ -87,13 +93,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   center: {
     flex: 1,

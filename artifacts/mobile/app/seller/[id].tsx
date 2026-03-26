@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { useGetUserById, useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
@@ -106,13 +107,18 @@ export default function SellerScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.navBar, { paddingTop: insets.top + webTopInset + 8 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.navBar, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.text} />
+          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
         </Pressable>
         <Text style={styles.navTitle}>Seller Profile</Text>
         <View style={{ width: 36 }} />
-      </View>
+      </LinearGradient>
 
       <FlatList
         data={listings}
@@ -154,8 +160,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
   },
   backButton: {
     width: 36,
@@ -167,7 +171,7 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
   },
   sellerHeader: {
     padding: 16,

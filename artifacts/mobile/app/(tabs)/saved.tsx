@@ -7,10 +7,12 @@ import {
   RefreshControl,
   Platform,
   ActivityIndicator,
+  Pressable,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useGetSavedListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
@@ -20,6 +22,7 @@ import { ListingCard } from "@/components/ListingCard";
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const router = useRouter();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: listings = [], isLoading: loading, refetch } = useGetSavedListings({
@@ -58,9 +61,18 @@ export default function SavedScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
+      >
+        <Pressable onPress={() => router.back()}>
+          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+        </Pressable>
         <Text style={styles.title}>Saved Items</Text>
-      </View>
+        <View style={{ width: 24 }} />
+      </LinearGradient>
 
       <FlatList
         data={listings}
@@ -102,11 +114,16 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   title: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: Colors.dark.white,
+    flex: 1,
+    textAlign: "center",
   },
   row: {
     paddingHorizontal: 16,
