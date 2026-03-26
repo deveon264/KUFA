@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -87,6 +87,30 @@ export default function HomeScreen() {
       console.error("Location error:", e);
     } finally {
       setLocationLoading(false);
+    }
+  }, []);
+
+  const locationRequested = useRef(false);
+  useEffect(() => {
+    if (!locationRequested.current) {
+      locationRequested.current = true;
+      (async () => {
+        try {
+          const { status } = await Location.getForegroundPermissionsAsync();
+          if (status === "granted") {
+            setLocationLoading(true);
+            const loc = await Location.getCurrentPositionAsync({});
+            setUserLocation({
+              lat: loc.coords.latitude,
+              lng: loc.coords.longitude,
+            });
+            setLocationLoading(false);
+          }
+        } catch (e) {
+          console.error("Auto-location error:", e);
+          setLocationLoading(false);
+        }
+      })();
     }
   }, []);
 
