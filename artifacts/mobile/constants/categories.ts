@@ -23,6 +23,7 @@ export const NAMIBIAN_CITIES = [
   "Windhoek",
   "Walvis Bay",
   "Swakopmund",
+  "Ongwediva",
   "Oshakati",
   "Rundu",
   "Katima Mulilo",
