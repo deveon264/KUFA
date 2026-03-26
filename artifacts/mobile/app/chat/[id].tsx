@@ -39,14 +39,38 @@ import ImageViewer from "@/components/ImageViewer";
 import { API_BASE } from "@/constants/api";
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
-  const player = useVideoPlayer(uri, (p) => {
+  const [localUri, setLocalUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (uri.startsWith("data:")) {
+      const base64Data = uri.split(",")[1];
+      if (base64Data) {
+        const path = `${FileSystem.cacheDirectory}chat_video_${Date.now()}.mp4`;
+        FileSystem.writeAsStringAsync(path, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        }).then(() => setLocalUri(path)).catch(() => setLocalUri(null));
+      }
+    } else {
+      setLocalUri(uri);
+    }
+  }, [uri]);
+
+  const player = useVideoPlayer(localUri || "", (p) => {
     p.loop = false;
   });
+
+  if (!localUri) {
+    return (
+      <View style={[style, { alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.1)" }]}>
+        <ActivityIndicator size="small" color={Colors.dark.primary} />
+      </View>
+    );
+  }
+
   return (
     <VideoView
       player={player}
       style={style}
-      allowsFullscreen
       allowsPictureInPicture={false}
       nativeControls
     />
@@ -221,7 +245,7 @@ export default function ChatScreen() {
         quality: 0.7,
         base64: true,
         videoMaxDuration: 15,
-        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.High,
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
