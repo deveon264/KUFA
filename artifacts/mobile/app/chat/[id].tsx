@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
   headerListing: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.white,
+    color: Colors.dark.primary,
   },
   messageList: {
     padding: 16,
