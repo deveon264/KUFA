@@ -140,6 +140,7 @@ const styles = StyleSheet.create({
   },
   info: {
     padding: 10,
+    minHeight: 96,
     gap: 6,
   },
   metaRow: {
@@ -153,11 +154,10 @@ const styles = StyleSheet.create({
     color: Colors.dark.primary,
   },
   title: {
-    fontSize: 16,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
-    lineHeight: 20,
-    minHeight: 40,
+    lineHeight: 18,
   },
   meta: {
     flexDirection: "row",
