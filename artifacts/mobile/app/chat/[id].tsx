@@ -271,8 +271,8 @@ export default function ChatScreen() {
             onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
           >
             <View style={styles.locationContainer}>
-              <View style={styles.locationIcon}>
-                <Feather name="map-pin" size={20} color={Colors.dark.primary} />
+              <View style={[styles.locationIcon, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
+                <Feather name="map-pin" size={20} color={isMe ? Colors.dark.white : Colors.dark.primary} />
               </View>
               <Text style={[styles.locationName, isMe && { color: Colors.dark.background }]}>
                 {item.locationName || "Shared Location"}
