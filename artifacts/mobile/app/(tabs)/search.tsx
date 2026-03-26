@@ -156,30 +156,6 @@ export default function SearchScreen() {
     setRadius(25);
   };
 
-  const renderSortChips = () => {
-    const sorts: { key: SortOption; label: string }[] = [
-      { key: "newest", label: "Newest" },
-      { key: "price_asc", label: "Price: Low" },
-      { key: "price_desc", label: "Price: High" },
-      ...(nearbyMode ? [{ key: "distance" as SortOption, label: "Nearest" }] : []),
-    ];
-    return (
-      <View style={styles.chipRow}>
-        {sorts.map((s) => (
-          <Pressable
-            key={s.key}
-            style={[styles.chip, sortBy === s.key && styles.chipActive]}
-            onPress={() => { setSortBy(s.key); setPage(1); }}
-          >
-            <Text style={[styles.chipText, sortBy === s.key && styles.chipTextActive]}>
-              {s.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    );
-  };
-
   const activeFilterCount = [
     selectedCategory,
     selectedCity,
@@ -213,9 +189,6 @@ export default function SearchScreen() {
             onFilterPress={() => setShowFilters(true)}
             placeholder="Search KUFA..."
           />
-          <View style={{ marginTop: 12 }}>
-            {renderSortChips()}
-          </View>
           {activeFilterCount > 0 && (
             <View style={styles.activeFilters}>
               <Text style={styles.activeFilterText}>
@@ -264,6 +237,26 @@ export default function SearchScreen() {
             </View>
 
             <ScrollView style={styles.filterScroll} showsVerticalScrollIndicator={false}>
+              <Text style={styles.filterLabel}>Sort By</Text>
+              <View style={styles.filterChipRow}>
+                {([
+                  { key: "newest" as SortOption, label: "Newest" },
+                  { key: "price_asc" as SortOption, label: "Price: Low" },
+                  { key: "price_desc" as SortOption, label: "Price: High" },
+                  ...(nearbyMode ? [{ key: "distance" as SortOption, label: "Nearest" }] : []),
+                ]).map((s) => (
+                  <Pressable
+                    key={s.key}
+                    style={[styles.filterChip, sortBy === s.key && styles.chipActive]}
+                    onPress={() => { setSortBy(s.key); setPage(1); }}
+                  >
+                    <Text style={[styles.chipText, sortBy === s.key && styles.chipTextActive]}>
+                      {s.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
               <Text style={styles.filterLabel}>Price Range (N$)</Text>
               <View style={styles.priceRow}>
                 <View style={styles.priceInputWrap}>
@@ -443,11 +436,6 @@ const styles = StyleSheet.create({
   row: {
     paddingHorizontal: 16,
     gap: 12,
-  },
-  chipRow: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 8,
   },
   chip: {
     paddingHorizontal: 14,

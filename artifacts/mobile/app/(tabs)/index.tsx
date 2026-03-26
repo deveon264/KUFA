@@ -38,15 +38,13 @@ export default function HomeScreen() {
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
-  const [sortBy, setSortBy] = useState<"newest" | "price_asc" | "price_desc">("newest");
-
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
 
   const listingsParams = useMemo(() => {
-    const params: Record<string, any> = { limit: 20, sort: sortBy };
+    const params: Record<string, any> = { limit: 20, sort: "newest" };
     if (selectedCategory) {
       params.categoryId = selectedCategory.id;
     }
@@ -56,7 +54,7 @@ export default function HomeScreen() {
       params.sort = "distance";
     }
     return params;
-  }, [selectedCategory, userLocation, sortBy]);
+  }, [selectedCategory, userLocation]);
 
   const { data: featuredData, refetch: refetchFeatured } = useGetListings(
     { featured: true, limit: 6 },
@@ -167,20 +165,6 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={styles.sortRow}>
-        {([["newest", "Newest"], ["price_asc", "Price: Low"], ["price_desc", "Price: High"]] as const).map(([key, label]) => (
-          <Pressable
-            key={key}
-            style={[styles.sortChip, sortBy === key && styles.sortChipActive]}
-            onPress={() => setSortBy(key)}
-          >
-            <Text style={[styles.sortChipText, sortBy === key && styles.sortChipTextActive]}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
       {!selectedCategory && featuredListings.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -219,7 +203,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sortBy, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
+  ), [categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
 
   const isFirstLoad = loading && !mainData && !refreshing;
 
@@ -441,33 +425,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: Colors.dark.textMuted,
-  },
-  sortRow: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 16,
-    marginTop: 12,
-  },
-  sortChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: Colors.dark.surface,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-  },
-  sortChipActive: {
-    backgroundColor: Colors.dark.accent,
-    borderColor: Colors.dark.accent,
-  },
-  sortChipText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
-  },
-  sortChipTextActive: {
-    color: Colors.dark.white,
-    fontFamily: "Inter_600SemiBold",
   },
   emptyContainer: {
     alignItems: "center",
