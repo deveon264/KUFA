@@ -130,7 +130,7 @@ export default function HomeScreen() {
     return "Latest Listings";
   }, [selectedCategory, userLocation]);
 
-  const renderScrollableContent = () => (
+  const renderScrollableContent = useCallback(() => (
     <View style={styles.headerContent}>
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
@@ -219,7 +219,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  );
+  ), [categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sortBy, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
 
   const isFirstLoad = loading && !mainData && !refreshing;
 

@@ -36,14 +36,15 @@ const PADDING_H = 16;
 export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridProps) {
   const scrollRef = useRef<ScrollView>(null);
 
+  const initialOffset = useRef<number | null>(null);
+
   useEffect(() => {
     if (selectedId != null && categories.length > 0) {
       const index = categories.findIndex((c) => c.id === selectedId);
       if (index > 0) {
         const offset = Math.max(0, index * (ITEM_WIDTH + ITEM_GAP) - PADDING_H);
-        setTimeout(() => {
-          scrollRef.current?.scrollTo({ x: offset, animated: false });
-        }, 50);
+        initialOffset.current = offset;
+        scrollRef.current?.scrollTo({ x: offset, animated: false });
       }
     }
   }, [selectedId, categories]);
@@ -55,6 +56,7 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}
+      contentOffset={{ x: initialOffset.current ?? 0, y: 0 }}
     >
       {categories.map((cat) => {
         const isSelected = selectedId === cat.id;
