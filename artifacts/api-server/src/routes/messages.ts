@@ -5,7 +5,7 @@ import { conversationsTable, messagesTable, usersTable, listingsTable, conversat
 import { eq, and, or, desc } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
-const videoUpload = multer({
+const fileUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 100 * 1024 * 1024 },
 });
@@ -338,7 +338,7 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
 router.post(
   "/messages/send-video",
   authMiddleware,
-  videoUpload.single("video"),
+  fileUpload.single("video"),
   async (req: AuthRequest, res) => {
     try {
       const { conversationId, receiverId, listingId, replyToId } = req.body;
@@ -436,6 +436,112 @@ router.post(
     } catch (error) {
       console.error("Send video error:", error);
       res.status(500).json({ error: "Failed to send video" });
+    }
+  }
+);
+
+router.post(
+  "/messages/send-file",
+  authMiddleware,
+  fileUpload.single("file"),
+  async (req: AuthRequest, res) => {
+    try {
+      const { conversationId, receiverId, listingId, replyToId, fileName } = req.body;
+
+      if (!req.file) {
+        res.status(400).json({ error: "File is required" });
+        return;
+      }
+
+      const mimeType = req.file.mimetype || "application/octet-stream";
+      const base64 = req.file.buffer.toString("base64");
+      const fileUrl = `data:${mimeType};base64,${base64}`;
+      const name = fileName || req.file.originalname || "file";
+
+      const parsedListingId = listingId ? parseInt(listingId) : null;
+      const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
+
+      if (!parsedReceiverId || !parsedListingId) {
+        res.status(400).json({ error: "receiverId and listingId are required" });
+        return;
+      }
+
+      let convId = conversationId ? parseInt(conversationId) : null;
+
+      if (convId) {
+        const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+        if (!existingConv || (existingConv.buyerId !== req.userId && existingConv.sellerId !== req.userId)) {
+          res.status(403).json({ error: "Not authorized for this conversation" });
+          return;
+        }
+      }
+
+      if (!convId) {
+        const existing = await db
+          .select()
+          .from(conversationsTable)
+          .where(
+            and(
+              eq(conversationsTable.listingId, parsedListingId),
+              or(
+                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
+                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
+              )
+            )
+          )
+          .limit(1);
+
+        if (existing.length > 0) {
+          convId = existing[0].id;
+        } else {
+          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
+          const sellerId = listing?.userId || parsedReceiverId;
+          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
+
+          const [newConv] = await db.insert(conversationsTable).values({
+            listingId: parsedListingId,
+            buyerId,
+            sellerId,
+          }).returning();
+          convId = newConv.id;
+        }
+      }
+
+      let validReplyToId: number | null = null;
+      if (replyToId) {
+        const parsedReplyId = parseInt(replyToId);
+        if (!isNaN(parsedReplyId)) {
+          const [replyMsg] = await db.select().from(messagesTable)
+            .where(and(eq(messagesTable.id, parsedReplyId), eq(messagesTable.conversationId, convId!)))
+            .limit(1);
+          if (replyMsg) validReplyToId = parsedReplyId;
+        }
+      }
+
+      const [message] = await db.insert(messagesTable).values({
+        conversationId: convId!,
+        senderId: req.userId!,
+        text: `📎 File: ${name}`,
+        imageUrl: fileUrl,
+        replyToId: validReplyToId,
+      }).returning();
+
+      res.status(201).json({
+        id: message.id,
+        conversationId: message.conversationId,
+        senderId: message.senderId,
+        text: message.text,
+        imageUrl: message.imageUrl || null,
+        locationLat: null,
+        locationLng: null,
+        locationName: null,
+        replyToId: message.replyToId || null,
+        replyTo: null,
+        createdAt: message.createdAt.toISOString(),
+      });
+    } catch (error) {
+      console.error("Send file error:", error);
+      res.status(500).json({ error: "Failed to send file" });
     }
   }
 );

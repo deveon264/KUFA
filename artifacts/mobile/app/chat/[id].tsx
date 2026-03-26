@@ -30,7 +30,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import * as Location from "expo-location";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -87,6 +88,7 @@ export default function ChatScreen() {
   const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
   const inputRef = useRef<TextInput>(null);
+  const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -164,6 +166,7 @@ export default function ChatScreen() {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
       }
       setReplyingTo(null);
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     } catch (e) {
       console.error("Failed to send message:", e);
       if (!overrides) setNewMessage(messageText);
@@ -291,7 +294,11 @@ export default function ChatScreen() {
         setConvId(newMessage.conversationId);
       }
       setReplyingTo(null);
-      await queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey({ conversationId: (currentConvId || newMessage.conversationId)?.toString() }) });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      const resolvedConvId = currentConvId || newMessage.conversationId;
+      if (resolvedConvId) {
+        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+      }
     } catch (e) {
       console.error("Send video error:", e);
       Alert.alert("Error", "Failed to send video");
@@ -309,13 +316,83 @@ export default function ChatScreen() {
       });
       if (!result.canceled && result.assets[0]) {
         const file = result.assets[0];
-        await sendMessage({ text: `📎 File: ${file.name}` });
+        setSending(true);
+        try {
+          const currentConvId = convId;
+          const formData = new FormData();
+          formData.append("file", {
+            uri: file.uri,
+            name: file.name,
+            type: file.mimeType || "application/octet-stream",
+          } as any);
+          formData.append("fileName", file.name);
+          if (currentConvId) formData.append("conversationId", String(currentConvId));
+          if (receiverId) formData.append("receiverId", String(receiverId));
+          if (listingId) formData.append("listingId", String(listingId));
+          if (replyingTo) formData.append("replyToId", String(replyingTo.id));
+
+          const response = await fetch(`${API_BASE}/messages/send-file`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            Alert.alert("Error", err.error || "Failed to send file");
+            return;
+          }
+
+          const newMessage = await response.json();
+          if (!currentConvId && newMessage.conversationId) {
+            setConvId(newMessage.conversationId);
+          }
+          setReplyingTo(null);
+          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+          const resolvedConvId = currentConvId || newMessage.conversationId;
+          if (resolvedConvId) {
+            queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+          }
+        } finally {
+          setSending(false);
+        }
       }
     } catch (e) {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [sendMessage]);
+  }, [convId, receiverId, listingId, replyingTo, token, queryClient]);
+
+  const isFileUrl = (url: string) =>
+    url.startsWith("data:") && !url.startsWith("data:image/") && !url.startsWith("data:video/");
+
+  const openFile = useCallback(async (dataUri: string, filename: string) => {
+    try {
+      const base64Data = dataUri.split(",")[1];
+      const mimeType = dataUri.split(";")[0].split(":")[1] || "application/octet-stream";
+      const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const localPath = `${FileSystem.cacheDirectory}${safeName}`;
+      await FileSystem.writeAsStringAsync(localPath, base64Data, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(localPath, { mimeType, dialogTitle: `Open ${filename}` });
+      } else {
+        await Linking.openURL(localPath);
+      }
+    } catch (e) {
+      console.error("Open file error:", e);
+      Alert.alert("Error", "Could not open this file");
+    }
+  }, []);
+
+  const scrollToMessage = useCallback((messageId: number) => {
+    const index = messages.findIndex((m) => m.id === messageId);
+    if (index !== -1 && flatListRef.current) {
+      flatListRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
+    }
+  }, [messages]);
 
   const handleShareLocation = useCallback(() => {
     setShowAttachMenu(false);
@@ -388,6 +465,7 @@ export default function ChatScreen() {
 
   const getReplyPreviewText = (msg: ChatMessage) => {
     if (msg.imageUrl && isVideoUrl(msg.imageUrl)) return "🎥 Video";
+    if (msg.imageUrl && isFileUrl(msg.imageUrl)) return msg.text;
     if (msg.imageUrl) return "📷 Photo";
     if (msg.locationLat) return `📍 ${msg.locationName || "Location"}`;
     return msg.text;
@@ -399,14 +477,17 @@ export default function ChatScreen() {
   };
 
   const renderReplyPreview = (replyTo: { id: number; senderId: number; text: string }, isMe: boolean) => (
-    <View style={[styles.replyPreviewInBubble, isMe ? styles.replyPreviewInMyBubble : styles.replyPreviewInTheirBubble]}>
+    <Pressable
+      onPress={() => scrollToMessage(replyTo.id)}
+      style={[styles.replyPreviewInBubble, isMe ? styles.replyPreviewInMyBubble : styles.replyPreviewInTheirBubble]}
+    >
       <Text style={[styles.replyPreviewSender, isMe && { color: "rgba(255,255,255,0.8)" }]}>
         {getReplyToSenderName(replyTo.senderId)}
       </Text>
       <Text style={[styles.replyPreviewText, isMe && { color: "rgba(255,255,255,0.7)" }]} numberOfLines={1}>
         {replyTo.text}
       </Text>
-    </View>
+    </Pressable>
   );
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
@@ -459,6 +540,39 @@ export default function ChatScreen() {
               </View>
             </View>
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
+              {formatTime(item.createdAt)}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (item.imageUrl && isFileUrl(item.imageUrl)) {
+      const fileName = item.text.startsWith("📎 File: ")
+        ? item.text.slice("📎 File: ".length)
+        : item.text;
+      return (
+        <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
+          <Pressable
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
+            onPress={() => openFile(item.imageUrl!, fileName)}
+            onLongPress={() => handleLongPress(item)}
+          >
+            {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
+            <View style={styles.fileMessageRow}>
+              <View style={[styles.fileIconWrap, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
+                <Feather name="file-text" size={20} color={isMe ? Colors.dark.white : Colors.dark.primary} />
+              </View>
+              <View style={styles.fileNameWrap}>
+                <Text style={[styles.fileNameText, isMe && { color: Colors.dark.background }]} numberOfLines={2}>
+                  {fileName}
+                </Text>
+                <Text style={[styles.fileTapText, isMe && { color: "rgba(10,26,20,0.5)" }]}>
+                  Tap to open
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -549,12 +663,18 @@ export default function ChatScreen() {
         </View>
       ) : (
         <FlatList
+          ref={flatListRef}
           data={messages}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderMessage}
           inverted
           contentContainerStyle={styles.messageList}
           showsVerticalScrollIndicator={false}
+          onScrollToIndexFailed={(info) => {
+            setTimeout(() => {
+              flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
+            }, 200);
+          }}
           ListEmptyComponent={
             <View style={styles.emptyChat}>
               <Feather name="message-circle" size={36} color={Colors.dark.textMuted} />
@@ -854,6 +974,35 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
+  },
+  fileMessageRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  fileIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: "rgba(74,159,160,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  fileNameWrap: {
+    flex: 1,
+  },
+  fileNameText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.text,
+  },
+  fileTapText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+    marginTop: 1,
   },
   emptyChat: {
     alignItems: "center",
