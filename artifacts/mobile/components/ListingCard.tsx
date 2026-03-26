@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { StyleSheet, Text, View, Pressable, Dimensions } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
+import { useAuth } from "@/context/AuthContext";
 import Colors from "@/constants/colors";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -16,6 +18,7 @@ interface ListingCardProps {
     city: string;
     images: string[];
     isFeatured: boolean;
+    isSaved?: boolean;
     distance?: number | null;
     seller: { name: string; isVerified: boolean };
     createdAt: string;
@@ -24,6 +27,15 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, onPress }: ListingCardProps) {
+  const { user } = useAuth();
+  const [saved, setSaved] = useState(!!listing.isSaved);
+  const saveMutation = useSaveListing();
+  const unsaveMutation = useUnsaveListing();
+
+  React.useEffect(() => {
+    setSaved(!!listing.isSaved);
+  }, [listing.isSaved]);
+
   const handlePress = () => {
     if (onPress) {
       onPress();
@@ -31,6 +43,21 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
       router.push({ pathname: "/listing/[id]", params: { id: listing.id.toString() } });
     }
   };
+
+  const handleToggleSave = useCallback(async () => {
+    if (!user) return;
+    const prev = saved;
+    setSaved(!prev);
+    try {
+      if (prev) {
+        await unsaveMutation.mutateAsync({ listingId: listing.id });
+      } else {
+        await saveMutation.mutateAsync({ listingId: listing.id });
+      }
+    } catch {
+      setSaved(prev);
+    }
+  }, [saved, user, listing.id, saveMutation, unsaveMutation]);
 
   const formatPrice = (price: number) => {
     return `N$${price.toLocaleString()}`;
@@ -71,6 +98,15 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Feather name="star" size={10} color={Colors.dark.background} />
             <Text style={styles.featuredText}>Featured</Text>
           </View>
+        )}
+        {user && (
+          <Pressable
+            style={[styles.heartButton, saved && styles.heartButtonSaved]}
+            onPress={handleToggleSave}
+            hitSlop={8}
+          >
+            <Feather name="heart" size={16} color={Colors.dark.white} />
+          </Pressable>
         )}
       </View>
       <View style={styles.info}>
@@ -139,6 +175,20 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.white,
+  },
+  heartButton: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heartButtonSaved: {
+    backgroundColor: Colors.dark.error,
   },
   info: {
     padding: 10,

@@ -62,14 +62,16 @@ export default function ListingDetailScreen() {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    const prev = saved;
+    setSaved(!prev);
     try {
-      if (saved) {
+      if (prev) {
         await unsaveMutation.mutateAsync({ listingId });
       } else {
         await saveMutation.mutateAsync({ listingId });
       }
-      setSaved(!saved);
     } catch (e) {
+      setSaved(prev);
       console.error("Failed to toggle save:", e);
     }
   };
