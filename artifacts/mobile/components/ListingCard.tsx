@@ -74,8 +74,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
       </View>
       <View style={styles.info}>
-        <Text style={styles.price}>{formatPrice(listing.price)}</Text>
         <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
+        <Text style={styles.price}>{formatPrice(listing.price)}</Text>
         <View style={styles.meta}>
           <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
           <Text style={styles.metaText} numberOfLines={1}>
