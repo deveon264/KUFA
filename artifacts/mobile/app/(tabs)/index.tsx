@@ -218,7 +218,7 @@ export default function HomeScreen() {
           colors={Colors.dark.gradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 8 }]}
+          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
         >
           <View style={styles.topBar}>
             <View style={styles.logoRow}>
@@ -244,7 +244,7 @@ export default function HomeScreen() {
         colors={Colors.dark.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 8 }]}
+        style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
       >
         <View style={styles.topBar}>
           <View style={styles.logoRow}>
