@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 2,
+    marginTop: 4,
   },
   price: {
     fontSize: 14,
@@ -164,16 +164,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     flex: 1,
+    flexShrink: 1,
   },
   metaText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
-    flex: 1,
+    flexShrink: 1,
   },
   time: {
     fontSize: 10,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
+    flexShrink: 0,
   },
 });
