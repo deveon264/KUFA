@@ -937,6 +937,19 @@ components:
         locationName:
           type: string
           nullable: true
+        replyToId:
+          type: integer
+          nullable: true
+        replyTo:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            senderId:
+              type: integer
+            text:
+              type: string
         createdAt:
           type: string
           format: date-time
@@ -966,6 +979,8 @@ components:
           type: string
         locationName:
           type: string
+        replyToId:
+          type: integer
       required:
         - receiverId
         - listingId

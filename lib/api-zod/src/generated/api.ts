@@ -408,6 +408,14 @@ export const GetMessagesResponseItem = zod.object({
   locationLat: zod.string().nullish(),
   locationLng: zod.string().nullish(),
   locationName: zod.string().nullish(),
+  replyToId: zod.number().nullish(),
+  replyTo: zod
+    .object({
+      id: zod.number().optional(),
+      senderId: zod.number().optional(),
+      text: zod.string().optional(),
+    })
+    .nullish(),
   createdAt: zod.date(),
 });
 export const GetMessagesResponse = zod.array(GetMessagesResponseItem);
@@ -424,6 +432,7 @@ export const SendMessageBody = zod.object({
   locationLat: zod.string().optional(),
   locationLng: zod.string().optional(),
   locationName: zod.string().optional(),
+  replyToId: zod.number().optional(),
 });
 
 /**

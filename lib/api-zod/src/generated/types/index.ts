@@ -21,6 +21,7 @@ export * from "./listing";
 export * from "./listingCondition";
 export * from "./loginRequest";
 export * from "./message";
+export * from "./messageReplyTo";
 export * from "./messageResponse";
 export * from "./paginatedListings";
 export * from "./publicUser";

@@ -198,6 +198,12 @@ export interface Conversation {
   unreadCount: number;
 }
 
+export type MessageReplyTo = {
+  id?: number;
+  senderId?: number;
+  text?: string;
+} | null;
+
 export interface Message {
   id: number;
   conversationId: number;
@@ -207,6 +213,8 @@ export interface Message {
   locationLat?: string | null;
   locationLng?: string | null;
   locationName?: string | null;
+  replyToId?: number | null;
+  replyTo?: MessageReplyTo;
   createdAt: string;
 }
 
@@ -219,6 +227,7 @@ export interface SendMessageRequest {
   locationLat?: string;
   locationLng?: string;
   locationName?: string;
+  replyToId?: number;
 }
 
 export interface CreateReportRequest {

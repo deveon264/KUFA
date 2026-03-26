@@ -101,18 +101,27 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
         )
       );
 
+    const messagesById = new Map(messages.map((m) => [m.id, m]));
+
     res.json(
-      messages.map((m) => ({
-        id: m.id,
-        conversationId: m.conversationId,
-        senderId: m.senderId,
-        text: m.text,
-        imageUrl: m.imageUrl || null,
-        locationLat: m.locationLat || null,
-        locationLng: m.locationLng || null,
-        locationName: m.locationName || null,
-        createdAt: m.createdAt.toISOString(),
-      }))
+      messages.map((m) => {
+        const replyTo = m.replyToId ? messagesById.get(m.replyToId) : null;
+        return {
+          id: m.id,
+          conversationId: m.conversationId,
+          senderId: m.senderId,
+          text: m.text,
+          imageUrl: m.imageUrl || null,
+          locationLat: m.locationLat || null,
+          locationLng: m.locationLng || null,
+          locationName: m.locationName || null,
+          replyToId: m.replyToId || null,
+          replyTo: replyTo
+            ? { id: replyTo.id, senderId: replyTo.senderId, text: replyTo.text }
+            : null,
+          createdAt: m.createdAt.toISOString(),
+        };
+      })
     );
   } catch (error) {
     console.error("Get messages error:", error);
@@ -122,7 +131,7 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
 
 router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const { conversationId, receiverId, listingId, text, imageUrl, locationLat, locationLng, locationName } = req.body;
+    const { conversationId, receiverId, listingId, text, imageUrl, locationLat, locationLng, locationName, replyToId } = req.body;
 
     if (!receiverId || !listingId || !text) {
       res.status(400).json({ error: "receiverId, listingId, and text are required" });
@@ -170,6 +179,17 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       }
     }
 
+    let validReplyToId: number | null = null;
+    if (replyToId) {
+      const parsedReplyId = parseInt(replyToId);
+      if (!isNaN(parsedReplyId)) {
+        const [replyMsg] = await db.select().from(messagesTable)
+          .where(and(eq(messagesTable.id, parsedReplyId), eq(messagesTable.conversationId, convId)))
+          .limit(1);
+        if (replyMsg) validReplyToId = parsedReplyId;
+      }
+    }
+
     const [message] = await db.insert(messagesTable).values({
       conversationId: convId,
       senderId: req.userId!,
@@ -178,7 +198,14 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       locationLat: locationLat || null,
       locationLng: locationLng || null,
       locationName: locationName || null,
+      replyToId: validReplyToId,
     }).returning();
+
+    let replyTo = null;
+    if (message.replyToId) {
+      const [orig] = await db.select().from(messagesTable).where(eq(messagesTable.id, message.replyToId)).limit(1);
+      if (orig) replyTo = { id: orig.id, senderId: orig.senderId, text: orig.text };
+    }
 
     res.status(201).json({
       id: message.id,
@@ -189,6 +216,8 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       locationLat: message.locationLat || null,
       locationLng: message.locationLng || null,
       locationName: message.locationName || null,
+      replyToId: message.replyToId || null,
+      replyTo,
       createdAt: message.createdAt.toISOString(),
     });
   } catch (error) {

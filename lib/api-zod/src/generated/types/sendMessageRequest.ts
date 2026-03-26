@@ -15,4 +15,5 @@ export interface SendMessageRequest {
   locationLat?: string;
   locationLng?: string;
   locationName?: string;
+  replyToId?: number;
 }

@@ -21,6 +21,7 @@ export const messagesTable = pgTable("messages", {
   locationLat: text("location_lat"),
   locationLng: text("location_lng"),
   locationName: text("location_name"),
+  replyToId: integer("reply_to_id"),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

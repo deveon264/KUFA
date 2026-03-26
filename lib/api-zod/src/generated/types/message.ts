@@ -5,6 +5,7 @@
  * KUFA Marketplace API
  * OpenAPI spec version: 0.1.0
  */
+import type { MessageReplyTo } from "./messageReplyTo";
 
 export interface Message {
   id: number;
@@ -15,5 +16,7 @@ export interface Message {
   locationLat?: string | null;
   locationLng?: string | null;
   locationName?: string | null;
+  replyToId?: number | null;
+  replyTo?: MessageReplyTo;
   createdAt: Date;
 }

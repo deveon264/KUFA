@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -10,7 +10,9 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Modal,
 } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -42,6 +44,8 @@ interface ChatMessage {
   locationLat?: string | null;
   locationLng?: string | null;
   locationName?: string | null;
+  replyToId?: number | null;
+  replyTo?: { id: number; senderId: number; text: string } | null;
   createdAt: string;
 }
 
@@ -62,6 +66,9 @@ export default function ChatScreen() {
   const [convId, setConvId] = useState<number | null>(id === "new" ? null : parseInt(id));
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
+  const inputRef = useRef<TextInput>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -99,7 +106,7 @@ export default function ChatScreen() {
 
   const sendMessageMutation = useSendMessage();
 
-  const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string }) => {
+  const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string; replyToId?: number }) => {
     const messageText = (overrides?.text ?? newMessage).trim();
     if (!messageText || !token) return;
     if (!overrides) setNewMessage("");
@@ -115,6 +122,7 @@ export default function ChatScreen() {
         locationLat?: string;
         locationLng?: string;
         locationName?: string;
+        replyToId?: number;
       } = {
         text: messageText,
         receiverId: parseInt(receiverId || "0"),
@@ -125,6 +133,8 @@ export default function ChatScreen() {
       if (overrides?.locationLat) body.locationLat = overrides.locationLat;
       if (overrides?.locationLng) body.locationLng = overrides.locationLng;
       if (overrides?.locationName) body.locationName = overrides.locationName;
+      const replyId = overrides?.replyToId ?? replyingTo?.id;
+      if (replyId) body.replyToId = replyId;
 
       const data = await sendMessageMutation.mutateAsync({ data: body });
       const msg = data as ChatMessage;
@@ -135,13 +145,14 @@ export default function ChatScreen() {
       if (msg.conversationId) {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
       }
+      setReplyingTo(null);
     } catch (e) {
       console.error("Failed to send message:", e);
       if (!overrides) setNewMessage(messageText);
     } finally {
       setSending(false);
     }
-  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient]);
+  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo]);
 
   const handlePickImage = useCallback(async () => {
     setShowAttachMenu(false);
@@ -160,15 +171,21 @@ export default function ChatScreen() {
           });
         }
         if (base64Data) {
-          const imageUrl = `data:image/jpeg;base64,${base64Data}`;
-          await sendMessage({ text: "📷 Photo", imageUrl });
+          setPendingImage({ uri: asset.uri, base64: base64Data });
         }
       }
     } catch (e) {
       console.error("Image pick error:", e);
       Alert.alert("Error", "Failed to pick image");
     }
-  }, [sendMessage]);
+  }, []);
+
+  const confirmSendImage = useCallback(async () => {
+    if (!pendingImage) return;
+    const imageUrl = `data:image/jpeg;base64,${pendingImage.base64}`;
+    setPendingImage(null);
+    await sendMessage({ text: "📷 Photo", imageUrl });
+  }, [pendingImage, sendMessage]);
 
   const handleTakePhoto = useCallback(async () => {
     setShowAttachMenu(false);
@@ -191,15 +208,14 @@ export default function ChatScreen() {
           });
         }
         if (base64Data) {
-          const imageUrl = `data:image/jpeg;base64,${base64Data}`;
-          await sendMessage({ text: "📷 Photo", imageUrl });
+          setPendingImage({ uri: asset.uri, base64: base64Data });
         }
       }
     } catch (e) {
       console.error("Camera error:", e);
       Alert.alert("Error", "Failed to take photo");
     }
-  }, [sendMessage]);
+  }, []);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -260,6 +276,53 @@ export default function ChatScreen() {
     }
   };
 
+  const handleLongPress = (item: ChatMessage) => {
+    const options: Array<{ text: string; onPress?: () => void; style?: "cancel" | "destructive" }> = [];
+
+    if (item.text && !item.imageUrl && !item.locationLat) {
+      options.push({
+        text: "Copy Text",
+        onPress: async () => {
+          await Clipboard.setStringAsync(item.text);
+        },
+      });
+    }
+
+    options.push({
+      text: "Reply",
+      onPress: () => {
+        setReplyingTo(item);
+        inputRef.current?.focus();
+      },
+    });
+
+    options.push({ text: "Cancel", style: "cancel" });
+
+    Alert.alert("Message", undefined, options);
+  };
+
+  const getReplyPreviewText = (msg: ChatMessage) => {
+    if (msg.imageUrl) return "📷 Photo";
+    if (msg.locationLat) return `📍 ${msg.locationName || "Location"}`;
+    return msg.text;
+  };
+
+  const getReplyToSenderName = (senderId: number) => {
+    if (senderId === user?.id) return "You";
+    return otherUserName || "Them";
+  };
+
+  const renderReplyPreview = (replyTo: { id: number; senderId: number; text: string }, isMe: boolean) => (
+    <View style={[styles.replyPreviewInBubble, isMe ? styles.replyPreviewInMyBubble : styles.replyPreviewInTheirBubble]}>
+      <Text style={[styles.replyPreviewSender, isMe && { color: "rgba(255,255,255,0.8)" }]}>
+        {getReplyToSenderName(replyTo.senderId)}
+      </Text>
+      <Text style={[styles.replyPreviewText, isMe && { color: "rgba(255,255,255,0.7)" }]} numberOfLines={1}>
+        {replyTo.text}
+      </Text>
+    </View>
+  );
+
   const renderMessage = ({ item }: { item: ChatMessage }) => {
     const isMe = item.senderId === user?.id;
 
@@ -269,7 +332,9 @@ export default function ChatScreen() {
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
             onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
+            onLongPress={() => handleLongPress(item)}
           >
+            {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
             <View style={styles.locationContainer}>
               <View style={[styles.locationIcon, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
                 <Feather name="map-pin" size={20} color={isMe ? Colors.dark.white : Colors.dark.primary} />
@@ -295,7 +360,13 @@ export default function ChatScreen() {
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
             onPress={() => setViewingImage(item.imageUrl!)}
+            onLongPress={() => handleLongPress(item)}
           >
+            {item.replyTo && (
+              <View style={{ paddingHorizontal: 10, paddingTop: 6 }}>
+                {renderReplyPreview(item.replyTo, isMe)}
+              </View>
+            )}
             <Image
               source={{ uri: item.imageUrl }}
               style={styles.messageImage}
@@ -311,12 +382,16 @@ export default function ChatScreen() {
 
     return (
       <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
-        <View style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}>
+        <Pressable
+          style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
+          onLongPress={() => handleLongPress(item)}
+        >
+          {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
           <Text style={[styles.messageText, isMe && styles.myMessageText]}>{item.text}</Text>
           <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
             {formatTime(item.createdAt)}
           </Text>
-        </View>
+        </Pressable>
       </View>
     );
   };
@@ -341,9 +416,17 @@ export default function ChatScreen() {
             {otherUserName || "Chat"}
           </Text>
           {listingTitle && (
-            <Text style={styles.headerListing} numberOfLines={1}>
-              {listingTitle}
-            </Text>
+            <Pressable
+              onPress={() => {
+                if (listingId) {
+                  router.push({ pathname: "/listing/[id]", params: { id: listingId } });
+                }
+              }}
+            >
+              <Text style={styles.headerListing} numberOfLines={1}>
+                {listingTitle}
+              </Text>
+            </Pressable>
           )}
         </View>
       </LinearGradient>
@@ -398,6 +481,25 @@ export default function ChatScreen() {
         </View>
       )}
 
+      {replyingTo && (
+        <View style={styles.replyBar}>
+          <View style={styles.replyBarContent}>
+            <View style={styles.replyBarLine} />
+            <View style={styles.replyBarTextWrap}>
+              <Text style={styles.replyBarSender}>
+                {getReplyToSenderName(replyingTo.senderId)}
+              </Text>
+              <Text style={styles.replyBarText} numberOfLines={1}>
+                {getReplyPreviewText(replyingTo)}
+              </Text>
+            </View>
+          </View>
+          <Pressable onPress={() => setReplyingTo(null)} style={styles.replyBarClose}>
+            <Feather name="x" size={18} color={Colors.dark.textMuted} />
+          </Pressable>
+        </View>
+      )}
+
       <View style={[styles.inputBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
         <Pressable
           style={styles.attachButton}
@@ -407,6 +509,7 @@ export default function ChatScreen() {
         </Pressable>
         <View style={styles.inputContainer}>
           <TextInput
+            ref={inputRef}
             style={styles.input}
             value={newMessage}
             onChangeText={setNewMessage}
@@ -430,6 +533,41 @@ export default function ChatScreen() {
         imageUrl={viewingImage || ""}
         onClose={() => setViewingImage(null)}
       />
+
+      <Modal
+        visible={!!pendingImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingImage(null)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>Send this photo?</Text>
+            {pendingImage && (
+              <Image
+                source={{ uri: pendingImage.uri }}
+                style={styles.confirmImage}
+                contentFit="cover"
+              />
+            )}
+            <View style={styles.confirmButtons}>
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={() => setPendingImage(null)}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmSend}
+                onPress={confirmSendImage}
+              >
+                <Feather name="send" size={16} color={Colors.dark.white} />
+                <Text style={styles.confirmSendText}>Send</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -470,7 +608,8 @@ const styles = StyleSheet.create({
   headerListing: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.primary,
+    color: "rgba(255,255,255,0.8)",
+    textDecorationLine: "underline",
   },
   messageList: {
     padding: 16,
@@ -556,6 +695,75 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
   },
+  replyPreviewInBubble: {
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.dark.accent,
+    paddingLeft: 8,
+    paddingVertical: 4,
+    marginBottom: 6,
+    borderRadius: 4,
+    backgroundColor: "rgba(0,0,0,0.05)",
+  },
+  replyPreviewInMyBubble: {
+    borderLeftColor: "rgba(255,255,255,0.6)",
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  replyPreviewInTheirBubble: {
+    borderLeftColor: Colors.dark.accent,
+    backgroundColor: "rgba(0,0,0,0.05)",
+  },
+  replyPreviewSender: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.accent,
+    marginBottom: 1,
+  },
+  replyPreviewText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textSecondary,
+  },
+  replyBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: Colors.dark.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+  },
+  replyBarContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  replyBarLine: {
+    width: 3,
+    height: 32,
+    borderRadius: 2,
+    backgroundColor: Colors.dark.accent,
+  },
+  replyBarTextWrap: {
+    flex: 1,
+    gap: 1,
+  },
+  replyBarSender: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.accent,
+  },
+  replyBarText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textSecondary,
+  },
+  replyBarClose: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   attachMenu: {
     flexDirection: "row",
     paddingHorizontal: 16,
@@ -624,5 +832,64 @@ const styles = StyleSheet.create({
   },
   sendDisabled: {
     opacity: 0.5,
+  },
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 32,
+  },
+  confirmCard: {
+    backgroundColor: Colors.dark.background,
+    borderRadius: 20,
+    padding: 20,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+    gap: 16,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.text,
+  },
+  confirmImage: {
+    width: "100%",
+    height: 240,
+    borderRadius: 14,
+  },
+  confirmButtons: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  confirmCancel: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    alignItems: "center",
+  },
+  confirmCancelText: {
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.textSecondary,
+  },
+  confirmSend: {
+    flex: 1,
+    flexDirection: "row",
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  confirmSendText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
   },
 });
