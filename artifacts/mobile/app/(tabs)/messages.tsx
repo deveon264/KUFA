@@ -140,7 +140,7 @@ function SwipeableConversation({
             </Text>
             <View style={[styles.roleBadge, item.isBuyer ? styles.buyingBadge : styles.sellingBadge]}>
               <Text style={[styles.roleBadgeText, item.isBuyer ? styles.buyingText : styles.sellingText]}>
-                {item.isBuyer ? "Buying" : "Selling"}
+                {item.isBuyer ? "Their listing" : "Your listing"}
               </Text>
             </View>
           </View>
