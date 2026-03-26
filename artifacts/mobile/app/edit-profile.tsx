@@ -121,7 +121,7 @@ export default function EditProfileScreen() {
             </View>
             {profilePhoto && (
               <Pressable style={styles.deleteIcon} onPress={removePhoto}>
-                <Feather name="trash-2" size={16} color={Colors.dark.white} />
+                <Feather name="x" size={18} color={Colors.dark.white} />
               </Pressable>
             )}
           </Pressable>
