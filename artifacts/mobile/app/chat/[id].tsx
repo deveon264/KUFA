@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,6 +35,21 @@ import * as FileSystem from "expo-file-system";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
+
+function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+  });
+  return (
+    <VideoView
+      player={player}
+      style={style}
+      allowsFullscreen
+      allowsPictureInPicture={false}
+      nativeControls
+    />
+  );
+}
 
 interface ChatMessage {
   id: number;
@@ -68,6 +84,7 @@ export default function ChatScreen() {
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
+  const [pendingVideo, setPendingVideo] = useState<{ uri: string; base64: string } | null>(null);
   const inputRef = useRef<TextInput>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -217,6 +234,48 @@ export default function ChatScreen() {
     }
   }, []);
 
+  const handleRecordVideo = useCallback(async () => {
+    setShowAttachMenu(false);
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Denied", "Camera permission is required to record video.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["videos"],
+        videoMaxDuration: 15,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        if (asset.uri) {
+          let base64Data: string | undefined;
+          try {
+            base64Data = await FileSystem.readAsStringAsync(asset.uri, {
+              encoding: FileSystem.EncodingType.Base64,
+            });
+          } catch {}
+          if (base64Data) {
+            setPendingVideo({ uri: asset.uri, base64: base64Data });
+          } else {
+            Alert.alert("Error", "Could not process video");
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Video record error:", e);
+      Alert.alert("Error", "Failed to record video");
+    }
+  }, []);
+
+  const confirmSendVideo = useCallback(async () => {
+    if (!pendingVideo) return;
+    const videoUrl = `data:video/mp4;base64,${pendingVideo.base64}`;
+    setPendingVideo(null);
+    await sendMessage({ text: "🎥 Video", imageUrl: videoUrl });
+  }, [pendingVideo, sendMessage]);
+
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
     try {
@@ -301,7 +360,10 @@ export default function ChatScreen() {
     Alert.alert("Message", undefined, options);
   };
 
+  const isVideoUrl = (url: string) => url.startsWith("data:video/");
+
   const getReplyPreviewText = (msg: ChatMessage) => {
+    if (msg.imageUrl && isVideoUrl(msg.imageUrl)) return "🎥 Video";
     if (msg.imageUrl) return "📷 Photo";
     if (msg.locationLat) return `📍 ${msg.locationName || "Location"}`;
     return msg.text;
@@ -347,6 +409,32 @@ export default function ChatScreen() {
               </Text>
             </View>
             <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
+              {formatTime(item.createdAt)}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (item.imageUrl && isVideoUrl(item.imageUrl)) {
+      return (
+        <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
+          <Pressable
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
+            onLongPress={() => handleLongPress(item)}
+          >
+            {item.replyTo && (
+              <View style={{ paddingHorizontal: 10, paddingTop: 6 }}>
+                {renderReplyPreview(item.replyTo, isMe)}
+              </View>
+            )}
+            <View style={styles.videoContainer}>
+              <ChatVideoPlayer uri={item.imageUrl} style={styles.messageVideo} />
+              <View style={styles.videoOverlayLabel}>
+                <Feather name="video" size={12} color={Colors.dark.white} />
+              </View>
+            </View>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -460,6 +548,12 @@ export default function ChatScreen() {
             </View>
             <Text style={styles.attachLabel}>Camera</Text>
           </Pressable>
+          <Pressable style={styles.attachOption} onPress={handleRecordVideo}>
+            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(239,68,68,0.15)" }]}>
+              <Feather name="video" size={20} color="#EF4444" />
+            </View>
+            <Text style={styles.attachLabel}>Video</Text>
+          </Pressable>
           <Pressable style={styles.attachOption} onPress={handlePickImage}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(74,222,128,0.15)" }]}>
               <Feather name="image" size={20} color={Colors.dark.primary} />
@@ -533,6 +627,38 @@ export default function ChatScreen() {
         imageUrl={viewingImage || ""}
         onClose={() => setViewingImage(null)}
       />
+
+      <Modal
+        visible={!!pendingVideo}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingVideo(null)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>Send this video?</Text>
+            <Text style={styles.videoLimitNote}>Max 15 seconds</Text>
+            {pendingVideo && (
+              <ChatVideoPlayer uri={pendingVideo.uri} style={styles.confirmVideo} />
+            )}
+            <View style={styles.confirmButtons}>
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={() => setPendingVideo(null)}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmSend}
+                onPress={confirmSendVideo}
+              >
+                <Feather name="send" size={16} color={Colors.dark.white} />
+                <Text style={styles.confirmSendText}>Send</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={!!pendingImage}
@@ -659,6 +785,27 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 14,
+  },
+  videoContainer: {
+    position: "relative",
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  messageVideo: {
+    width: 200,
+    height: 200,
+    borderRadius: 14,
+  },
+  videoOverlayLabel: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    borderRadius: 10,
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
   },
   locationContainer: {
     alignItems: "center",
@@ -858,6 +1005,18 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 240,
     borderRadius: 14,
+  },
+  confirmVideo: {
+    width: "100%",
+    height: 240,
+    borderRadius: 14,
+    backgroundColor: "#000",
+  },
+  videoLimitNote: {
+    fontSize: 12,
+    color: Colors.dark.textMuted,
+    marginTop: -4,
+    marginBottom: 4,
   },
   confirmButtons: {
     flexDirection: "row",

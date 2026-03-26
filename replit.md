@@ -67,7 +67,7 @@ artifacts-monorepo/
   - Edit Listing: Pre-filled form to update own listings (price, images, description, title, condition, category, city)
   - Auth: Login/Register modal with form validation
   - Post: Create listing with image picker, category/condition chips, city selector (condition hidden for Jobs/Services/Other)
-  - Chat: Inverted message list, real-time polling (5s), send/receive messages, image/file/location sharing
+  - Chat: Inverted message list, real-time polling (5s), send/receive messages, image/file/location/video sharing (video recording max 15s, camera-only — no gallery upload)
   - Seller Profile: Seller info + their listings
 
 ### API Endpoints
