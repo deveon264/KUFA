@@ -34,7 +34,6 @@ export default function PostScreen() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [condition, setCondition] = useState<CreateListingRequestCondition>(CreateListingRequestCondition.good);
   const [city, setCity] = useState("");
-  const [phone, setPhone] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
@@ -80,7 +79,7 @@ export default function PostScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!title || !description || !price || !categoryId || !city || !phone) {
+    if (!title || !description || !price || !categoryId || !city) {
       Alert.alert("Missing Fields", "Please fill in all required fields");
       return;
     }
@@ -103,7 +102,6 @@ export default function PostScreen() {
           condition,
           city,
           images: uploadedUrls,
-          contactPhone: phone,
         },
       });
       router.back();
@@ -229,7 +227,7 @@ export default function PostScreen() {
           )}
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>City *</Text>
+            <Text style={styles.label}>Location *</Text>
             <Pressable style={styles.input} onPress={() => setShowCities(!showCities)}>
               <Text style={city ? styles.inputText : styles.placeholderText}>
                 {city || "Select your city"}
@@ -237,32 +235,39 @@ export default function PostScreen() {
             </Pressable>
             {showCities && (
               <View style={styles.cityList}>
-                {NAMIBIAN_CITIES.map((c) => (
-                  <Pressable
-                    key={c}
-                    style={[styles.cityItem, city === c && styles.cityItemActive]}
-                    onPress={() => {
-                      setCity(c);
-                      setShowCities(false);
-                    }}
-                  >
-                    <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
-                  </Pressable>
-                ))}
+                <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ maxHeight: 250 }}>
+                  {NAMIBIAN_CITIES.map((c) => (
+                    <Pressable
+                      key={c}
+                      style={[styles.cityItem, city === c && styles.cityItemActive]}
+                      onPress={() => {
+                        setCity(c);
+                        setShowCities(false);
+                      }}
+                    >
+                      <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             )}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Contact Phone *</Text>
-            <TextInput
-              style={styles.input}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="+264 81 234 5678"
-              placeholderTextColor={Colors.dark.textMuted}
-              keyboardType="phone-pad"
-            />
+            <Pressable
+              style={styles.mapPickerButton}
+              onPress={() => {
+                (globalThis as any).__locationPickerCallback = (result: { lat: string; lng: string; name: string }) => {
+                  if (result.name) {
+                    const cityMatch = NAMIBIAN_CITIES.find((c) =>
+                      result.name.toLowerCase().includes(c.toLowerCase())
+                    );
+                    setCity(cityMatch || result.name.split(",")[0].trim());
+                  }
+                };
+                router.push("/location-picker");
+              }}
+            >
+              <Feather name="map-pin" size={18} color={Colors.dark.accent} />
+              <Text style={styles.mapPickerText}>Pick from map</Text>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -418,8 +423,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.dark.border,
-    maxHeight: 200,
     overflow: "hidden",
+  },
+  mapPickerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+  },
+  mapPickerText: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.accent,
   },
   cityItem: {
     paddingHorizontal: 14,

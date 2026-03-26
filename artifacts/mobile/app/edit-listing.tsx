@@ -49,7 +49,6 @@ export default function EditListingScreen() {
     CreateListingRequestCondition.good
   );
   const [city, setCity] = useState("");
-  const [phone, setPhone] = useState("");
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [newImages, setNewImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,7 +78,6 @@ export default function EditListingScreen() {
         setCondition(listing.condition as CreateListingRequestCondition);
       }
       setCity(listing.city);
-      setPhone(listing.contactPhone || "");
       setExistingImages(listing.images ?? []);
       setInitialized(true);
     }
@@ -155,7 +153,6 @@ export default function EditListingScreen() {
           condition: showCondition ? condition : CreateListingRequestCondition.good,
           city,
           images: allImages,
-          contactPhone: phone,
         },
       });
 
@@ -308,7 +305,7 @@ export default function EditListingScreen() {
           )}
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>City *</Text>
+            <Text style={styles.label}>Location *</Text>
             <Pressable style={styles.input} onPress={() => setShowCities(!showCities)}>
               <Text style={city ? styles.inputText : styles.placeholderText}>
                 {city || "Select your city"}
@@ -316,32 +313,39 @@ export default function EditListingScreen() {
             </Pressable>
             {showCities && (
               <View style={styles.cityList}>
-                {NAMIBIAN_CITIES.map((c) => (
-                  <Pressable
-                    key={c}
-                    style={[styles.cityItem, city === c && styles.cityItemActive]}
-                    onPress={() => {
-                      setCity(c);
-                      setShowCities(false);
-                    }}
-                  >
-                    <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
-                  </Pressable>
-                ))}
+                <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ maxHeight: 250 }}>
+                  {NAMIBIAN_CITIES.map((c) => (
+                    <Pressable
+                      key={c}
+                      style={[styles.cityItem, city === c && styles.cityItemActive]}
+                      onPress={() => {
+                        setCity(c);
+                        setShowCities(false);
+                      }}
+                    >
+                      <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             )}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Contact Phone</Text>
-            <TextInput
-              style={styles.input}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="+264 81 234 5678"
-              placeholderTextColor={Colors.dark.textMuted}
-              keyboardType="phone-pad"
-            />
+            <Pressable
+              style={styles.mapPickerButton}
+              onPress={() => {
+                (globalThis as any).__locationPickerCallback = (result: { lat: string; lng: string; name: string }) => {
+                  if (result.name) {
+                    const cityMatch = NAMIBIAN_CITIES.find((c) =>
+                      result.name.toLowerCase().includes(c.toLowerCase())
+                    );
+                    setCity(cityMatch || result.name.split(",")[0].trim());
+                  }
+                };
+                router.push("/location-picker");
+              }}
+            >
+              <Feather name="map-pin" size={18} color={Colors.dark.accent} />
+              <Text style={styles.mapPickerText}>Pick from map</Text>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -499,8 +503,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.dark.border,
-    maxHeight: 200,
     overflow: "hidden",
+  },
+  mapPickerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+  },
+  mapPickerText: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.accent,
   },
   cityItem: {
     paddingHorizontal: 14,

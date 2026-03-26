@@ -817,7 +817,6 @@ components:
         - condition
         - city
         - images
-        - contactPhone
 
     UpdateListingRequest:
       type: object

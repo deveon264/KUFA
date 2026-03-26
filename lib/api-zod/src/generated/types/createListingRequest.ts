@@ -17,5 +17,5 @@ export interface CreateListingRequest {
   lat?: number;
   lng?: number;
   images: string[];
-  contactPhone: string;
+  contactPhone?: string;
 }

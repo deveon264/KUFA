@@ -210,7 +210,7 @@ export const CreateListingBody = zod.object({
   lat: zod.number().optional(),
   lng: zod.number().optional(),
   images: zod.array(zod.string()),
-  contactPhone: zod.string(),
+  contactPhone: zod.string().optional(),
 });
 
 /**
