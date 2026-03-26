@@ -108,7 +108,7 @@ export default function EditProfileScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.photoSection}>
-          <Pressable style={styles.photoContainer} onPress={pickPhoto}>
+          <View style={styles.photoContainer}>
             {profilePhoto ? (
               <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
@@ -116,16 +116,15 @@ export default function EditProfileScreen() {
                 <Feather name="user" size={40} color={Colors.dark.textMuted} />
               </View>
             )}
-            <View style={styles.cameraIcon}>
-              <Feather name="camera" size={14} color={Colors.dark.white} />
-            </View>
             {profilePhoto && (
               <Pressable style={styles.deleteIcon} onPress={removePhoto}>
                 <Feather name="x" size={18} color={Colors.dark.white} />
               </Pressable>
             )}
+          </View>
+          <Pressable onPress={pickPhoto}>
+            <Text style={styles.changePhotoText}>Change Photo</Text>
           </Pressable>
-          <Text style={styles.changePhotoText}>Change Photo</Text>
         </View>
 
         <View style={styles.fieldGroup}>
@@ -229,25 +228,14 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: Colors.dark.border,
   },
-  cameraIcon: {
-    position: "absolute",
-    top: 88,
-    right: "35%",
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.dark.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   deleteIcon: {
     position: "absolute",
     top: 0,
     right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#CC0000",
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(180, 0, 0, 0.55)",
     alignItems: "center",
     justifyContent: "center",
   },
