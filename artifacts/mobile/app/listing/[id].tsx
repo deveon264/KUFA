@@ -140,9 +140,7 @@ export default function ListingDetailScreen() {
               ))
             ) : (
               <View style={[styles.sliderImage, styles.placeholderImage]}>
-                <View style={styles.placeholderBox}>
-                  <Feather name="image" size={48} color={Colors.dark.textMuted} />
-                </View>
+                <Feather name="image" size={64} color={Colors.dark.textMuted} />
               </View>
             )}
           </ScrollView>
@@ -297,16 +295,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#F0F0F0",
-  },
-  placeholderBox: {
-    width: 110,
-    height: 110,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: Colors.dark.border,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
   },
   backButton: {
     position: "absolute",
