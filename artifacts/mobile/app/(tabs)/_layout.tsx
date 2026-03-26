@@ -78,7 +78,7 @@ const badgeStyles = StyleSheet.create({
 export default function TabLayout() {
   const isWeb = Platform.OS === "web";
   const insets = useSafeAreaInsets();
-  const bottomPadding = isWeb ? 0 : Math.max(insets.bottom, 0);
+  const bottomPadding = isWeb ? 6 : Math.max(insets.bottom, 4);
 
   return (
     <Tabs
@@ -90,7 +90,7 @@ export default function TabLayout() {
           backgroundColor: Colors.dark.tabBar,
           borderTopColor: Colors.dark.border,
           borderTopWidth: 1,
-          height: 52 + bottomPadding,
+          height: 54 + bottomPadding,
           paddingBottom: bottomPadding,
           paddingTop: 4,
         },
