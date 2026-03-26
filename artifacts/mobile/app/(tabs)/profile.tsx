@@ -126,31 +126,50 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
+      {/* Stats Row */}
+      <View style={styles.statsContainer}>
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>{user.listingsCount || 0}</Text>
+            <Text style={styles.statLabel}>Listings</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>N/A</Text>
+            <Text style={styles.statLabel}>Rating</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>{user.city || "N/A"}</Text>
+            <Text style={styles.statLabel}>Location</Text>
+          </View>
+        </View>
+      </View>
+
       {/* Menu Section */}
       <View style={styles.menuSection}>
-        {/* Dark Mode */}
-        <Pressable style={styles.menuItem} onPress={toggleDarkMode}>
-          <View style={styles.menuLeft}>
-            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.accent} />
-            <Text style={styles.menuText}>Dark Mode</Text>
-          </View>
-          <Pressable 
-            style={[styles.toggle, darkMode && styles.toggleActive]}
-            onPress={toggleDarkMode}
-          >
-            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
-          </Pressable>
-        </Pressable>
-
         {/* My Listings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>
-            <Feather name="check-square" size={20} color={Colors.dark.accent} />
+            <Feather name="shopping-bag" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>My Listings</Text>
           </View>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{user.listingsCount}</Text>
           </View>
+        </Pressable>
+
+        {/* Verify Account */}
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")}>
+          <View style={styles.menuLeft}>
+            <Feather name="shield" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Verify Account</Text>
+          </View>
+          {!user.isVerified && (
+            <View style={styles.notVerifiedBadge}>
+              <Text style={styles.notVerifiedText}>Not verified</Text>
+            </View>
+          )}
         </Pressable>
 
         {/* Favorites */}
@@ -173,13 +192,36 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
-      {/* Help Section */}
+      {/* Help & Support & About Section */}
       <View style={styles.menuSection}>
         <Pressable style={styles.menuItem} onPress={() => Alert.alert("Help & Support", "Need help? Email us at support@kufa.com.na")}>
           <View style={styles.menuLeft}>
             <Feather name="help-circle" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>Help & Support</Text>
           </View>
+        </Pressable>
+
+        <Pressable style={[styles.menuItem, styles.menuItem_last]} onPress={() => Alert.alert("About KUFA", "KUFA is Namibia's leading peer-to-peer marketplace for buying, selling, and trading goods and services locally.")}>
+          <View style={styles.menuLeft}>
+            <Feather name="info" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>About KUFA</Text>
+          </View>
+        </Pressable>
+      </View>
+
+      {/* Dark Mode Toggle Section */}
+      <View style={styles.menuSection}>
+        <Pressable style={[styles.menuItem, styles.menuItem_last]} onPress={toggleDarkMode}>
+          <View style={styles.menuLeft}>
+            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Dark Mode</Text>
+          </View>
+          <Pressable 
+            style={[styles.toggle, darkMode && styles.toggleActive]}
+            onPress={toggleDarkMode}
+          >
+            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
+          </Pressable>
         </Pressable>
       </View>
 
@@ -355,6 +397,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
   },
+  statsContainer: {
+    marginHorizontal: 16,
+  },
   statsRow: {
     flexDirection: "row",
     backgroundColor: Colors.dark.white,
@@ -362,6 +407,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: "#E0E0E0",
+    marginTop: 12,
   },
   stat: {
     flex: 1,
@@ -424,6 +470,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_500Medium",
     color: Colors.dark.primary,
+  },
+  notVerifiedBadge: {
+    backgroundColor: "#FFE8E8",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  notVerifiedText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.error,
   },
   logoutButton: {
     flexDirection: "row",
