@@ -158,6 +158,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
     lineHeight: 20,
+    minHeight: 40,
   },
   meta: {
     flexDirection: "row",
