@@ -74,8 +74,10 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
       </View>
       <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
-        <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+        <View>
+          <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
+          <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+        </View>
         <View style={styles.metaRow}>
           <View style={styles.meta}>
             <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
   info: {
     padding: 10,
     minHeight: 96,
-    gap: 6,
+    justifyContent: "space-between",
   },
   metaRow: {
     flexDirection: "row",
