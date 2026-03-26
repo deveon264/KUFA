@@ -142,7 +142,7 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (!convId || !token) return;
-    fetch(`${API_BASE}/api/reviews/check/${convId}`, {
+    fetch(`${API_BASE}/reviews/check/${convId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())

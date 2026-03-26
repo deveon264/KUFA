@@ -101,7 +101,7 @@ export default function SellerScreen() {
   useEffect(() => {
     if (sellerId <= 0) return;
     setReviewsLoading(true);
-    fetch(`${API_BASE}/api/reviews/seller/${sellerId}`)
+    fetch(`${API_BASE}/reviews/seller/${sellerId}`)
       .then((r) => r.json())
       .then((data) => setReviews(data.reviews || []))
       .catch(() => {})

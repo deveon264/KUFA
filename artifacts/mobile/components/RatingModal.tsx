@@ -42,7 +42,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/reviews`, {
+      const res = await fetch(`${API_BASE}/reviews`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
