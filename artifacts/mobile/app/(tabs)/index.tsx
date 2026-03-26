@@ -294,10 +294,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   appName: {
-    fontSize: 24,
-    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    fontFamily: "Inter_300Light",
     color: Colors.dark.white,
-    letterSpacing: 1,
+    letterSpacing: 8,
   },
   postButton: {
     flexDirection: "row",
