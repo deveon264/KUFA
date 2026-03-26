@@ -297,13 +297,17 @@ export default function ListingDetailScreen() {
       </Pressable>
 
       <Pressable
-        style={[styles.saveButton, { top: insets.top + webTopInset + 8 }]}
+        style={[
+          styles.saveButton,
+          { top: insets.top + webTopInset + 8 },
+          saved && { backgroundColor: Colors.dark.error },
+        ]}
         onPress={toggleSave}
       >
         <Feather
           name="heart"
           size={22}
-          color={saved ? Colors.dark.error : Colors.dark.white}
+          color={Colors.dark.white}
         />
       </Pressable>
 
