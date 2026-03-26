@@ -55,14 +55,19 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
       } else {
         await saveMutation.mutateAsync({ listingId: listing.id });
       }
+      const newSaved = !prev;
       queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
         if (!old?.listings) return old;
         return {
           ...old,
           listings: old.listings.map((l: any) =>
-            l.id === listing.id ? { ...l, isSaved: !prev } : l
+            l.id === listing.id ? { ...l, isSaved: newSaved } : l
           ),
         };
+      });
+      queryClient.setQueriesData({ queryKey: [`/api/listings/${listing.id}`] }, (old: any) => {
+        if (!old) return old;
+        return { ...old, isSaved: newSaved };
       });
     } catch {
       setSaved(prev);

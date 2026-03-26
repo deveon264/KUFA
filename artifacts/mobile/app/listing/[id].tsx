@@ -84,6 +84,10 @@ export default function ListingDetailScreen() {
           ),
         };
       });
+      queryClient.setQueriesData({ queryKey: [`/api/listings/${listingId}`] }, (old: any) => {
+        if (!old) return old;
+        return { ...old, isSaved: next };
+      });
     } catch (e) {
       setSaved(prev);
       console.error("Failed to toggle save:", e);
