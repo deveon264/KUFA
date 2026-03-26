@@ -244,6 +244,7 @@ export default function HomeScreen() {
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         showsVerticalScrollIndicator={false}
+        decelerationRate="fast"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -267,7 +268,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: Colors.dark.accent,
   },
   center: {
     alignItems: "center",
