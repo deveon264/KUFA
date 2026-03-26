@@ -275,6 +275,7 @@ export default function EditListingScreen() {
               <View style={styles.priceTypeRow}>
                 {[
                   { key: "per_hour", label: "Per Hour" },
+                  { key: "per_day", label: "Per Day" },
                   { key: "per_week", label: "Per Week" },
                   { key: "per_month", label: "Per Month" },
                 ].map((pt) => (

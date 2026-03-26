@@ -11,6 +11,7 @@ import Colors from "@/constants/colors";
 
 const PRICE_TYPE_LABELS: Record<string, string> = {
   per_hour: "/hr",
+  per_day: "/day",
   per_week: "/wk",
   per_month: "/mo",
 };
