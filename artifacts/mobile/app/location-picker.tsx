@@ -101,45 +101,9 @@ export default function LocationPickerScreen() {
         lat: selectedLocation.latitude.toString(),
         lng: selectedLocation.longitude.toString(),
         name: locationName,
-        type: "static",
       });
     }
     router.back();
-  };
-
-  const handleShareLiveLocation = async () => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert("Permission Denied", "Location access is needed to share your live location.");
-        return;
-      }
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
-      let name = "Live Location";
-      try {
-        const [place] = await Location.reverseGeocodeAsync(coords);
-        if (place) {
-          const parts = [place.city, place.region].filter(Boolean);
-          name = parts.length > 0 ? `Live Location · ${parts.join(", ")}` : "Live Location";
-        }
-      } catch {}
-
-      const callback = (globalThis as any).__locationPickerCallback;
-      if (callback) {
-        (globalThis as any).__locationPickerCallback = null;
-        callback({
-          lat: coords.latitude.toString(),
-          lng: coords.longitude.toString(),
-          name,
-          type: "live",
-        });
-      }
-      router.back();
-    } catch (e) {
-      console.error("Live location error:", e);
-      Alert.alert("Error", "Could not get your live location. Please try again.");
-    }
   };
 
   const [searchResults, setSearchResults] = useState<Array<{ lat: number; lng: number; name: string }>>([]);
@@ -369,14 +333,6 @@ export default function LocationPickerScreen() {
           <Feather name="check" size={20} color={Colors.dark.background} />
           <Text style={styles.confirmText}>Share This Location</Text>
         </Pressable>
-
-        <Pressable
-          style={styles.liveLocationButton}
-          onPress={handleShareLiveLocation}
-        >
-          <Feather name="radio" size={20} color={Colors.dark.accent} />
-          <Text style={styles.liveLocationText}>Share Live Location</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -551,21 +507,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.background,
-  },
-  liveLocationButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-    backgroundColor: Colors.dark.background,
-    borderWidth: 1.5,
-    borderColor: Colors.dark.accent,
-  },
-  liveLocationText: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
   },
 });
