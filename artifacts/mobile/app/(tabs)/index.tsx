@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   },
   appName: {
     fontSize: 22,
-    fontFamily: "Inter_300Light",
+    fontFamily: "Inter_700Bold",
     color: Colors.dark.white,
     letterSpacing: 8,
   },
