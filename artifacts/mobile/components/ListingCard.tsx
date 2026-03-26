@@ -149,15 +149,15 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   price: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.primary,
   },
   title: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   meta: {
     flexDirection: "row",
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   time: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
     flexShrink: 0,
