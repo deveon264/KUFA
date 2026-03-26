@@ -262,6 +262,7 @@ export default function HomeScreen() {
             value={search}
             onChangeText={setSearch}
             onSubmit={handleSearch}
+            onFilterPress={() => router.push({ pathname: "/search", params: { openFilters: "true" } })}
             placeholder="What are you looking for?"
           />
         </View>

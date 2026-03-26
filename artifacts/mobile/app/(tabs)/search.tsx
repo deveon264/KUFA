@@ -36,6 +36,7 @@ export default function SearchScreen() {
     lat?: string;
     lng?: string;
     radius?: string;
+    openFilters?: string;
   }>();
 
   const [search, setSearch] = useState(params.q || "");
@@ -49,7 +50,7 @@ export default function SearchScreen() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(params.openFilters === "true");
 
   const [userLat, setUserLat] = useState<number | null>(
     params.lat ? parseFloat(params.lat) : null
