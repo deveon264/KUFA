@@ -220,10 +220,11 @@ export default function ChatScreen() {
 
   const handleShareLocation = useCallback(() => {
     setShowAttachMenu(false);
-    (globalThis as any).__locationPickerCallback = async (data: { lat: string; lng: string; name: string }) => {
+    (globalThis as any).__locationPickerCallback = async (data: { lat: string; lng: string; name: string; type?: string }) => {
       (globalThis as any).__locationPickerCallback = null;
+      const prefix = data.type === "live" ? "📡" : "📍";
       await sendMessage({
-        text: `📍 ${data.name}`,
+        text: `${prefix} ${data.name}`,
         locationLat: data.lat,
         locationLng: data.lng,
         locationName: data.name,
