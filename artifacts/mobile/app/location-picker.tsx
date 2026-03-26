@@ -117,21 +117,47 @@ export default function LocationPickerScreen() {
     }
   }, [selectedLocation, userCoords]);
 
+  const nominatimSearch = async (query: string, loc: { lat: number; lng: number } | null, bounded: boolean, radius: number) => {
+    let params = `q=${encodeURIComponent(query)}&format=json&limit=10&addressdetails=1`;
+    if (loc) {
+      params += `&viewbox=${loc.lng - radius},${loc.lat + radius},${loc.lng + radius},${loc.lat - radius}&bounded=${bounded ? 1 : 0}`;
+    }
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?${params}`,
+      { headers: { "User-Agent": "KUFA-App/1.0" } }
+    );
+    return res.json();
+  };
+
   const handleSearch = useCallback(async () => {
     if (!searchText.trim()) return;
     setSearching(true);
     setSearchResults([]);
     try {
       const loc = userCoords || (selectedLocation ? { lat: selectedLocation.latitude, lng: selectedLocation.longitude } : null);
-      let params = `q=${encodeURIComponent(searchText.trim())}&format=json&limit=8&addressdetails=1`;
+      const query = searchText.trim();
+
+      let data: any[] = [];
+
       if (loc) {
-        params += `&viewbox=${loc.lng - 0.3},${loc.lat + 0.3},${loc.lng + 0.3},${loc.lat - 0.3}&bounded=0`;
+        data = await nominatimSearch(query, loc, true, 0.5);
+
+        if (data.length < 3) {
+          const widerData = await nominatimSearch(query, loc, true, 2.0);
+          const existingIds = new Set(data.map((d: any) => d.place_id));
+          for (const item of widerData) {
+            if (!existingIds.has(item.place_id)) {
+              data.push(item);
+            }
+          }
+        }
+
+        if (data.length === 0) {
+          data = await nominatimSearch(query, loc, false, 5.0);
+        }
+      } else {
+        data = await nominatimSearch(query, null, false, 0);
       }
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?${params}`,
-        { headers: { "User-Agent": "KUFA-App/1.0" } }
-      );
-      const data = await res.json();
 
       if (loc && data.length > 0) {
         data.sort((a: any, b: any) => {
