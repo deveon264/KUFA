@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React, { useState, useCallback } from "react";
 import { Platform, StyleSheet, View, Text } from "react-native";
@@ -132,7 +132,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="../post"
+        name="list"
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            router.push("/post");
+          },
+        }}
         options={{
           title: "List",
           tabBarIcon: ({ size }) => (
@@ -156,7 +162,7 @@ export default function TabLayout() {
             </View>
           ),
           tabBarLabel: () => (
-            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: -4 }}>
+            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: -8 }}>
               List
             </Text>
           ),
