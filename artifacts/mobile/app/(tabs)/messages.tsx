@@ -199,6 +199,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.surface,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: Colors.dark.border,
   },
   unreadBadge: {
     position: "absolute",
