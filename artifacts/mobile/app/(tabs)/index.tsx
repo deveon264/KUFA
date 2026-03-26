@@ -19,6 +19,7 @@ import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
+import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
@@ -38,6 +39,7 @@ export default function HomeScreen() {
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: rawCategories } = useGetCategories();
@@ -113,6 +115,24 @@ export default function HomeScreen() {
       })();
     }
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/messages/unread-count`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setUnreadCount(data.unreadCount || 0);
+        }
+      } catch {}
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 20000);
+    return () => clearInterval(interval);
+  }, [token]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => {
@@ -249,6 +269,9 @@ export default function HomeScreen() {
               />
               <Text style={styles.appName}>KUFA</Text>
             </View>
+            <Pressable style={styles.bellBtn} onPress={() => router.push("/(tabs)/messages")}>
+              <Feather name="bell" size={22} color={Colors.dark.white} />
+            </Pressable>
           </View>
         </LinearGradient>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
@@ -275,6 +298,16 @@ export default function HomeScreen() {
             />
             <Text style={styles.appName}>KUFA</Text>
           </View>
+          <Pressable style={styles.bellBtn} onPress={() => router.push("/(tabs)/messages")}>
+            <Feather name="bell" size={22} color={Colors.dark.white} />
+            {unreadCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </Text>
+              </View>
+            )}
+          </Pressable>
         </View>
 
         <View style={{ marginTop: 12, paddingBottom: 16 }}>
@@ -348,6 +381,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+  },
+  bellBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  bellBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#FF4444",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: Colors.dark.white,
+  },
+  bellBadgeText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.white,
   },
   logo: {
     width: 36,
