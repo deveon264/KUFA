@@ -78,7 +78,7 @@ const badgeStyles = StyleSheet.create({
 export default function TabLayout() {
   const isWeb = Platform.OS === "web";
   const insets = useSafeAreaInsets();
-  const bottomPadding = isWeb ? 8 : Math.max(insets.bottom, 8);
+  const bottomPadding = isWeb ? 4 : Math.max(insets.bottom, 4);
 
   return (
     <Tabs
@@ -90,14 +90,14 @@ export default function TabLayout() {
           backgroundColor: Colors.dark.tabBar,
           borderTopColor: Colors.dark.border,
           borderTopWidth: 1,
-          height: 64 + bottomPadding,
-          paddingBottom: bottomPadding + 4,
-          paddingTop: 8,
+          height: 56 + bottomPadding,
+          paddingBottom: bottomPadding,
+          paddingTop: 6,
         },
         tabBarLabelStyle: {
           fontFamily: "Inter_500Medium",
           fontSize: 11,
-          marginTop: 2,
+          marginTop: 0,
         },
         tabBarIconStyle: {
           marginBottom: 0,
@@ -142,11 +142,11 @@ export default function TabLayout() {
         options={{
           title: "List",
           tabBarIcon: () => (
-            <View style={{ alignItems: "center", marginBottom: 20 }}>
+            <View style={{ alignItems: "center", marginBottom: 24 }}>
               <View style={{
-                width: 56,
-                height: 56,
-                borderRadius: 28,
+                width: 54,
+                height: 54,
+                borderRadius: 27,
                 backgroundColor: Colors.dark.primary,
                 alignItems: "center",
                 justifyContent: "center",
