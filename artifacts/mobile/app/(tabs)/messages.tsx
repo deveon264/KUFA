@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     color: Colors.dark.textMuted,
   },
   listingTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: Colors.dark.primary,
   },
