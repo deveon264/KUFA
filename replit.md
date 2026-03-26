@@ -48,8 +48,9 @@ artifacts-monorepo/
 ### Backend (artifacts/api-server)
 - **Auth**: JWT-based (bcryptjs + jsonwebtoken), register/login/reset password
 - **Middleware**: `src/middlewares/auth.ts` — JWT verification, attaches `req.userId`
-- **Routes**: auth, users (profile, email change, account deletion), categories, listings (CRUD+search+filter), saved, messages/conversations, reports
-- **Database tables**: users (with deletedAt for soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings
+- **Routes**: auth, users (profile, email change, account deletion), categories, listings (CRUD+search+filter), saved, messages/conversations, reports, reviews, notifications
+- **Database tables**: users (with deletedAt for soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications
+- **Notification Scheduler** (`src/notification-scheduler.ts`): setInterval-based (every 6 hours) — sends smart recommendations based on saved listing categories + weekly safety reminders. Starts on server boot.
 - **Account Deletion**: Soft-delete with 60-day grace period. Login within 60 days auto-cancels deletion. Deleted users' profiles and listings hidden from other users.
 - **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
 
@@ -96,6 +97,14 @@ artifacts-monorepo/
 - `POST /api/users/delete-account` — initiate account deletion (auth + password required, 60-day grace)
 - `POST /api/users/cancel-deletion` — cancel pending deletion (auth required)
 - `POST /api/reports` — report a listing (auth required)
+- `GET /api/notifications` — list user notifications (auth required)
+- `GET /api/notifications/unread-count` — unread notification count (auth required)
+- `PATCH /api/notifications/:id/read` — mark single notification read (auth required)
+- `POST /api/notifications/read-all` — mark all notifications read (auth required)
+- `POST /api/notifications/admin/send` — admin broadcast (auth + isAdmin required; target: all/user/city/category)
+- `GET /api/reviews/seller/:sellerId` — get reviews for a seller
+- `POST /api/reviews` — create a review (auth required, buyer only)
+- `GET /api/reviews/can-review/:listingId/:sellerId` — check if user can review
 
 ## TypeScript & Composite Projects
 

@@ -1,5 +1,6 @@
 import app from "./app";
 import { seedCategories } from "./seed-categories";
+import { startNotificationScheduler } from "./notification-scheduler";
 
 const rawPort = process.env["PORT"];
 
@@ -18,4 +19,5 @@ if (Number.isNaN(port) || port <= 0) {
 app.listen(port, async () => {
   console.log(`Server listening on port ${port}`);
   await seedCategories();
+  startNotificationScheduler();
 });
