@@ -42,14 +42,16 @@ export default function ListingDetailScreen() {
   const { data: listing, isLoading: loading } = useGetListingById(listingId, {
     query: {
       enabled: listingId > 0,
-      select: (data) => {
-        if (data.isSaved !== undefined && saved !== data.isSaved) {
-          setSaved(data.isSaved);
-        }
-        return data;
-      },
     },
   });
+
+  const hasInitSaved = useRef(false);
+  React.useEffect(() => {
+    if (listing?.isSaved !== undefined && !hasInitSaved.current) {
+      setSaved(listing.isSaved);
+      hasInitSaved.current = true;
+    }
+  }, [listing?.isSaved]);
 
   const saveMutation = useSaveListing();
   const unsaveMutation = useUnsaveListing();
@@ -439,6 +441,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.5)",
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 20,
   },
   pagination: {
     position: "absolute",
