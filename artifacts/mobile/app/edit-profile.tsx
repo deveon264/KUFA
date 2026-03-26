@@ -62,6 +62,10 @@ export default function EditProfileScreen() {
     }
   };
 
+  const removePhoto = () => {
+    setProfilePhoto("");
+  };
+
   const handleSave = () => {
     if (!name.trim()) {
       Alert.alert("Error", "Name is required");
@@ -103,19 +107,26 @@ export default function EditProfileScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.photoSection} onPress={pickPhoto}>
-          {profilePhoto ? (
-            <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Feather name="user" size={40} color={Colors.dark.textMuted} />
+        <View style={styles.photoSection}>
+          <Pressable style={styles.photoContainer} onPress={pickPhoto}>
+            {profilePhoto ? (
+              <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Feather name="user" size={40} color={Colors.dark.textMuted} />
+              </View>
+            )}
+            <View style={styles.cameraIcon}>
+              <Feather name="camera" size={14} color={Colors.dark.white} />
             </View>
-          )}
-          <View style={styles.cameraIcon}>
-            <Feather name="camera" size={14} color={Colors.dark.white} />
-          </View>
+            {profilePhoto && (
+              <Pressable style={styles.deleteIcon} onPress={removePhoto}>
+                <Feather name="trash-2" size={16} color={Colors.dark.white} />
+              </Pressable>
+            )}
+          </Pressable>
           <Text style={styles.changePhotoText}>Change Photo</Text>
-        </Pressable>
+        </View>
 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Name *</Text>
@@ -198,6 +209,11 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     gap: 8,
   },
+  photoContainer: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   avatar: {
     width: 100,
     height: 100,
@@ -221,6 +237,17 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     backgroundColor: Colors.dark.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteIcon: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#CC0000",
     alignItems: "center",
     justifyContent: "center",
   },
