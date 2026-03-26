@@ -143,22 +143,20 @@ export default function TabLayout() {
           title: "List",
           tabBarIcon: () => (
             <View style={{
-              width: 60,
-              height: 60,
-              borderRadius: 30,
+              width: 56,
+              height: 56,
+              borderRadius: 28,
               backgroundColor: Colors.dark.primary,
               alignItems: "center",
               justifyContent: "center",
               marginBottom: 28,
-              borderWidth: 4,
-              borderColor: Colors.dark.white,
               shadowColor: Colors.dark.primary,
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.35,
               shadowRadius: 8,
               elevation: 6,
             }}>
-              <Feather name="plus" size={28} color={Colors.dark.white} />
+              <Feather name="plus-circle" size={30} color={Colors.dark.white} />
             </View>
           ),
           tabBarLabel: () => null,
