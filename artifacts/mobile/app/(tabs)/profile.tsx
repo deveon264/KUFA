@@ -173,19 +173,6 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
-        {/* Verify Account */}
-        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")}>
-          <View style={styles.menuLeft}>
-            <Feather name="shield" size={20} color={Colors.dark.accent} />
-            <Text style={styles.menuText}>Verify Account</Text>
-          </View>
-          {!user.isVerified && (
-            <View style={styles.notVerifiedBadge}>
-              <Text style={styles.notVerifiedText}>Not verified</Text>
-            </View>
-          )}
-        </Pressable>
-
         {/* Saved */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/(tabs)/saved")}>
           <View style={styles.menuLeft}>
@@ -195,6 +182,19 @@ export default function ProfileScreen() {
           {(user.savedCount ?? 0) > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{user.savedCount}</Text>
+            </View>
+          )}
+        </Pressable>
+
+        {/* Verify Account */}
+        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")}>
+          <View style={styles.menuLeft}>
+            <Feather name="shield" size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Verify Account</Text>
+          </View>
+          {!user.isVerified && (
+            <View style={styles.notVerifiedBadge}>
+              <Text style={styles.notVerifiedText}>Not verified</Text>
             </View>
           )}
         </Pressable>
