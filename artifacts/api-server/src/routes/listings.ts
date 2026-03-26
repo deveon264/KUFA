@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { listingsTable, usersTable, categoriesTable, savedListingsTable } from "@workspace/db/schema";
 import type { Listing } from "@workspace/db/schema";
-import { eq, and, gte, lte, ilike, desc, asc, count, or } from "drizzle-orm";
+import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -72,6 +72,52 @@ function formatListing(
   };
 }
 
+async function batchFormatListings(
+  listings: Listing[],
+  currentUserId: number | undefined,
+  userLat?: number,
+  userLng?: number
+) {
+  if (listings.length === 0) return [];
+
+  const categoryIds = [...new Set(listings.map((l) => l.categoryId))];
+  const sellerIds = [...new Set(listings.map((l) => l.userId))];
+
+  const [categories, sellers, savedRows] = await Promise.all([
+    categoryIds.length > 0
+      ? db.select().from(categoriesTable).where(inArray(categoriesTable.id, categoryIds))
+      : [],
+    sellerIds.length > 0
+      ? db.select().from(usersTable).where(inArray(usersTable.id, sellerIds))
+      : [],
+    currentUserId && listings.length > 0
+      ? db
+          .select()
+          .from(savedListingsTable)
+          .where(
+            and(
+              eq(savedListingsTable.userId, currentUserId),
+              inArray(savedListingsTable.listingId, listings.map((l) => l.id))
+            )
+          )
+      : [],
+  ]);
+
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
+  const sellerMap = new Map(sellers.map((s) => [s.id, s]));
+  const savedSet = new Set((savedRows || []).map((s) => s.listingId));
+
+  return listings
+    .map((listing) => {
+      const seller = sellerMap.get(listing.userId);
+      if (!seller || seller.deletedAt) return null;
+      const category = categoryMap.get(listing.categoryId);
+      const isSaved = savedSet.has(listing.id);
+      return formatListing(listing, category, seller, isSaved, userLat, userLng);
+    })
+    .filter(Boolean);
+}
+
 router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
   try {
     const {
@@ -133,23 +179,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
         .from(listingsTable)
         .where(whereClause);
 
-      const formattedAll = (await Promise.all(
-        allListings.map(async (listing) => {
-          const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
-          const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
-          if (!seller || seller.deletedAt) return null;
-          let isSaved = false;
-          if (req.userId) {
-            const [saved] = await db
-              .select()
-              .from(savedListingsTable)
-              .where(and(eq(savedListingsTable.userId, req.userId), eq(savedListingsTable.listingId, listing.id)))
-              .limit(1);
-            isSaved = !!saved;
-          }
-          return formatListing(listing, category, seller, isSaved, userLat, userLng);
-        })
-      )).filter(Boolean);
+      const formattedAll = await batchFormatListings(allListings, req.userId, userLat, userLng) as any[];
 
       let sorted = formattedAll.sort((a, b) => {
         if (a.distance === null && b.distance === null) return 0;
@@ -183,25 +213,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       .limit(limitNum)
       .offset(offset);
 
-    const formattedListings = (await Promise.all(
-      listings.map(async (listing) => {
-        const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
-        const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
-        if (!seller || seller.deletedAt) return null;
-
-        let isSaved = false;
-        if (req.userId) {
-          const [saved] = await db
-            .select()
-            .from(savedListingsTable)
-            .where(and(eq(savedListingsTable.userId, req.userId), eq(savedListingsTable.listingId, listing.id)))
-            .limit(1);
-          isSaved = !!saved;
-        }
-
-        return formatListing(listing, category, seller, isSaved, userLat, userLng);
-      })
-    )).filter(Boolean);
+    const formattedListings = await batchFormatListings(listings, req.userId, userLat, userLng) as any[];
 
     let filteredListings = formattedListings;
     let totalCount = totalResult.value;

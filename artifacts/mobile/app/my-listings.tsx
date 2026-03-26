@@ -25,9 +25,9 @@ export default function MyListingsScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const { data: rawData } = useGetListings(
+  const { data: rawData, isLoading, isFetching } = useGetListings(
     user ? { userId: user.id } : undefined,
-    { query: { enabled: !!user && !!token } },
+    { query: { enabled: !!user && !!token, staleTime: 30000 } },
   );
   const listings = rawData?.listings ?? [];
 
