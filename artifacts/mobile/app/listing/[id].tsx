@@ -8,6 +8,7 @@ import {
   Dimensions,
   Platform,
   ActivityIndicator,
+  Share,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -88,6 +89,40 @@ export default function ListingDetailScreen() {
     });
   };
 
+  const handleShare = async () => {
+    if (!listing) return;
+    if (Platform.OS !== "web") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    const price = `N$${listing.price.toLocaleString()}`;
+    const imageInfo = listing.images?.[0] ? `\n📸 ${listing.images[0]}` : "";
+    const message = [
+      `🛒 KUFA Marketplace`,
+      ``,
+      `${listing.title}`,
+      `💰 ${price}`,
+      `📍 ${listing.city}`,
+      listing.categoryName ? `📋 ${listing.categoryName}` : "",
+      listing.condition ? `✅ ${listing.condition}` : "",
+      ``,
+      listing.description ? `${listing.description.substring(0, 150)}${listing.description.length > 150 ? "..." : ""}` : "",
+      imageInfo,
+      ``,
+      `Find it on KUFA — Namibia's marketplace!`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      await Share.share({
+        message,
+        title: `${listing.title} — KUFA`,
+      });
+    } catch (e) {
+      console.error("Share error:", e);
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
@@ -145,24 +180,6 @@ export default function ListingDetailScreen() {
             )}
           </ScrollView>
 
-          <Pressable
-            style={[styles.backButton, { top: insets.top + webTopInset + 8 }]}
-            onPress={() => router.back()}
-          >
-            <Feather name="arrow-left" size={22} color={Colors.dark.text} />
-          </Pressable>
-
-          <Pressable
-            style={[styles.saveButton, { top: insets.top + webTopInset + 8 }]}
-            onPress={toggleSave}
-          >
-            <Feather
-              name="heart"
-              size={22}
-              color={saved ? Colors.dark.error : Colors.dark.text}
-            />
-          </Pressable>
-
           {images.length > 1 && (
             <View style={styles.pagination}>
               {images.map((_, i) => (
@@ -177,13 +194,18 @@ export default function ListingDetailScreen() {
 
         <View style={styles.content}>
           <View style={styles.priceRow}>
-            <Text style={styles.price}>{formatPrice(listing.price)}</Text>
-            {listing.isFeatured && (
-              <View style={styles.featuredBadge}>
-                <Feather name="star" size={12} color={Colors.dark.background} />
-                <Text style={styles.featuredText}>Featured</Text>
-              </View>
-            )}
+            <View style={styles.priceLeft}>
+              <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+              {listing.isFeatured && (
+                <View style={styles.featuredBadge}>
+                  <Feather name="star" size={12} color={Colors.dark.background} />
+                  <Text style={styles.featuredText}>Featured</Text>
+                </View>
+              )}
+            </View>
+            <Pressable style={styles.shareButton} onPress={handleShare}>
+              <Feather name="share-2" size={20} color={Colors.dark.text} />
+            </Pressable>
           </View>
 
           <Text style={styles.title}>{listing.title}</Text>
@@ -256,6 +278,24 @@ export default function ListingDetailScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <Pressable
+        style={[styles.backButton, { top: insets.top + webTopInset + 8 }]}
+        onPress={() => router.back()}
+      >
+        <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+      </Pressable>
+
+      <Pressable
+        style={[styles.saveButton, { top: insets.top + webTopInset + 8 }]}
+        onPress={toggleSave}
+      >
+        <Feather
+          name="heart"
+          size={22}
+          color={saved ? Colors.dark.error : Colors.dark.white}
+        />
+      </Pressable>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
         <Pressable style={styles.messageButton} onPress={handleMessage}>
@@ -343,6 +383,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  priceLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  shareButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.dark.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
   },
   price: {
     fontSize: 28,
