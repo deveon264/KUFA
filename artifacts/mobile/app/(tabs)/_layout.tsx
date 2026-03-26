@@ -141,31 +141,25 @@ export default function TabLayout() {
         }}
         options={{
           title: "List",
-          tabBarIcon: ({ size }) => (
+          tabBarIcon: () => (
             <View style={{
-              width: 52,
-              height: 52,
-              borderRadius: 26,
+              width: 56,
+              height: 56,
+              borderRadius: 28,
               backgroundColor: Colors.dark.primary,
               alignItems: "center",
               justifyContent: "center",
-              marginBottom: 18,
-              borderWidth: 3,
-              borderColor: Colors.dark.white,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 4,
+              marginBottom: 28,
+              shadowColor: Colors.dark.primary,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 6,
             }}>
-              <Feather name="plus-circle" size={size || 26} color={Colors.dark.white} />
+              <Feather name="plus" size={28} color={Colors.dark.white} />
             </View>
           ),
-          tabBarLabel: () => (
-            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: -8 }}>
-              List
-            </Text>
-          ),
+          tabBarLabel: () => null,
         }}
       />
       <Tabs.Screen
