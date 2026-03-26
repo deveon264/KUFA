@@ -148,6 +148,20 @@ export default function ProfileScreen() {
 
       {/* Menu Section */}
       <View style={styles.menuSection}>
+        {/* Dark Mode Toggle */}
+        <Pressable style={styles.menuItem} onPress={toggleDarkMode}>
+          <View style={styles.menuLeft}>
+            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.accent} />
+            <Text style={styles.menuText}>Dark Mode</Text>
+          </View>
+          <Pressable 
+            style={[styles.toggle, darkMode && styles.toggleActive]}
+            onPress={toggleDarkMode}
+          >
+            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
+          </Pressable>
+        </Pressable>
+
         {/* My Listings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>
@@ -206,22 +220,6 @@ export default function ProfileScreen() {
             <Feather name="info" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>About KUFA</Text>
           </View>
-        </Pressable>
-      </View>
-
-      {/* Dark Mode Toggle Section */}
-      <View style={styles.menuSection}>
-        <Pressable style={[styles.menuItem, styles.menuItem_last]} onPress={toggleDarkMode}>
-          <View style={styles.menuLeft}>
-            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.accent} />
-            <Text style={styles.menuText}>Dark Mode</Text>
-          </View>
-          <Pressable 
-            style={[styles.toggle, darkMode && styles.toggleActive]}
-            onPress={toggleDarkMode}
-          >
-            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
-          </Pressable>
         </Pressable>
       </View>
 
