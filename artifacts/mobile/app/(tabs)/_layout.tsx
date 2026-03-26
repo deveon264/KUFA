@@ -143,13 +143,15 @@ export default function TabLayout() {
           title: "List",
           tabBarIcon: () => (
             <View style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
+              width: 60,
+              height: 60,
+              borderRadius: 30,
               backgroundColor: Colors.dark.primary,
               alignItems: "center",
               justifyContent: "center",
               marginBottom: 28,
+              borderWidth: 4,
+              borderColor: Colors.dark.white,
               shadowColor: Colors.dark.primary,
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.35,
