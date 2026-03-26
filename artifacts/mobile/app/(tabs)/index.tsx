@@ -244,7 +244,7 @@ export default function HomeScreen() {
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         showsVerticalScrollIndicator={false}
-        decelerationRate="fast"
+        decelerationRate={0.9}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
