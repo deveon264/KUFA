@@ -1,8 +1,14 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import { db } from "@workspace/db";
 import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable } from "@workspace/db/schema";
 import { eq, and, or, desc } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+
+const videoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+});
 
 const router: IRouter = Router();
 
@@ -328,5 +334,110 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
     res.status(500).json({ error: "Failed to send message" });
   }
 });
+
+router.post(
+  "/messages/send-video",
+  authMiddleware,
+  videoUpload.single("video"),
+  async (req: AuthRequest, res) => {
+    try {
+      const { conversationId, receiverId, listingId, replyToId } = req.body;
+
+      if (!req.file) {
+        res.status(400).json({ error: "Video file is required" });
+        return;
+      }
+
+      const mimeType = req.file.mimetype || "video/mp4";
+      const base64 = req.file.buffer.toString("base64");
+      const videoUrl = `data:${mimeType};base64,${base64}`;
+
+      const parsedListingId = listingId ? parseInt(listingId) : null;
+      const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
+
+      if (!parsedReceiverId || !parsedListingId) {
+        res.status(400).json({ error: "receiverId and listingId are required" });
+        return;
+      }
+
+      let convId = conversationId ? parseInt(conversationId) : null;
+
+      if (convId) {
+        const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+        if (!existingConv || (existingConv.buyerId !== req.userId && existingConv.sellerId !== req.userId)) {
+          res.status(403).json({ error: "Not authorized for this conversation" });
+          return;
+        }
+      }
+
+      if (!convId) {
+        const existing = await db
+          .select()
+          .from(conversationsTable)
+          .where(
+            and(
+              eq(conversationsTable.listingId, parsedListingId),
+              or(
+                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
+                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
+              )
+            )
+          )
+          .limit(1);
+
+        if (existing.length > 0) {
+          convId = existing[0].id;
+        } else {
+          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
+          const sellerId = listing?.userId || parsedReceiverId;
+          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
+
+          const [newConv] = await db.insert(conversationsTable).values({
+            listingId: parsedListingId,
+            buyerId,
+            sellerId,
+          }).returning();
+          convId = newConv.id;
+        }
+      }
+
+      let validReplyToId: number | null = null;
+      if (replyToId) {
+        const parsedReplyId = parseInt(replyToId);
+        if (!isNaN(parsedReplyId)) {
+          const [replyMsg] = await db.select().from(messagesTable)
+            .where(and(eq(messagesTable.id, parsedReplyId), eq(messagesTable.conversationId, convId!)))
+            .limit(1);
+          if (replyMsg) validReplyToId = parsedReplyId;
+        }
+      }
+
+      const [message] = await db.insert(messagesTable).values({
+        conversationId: convId!,
+        senderId: req.userId!,
+        text: "🎥 Video",
+        imageUrl: videoUrl,
+        replyToId: validReplyToId,
+      }).returning();
+
+      res.status(201).json({
+        id: message.id,
+        conversationId: message.conversationId,
+        senderId: message.senderId,
+        text: message.text,
+        imageUrl: message.imageUrl || null,
+        locationLat: null,
+        locationLng: null,
+        locationName: null,
+        replyToId: message.replyToId || null,
+        replyTo: null,
+        createdAt: message.createdAt.toISOString(),
+      });
+    } catch (error) {
+      console.error("Send video error:", error);
+      res.status(500).json({ error: "Failed to send video" });
+    }
+  }
+);
 
 export default router;

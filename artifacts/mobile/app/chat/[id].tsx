@@ -35,6 +35,7 @@ import * as FileSystem from "expo-file-system";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
+import { API_BASE } from "@/constants/api";
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   const player = useVideoPlayer(uri, (p) => {
@@ -84,7 +85,7 @@ export default function ChatScreen() {
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
-  const [pendingVideo, setPendingVideo] = useState<{ uri: string; base64: string } | null>(null);
+  const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
   const inputRef = useRef<TextInput>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -245,23 +246,10 @@ export default function ChatScreen() {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ["videos"],
         videoMaxDuration: 15,
-        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
       });
-      if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        if (asset.uri) {
-          let base64Data: string | undefined;
-          try {
-            base64Data = await FileSystem.readAsStringAsync(asset.uri, {
-              encoding: FileSystem.EncodingType.Base64,
-            });
-          } catch {}
-          if (base64Data) {
-            setPendingVideo({ uri: asset.uri, base64: base64Data });
-          } else {
-            Alert.alert("Error", "Could not process video");
-          }
-        }
+      if (!result.canceled && result.assets[0] && result.assets[0].uri) {
+        setPendingVideo({ uri: result.assets[0].uri });
       }
     } catch (e) {
       console.error("Video record error:", e);
@@ -271,10 +259,46 @@ export default function ChatScreen() {
 
   const confirmSendVideo = useCallback(async () => {
     if (!pendingVideo) return;
-    const videoUrl = `data:video/mp4;base64,${pendingVideo.base64}`;
+    setSending(true);
     setPendingVideo(null);
-    await sendMessage({ text: "🎥 Video", imageUrl: videoUrl });
-  }, [pendingVideo, sendMessage]);
+    try {
+      const currentConvId = convId;
+      const formData = new FormData();
+      formData.append("video", {
+        uri: pendingVideo.uri,
+        name: "video.mp4",
+        type: "video/mp4",
+      } as any);
+      if (currentConvId) formData.append("conversationId", String(currentConvId));
+      if (receiverId) formData.append("receiverId", String(receiverId));
+      if (listingId) formData.append("listingId", String(listingId));
+      if (replyingTo) formData.append("replyToId", String(replyingTo.id));
+
+      const response = await fetch(`${API_BASE}/messages/send-video`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        Alert.alert("Error", err.error || "Failed to send video");
+        return;
+      }
+
+      const newMessage = await response.json();
+      if (!currentConvId && newMessage.conversationId) {
+        setConvId(newMessage.conversationId);
+      }
+      setReplyingTo(null);
+      await queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey({ conversationId: (currentConvId || newMessage.conversationId)?.toString() }) });
+    } catch (e) {
+      console.error("Send video error:", e);
+      Alert.alert("Error", "Failed to send video");
+    } finally {
+      setSending(false);
+    }
+  }, [pendingVideo, convId, receiverId, listingId, replyingTo, token, queryClient]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
