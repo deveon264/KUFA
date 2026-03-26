@@ -89,6 +89,7 @@ export default function ProfileScreen() {
         <View style={{ width: 24 }} />
       </LinearGradient>
 
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}>
       {/* Avatar & User Info */}
       <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
@@ -138,7 +139,6 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}>
       {/* Menu Section */}
       <View style={styles.menuSection}>
         {/* Dark Mode Toggle */}
