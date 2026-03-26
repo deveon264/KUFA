@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -29,7 +30,9 @@ export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
+  const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
+  const [userToggled, setUserToggled] = useState(false);
   const [currentImage, setCurrentImage] = useState(0);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewerImageIndex, setViewerImageIndex] = useState(0);
@@ -45,13 +48,11 @@ export default function ListingDetailScreen() {
     },
   });
 
-  const hasInitSaved = useRef(false);
   React.useEffect(() => {
-    if (listing?.isSaved !== undefined && !hasInitSaved.current) {
+    if (listing?.isSaved !== undefined && !userToggled) {
       setSaved(listing.isSaved);
-      hasInitSaved.current = true;
     }
-  }, [listing?.isSaved]);
+  }, [listing?.isSaved, userToggled]);
 
   const saveMutation = useSaveListing();
   const unsaveMutation = useUnsaveListing();
@@ -65,13 +66,17 @@ export default function ListingDetailScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     const prev = saved;
-    setSaved(!prev);
+    const next = !prev;
+    setUserToggled(true);
+    setSaved(next);
     try {
       if (prev) {
         await unsaveMutation.mutateAsync({ listingId });
       } else {
         await saveMutation.mutateAsync({ listingId });
       }
+      queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/listings/${listingId}`] });
     } catch (e) {
       setSaved(prev);
       console.error("Failed to toggle save:", e);

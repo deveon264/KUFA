@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import Colors from "@/constants/colors";
 
@@ -26,6 +27,7 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, onPress }: ListingCardProps) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [saved, setSaved] = useState(!!listing.isSaved);
   const saveMutation = useSaveListing();
   const unsaveMutation = useUnsaveListing();
@@ -53,10 +55,12 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
       } else {
         await saveMutation.mutateAsync({ listingId: listing.id });
       }
+      queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/listings/${listing.id}`] });
     } catch {
       setSaved(prev);
     }
-  }, [saved, user, listing.id, saveMutation, unsaveMutation]);
+  }, [saved, user, listing.id, saveMutation, unsaveMutation, queryClient]);
 
   const formatPrice = (price: number) => {
     return `N$${price.toLocaleString()}`;
