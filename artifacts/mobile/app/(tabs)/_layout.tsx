@@ -134,23 +134,30 @@ export default function TabLayout() {
       <Tabs.Screen
         name="../post"
         options={{
-          title: "Sell",
+          title: "List",
           tabBarIcon: ({ size }) => (
             <View style={{
-              width: 50,
-              height: 50,
-              borderRadius: 25,
+              width: 52,
+              height: 52,
+              borderRadius: 26,
               backgroundColor: Colors.dark.primary,
               alignItems: "center",
               justifyContent: "center",
-              marginBottom: 10,
+              marginBottom: 18,
+              borderWidth: 3,
+              borderColor: Colors.dark.white,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.15,
+              shadowRadius: 4,
+              elevation: 4,
             }}>
-              <Feather name="plus" size={size || 24} color={Colors.dark.white} />
+              <Feather name="plus-circle" size={size || 26} color={Colors.dark.white} />
             </View>
           ),
           tabBarLabel: () => (
-            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: 0 }}>
-              Sell
+            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: -4 }}>
+              List
             </Text>
           ),
         }}
