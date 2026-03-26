@@ -3,7 +3,7 @@ export default {
     background: "#FFFFFF",
     surface: "#F9F9F9",
     surfaceLight: "#F5F5F5",
-    card: "#FFFFFF",
+    card: "#F7F7F7",
     border: "#E8E8E8",
     borderLight: "#D3D3D3",
     primary: "#E8A76F",
