@@ -208,55 +208,40 @@ export default function ChatScreen() {
     await sendMessage({ text: "📷 Photo", imageUrl });
   }, [pendingImage, sendMessage]);
 
-  const handleTakePhoto = useCallback(async () => {
+  const handleCamera = useCallback(async () => {
     setShowAttachMenu(false);
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission Denied", "Camera permission is required to take photos.");
+        Alert.alert("Permission Denied", "Camera permission is required.");
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images", "videos"],
         quality: 0.7,
         base64: true,
+        videoMaxDuration: 15,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        let base64Data = asset.base64;
-        if (!base64Data && asset.uri) {
-          base64Data = await FileSystem.readAsStringAsync(asset.uri, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-        }
-        if (base64Data) {
-          setPendingImage({ uri: asset.uri, base64: base64Data });
+        if (asset.type === "video") {
+          setPendingVideo({ uri: asset.uri });
+        } else {
+          let base64Data = asset.base64;
+          if (!base64Data && asset.uri) {
+            base64Data = await FileSystem.readAsStringAsync(asset.uri, {
+              encoding: FileSystem.EncodingType.Base64,
+            });
+          }
+          if (base64Data) {
+            setPendingImage({ uri: asset.uri, base64: base64Data });
+          }
         }
       }
     } catch (e) {
       console.error("Camera error:", e);
-      Alert.alert("Error", "Failed to take photo");
-    }
-  }, []);
-
-  const handleRecordVideo = useCallback(async () => {
-    setShowAttachMenu(false);
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert("Permission Denied", "Camera permission is required to record video.");
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["videos"],
-        videoMaxDuration: 15,
-        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
-      });
-      if (!result.canceled && result.assets[0] && result.assets[0].uri) {
-        setPendingVideo({ uri: result.assets[0].uri });
-      }
-    } catch (e) {
-      console.error("Video record error:", e);
-      Alert.alert("Error", "Failed to record video");
+      Alert.alert("Error", "Failed to capture");
     }
   }, []);
 
@@ -686,17 +671,11 @@ export default function ChatScreen() {
 
       {showAttachMenu && (
         <View style={styles.attachMenu}>
-          <Pressable style={styles.attachOption} onPress={handleTakePhoto}>
+          <Pressable style={styles.attachOption} onPress={handleCamera}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(168,85,247,0.15)" }]}>
               <Feather name="camera" size={20} color="#A855F7" />
             </View>
             <Text style={styles.attachLabel}>Camera</Text>
-          </Pressable>
-          <Pressable style={styles.attachOption} onPress={handleRecordVideo}>
-            <View style={[styles.attachIconWrap, { backgroundColor: "rgba(239,68,68,0.15)" }]}>
-              <Feather name="video" size={20} color="#EF4444" />
-            </View>
-            <Text style={styles.attachLabel}>Video</Text>
           </Pressable>
           <Pressable style={styles.attachOption} onPress={handlePickImage}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(74,222,128,0.15)" }]}>
