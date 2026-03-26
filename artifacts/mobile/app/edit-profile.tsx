@@ -122,7 +122,8 @@ export default function EditProfileScreen() {
               </Pressable>
             )}
           </View>
-          <Pressable onPress={pickPhoto}>
+          <Pressable onPress={pickPhoto} style={styles.changePhotoRow}>
+            <Feather name="camera" size={14} color={Colors.dark.primary} />
             <Text style={styles.changePhotoText}>Change Photo</Text>
           </Pressable>
         </View>
@@ -239,11 +240,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  changePhotoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 4,
+  },
   changePhotoText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.primary,
-    marginTop: 4,
   },
   fieldGroup: {
     marginBottom: 20,
