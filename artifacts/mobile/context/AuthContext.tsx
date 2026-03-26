@@ -12,6 +12,7 @@ interface User {
   isVerified: boolean;
   rating?: number | null;
   listingsCount: number;
+  savedCount: number;
   createdAt: string;
 }
 
