@@ -390,12 +390,13 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 16,
     backgroundColor: Colors.dark.white,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "#E0E0E0",
   },
   chipActive: {
-    backgroundColor: "#FFF3E8",
-    borderColor: Colors.dark.primary,
+    backgroundColor: "#D0E8E8",
+    borderColor: Colors.dark.accent,
+    borderWidth: 2,
   },
   chipText: {
     fontSize: 13,
@@ -403,7 +404,8 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   chipTextActive: {
-    color: Colors.dark.primary,
+    color: Colors.dark.text,
+    fontFamily: "Inter_600SemiBold",
   },
   cityList: {
     backgroundColor: Colors.dark.surface,
