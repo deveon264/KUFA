@@ -1,8 +1,9 @@
 import React from "react";
-import { StyleSheet, Text, View, Pressable, Dimensions } from "react-native";
+import { StyleSheet, Text, View, Pressable, Dimensions, Platform } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { BlurView } from "expo-blur";
 import Colors from "@/constants/colors";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -49,7 +50,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.cardWrapper, pressed && styles.pressed]}
       onPress={handlePress}
     >
       <View style={styles.imageContainer}>
@@ -73,39 +74,47 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
           </View>
         )}
       </View>
-      <View style={styles.info}>
-        <View>
-          <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
-          <Text style={styles.price}>{formatPrice(listing.price)}</Text>
-        </View>
-        <View style={styles.metaRow}>
-          <View style={styles.meta}>
-            <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {listing.city}
-              {listing.distance != null ? ` · ${listing.distance}km` : ""}
-            </Text>
+
+      <BlurView tint="light" intensity={55} style={styles.glassInfo}>
+        <View style={styles.infoInner}>
+          <View>
+            <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
+            <Text style={styles.price}>{formatPrice(listing.price)}</Text>
           </View>
-          <Text style={styles.time}>{timeAgo(listing.createdAt)}</Text>
+          <View style={styles.metaRow}>
+            <View style={styles.meta}>
+              <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {listing.city}
+                {listing.distance != null ? ` · ${listing.distance}km` : ""}
+              </Text>
+            </View>
+            <Text style={styles.time}>{timeAgo(listing.createdAt)}</Text>
+          </View>
         </View>
-      </View>
+      </BlurView>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  cardWrapper: {
     width: CARD_WIDTH,
-    backgroundColor: Colors.dark.card,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: "hidden",
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#D0D0D0",
+    borderColor: "rgba(255, 255, 255, 0.85)",
+    backgroundColor: "rgba(240, 247, 252, 0.6)",
+    shadowColor: "#4A9FA0",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.13,
+    shadowRadius: 10,
+    elevation: 4,
   },
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
   },
   imageContainer: {
     width: "100%",
@@ -140,7 +149,12 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.white,
   },
-  info: {
+  glassInfo: {
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.9)",
+    backgroundColor: "rgba(245, 251, 255, 0.55)",
+  },
+  infoInner: {
     padding: 10,
     minHeight: 100,
     justifyContent: "space-between",
