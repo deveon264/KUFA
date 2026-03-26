@@ -130,11 +130,6 @@ export default function ProfileScreen() {
       <View style={styles.statsContainer}>
         <View style={styles.statsRow}>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{user.listingsCount || 0}</Text>
-            <Text style={styles.statLabel}>Listings</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
             <Text style={styles.statValue}>N/A</Text>
             <Text style={styles.statLabel}>Rating</Text>
           </View>
