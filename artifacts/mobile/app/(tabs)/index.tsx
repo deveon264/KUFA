@@ -62,8 +62,13 @@ export default function HomeScreen() {
     { featured: true, limit: 6 },
   );
 
-  const { data: mainData, refetch: refetchMain, isLoading: loading } = useGetListings(
+  const { data: mainData, refetch: refetchMain, isLoading: loading, isFetching } = useGetListings(
     listingsParams,
+    {
+      query: {
+        placeholderData: (prev: any) => prev,
+      },
+    },
   );
 
   const featuredListings = featuredData?.listings ?? [];
@@ -200,7 +205,12 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
+          {isFetching && !refreshing && (
+            <ActivityIndicator size="small" color={Colors.dark.primary} />
+          )}
+        </View>
         {selectedCategory && (
           <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
             <Feather name="x-circle" size={14} color={Colors.dark.textMuted} />
@@ -211,7 +221,9 @@ export default function HomeScreen() {
     </View>
   );
 
-  if (loading && !refreshing) {
+  const isFirstLoad = loading && !mainData && !refreshing;
+
+  if (isFirstLoad) {
     return (
       <View style={styles.container}>
         <LinearGradient
