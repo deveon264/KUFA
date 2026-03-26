@@ -118,8 +118,8 @@ export default function HomeScreen() {
               }
             }}
           >
-            <Feather name="plus" size={20} color={Colors.dark.background} />
-            <Text style={styles.postButtonText}>Sell</Text>
+            <Feather name="plus" size={22} color={Colors.dark.primary} />
+            <Text style={styles.postButtonText}>List</Text>
           </Pressable>
         </View>
 
