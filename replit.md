@@ -62,9 +62,10 @@ artifacts-monorepo/
   - Saved: Saved listings grid (auth required)
   - Messages: Conversations list with unread badges (auth required)
   - Profile: User stats, menu items, auth prompt for unauthenticated users
-  - Listing Detail: Image slider, price, seller card, in-app Message button
+  - Listing Detail: Image slider with full-screen pinch-zoom viewer, price, share button, seller card with verified badge, owner edit button
+  - Edit Listing: Pre-filled form to update own listings (price, images, description, title, condition, category, city)
   - Auth: Login/Register modal with form validation
-  - Post: Create listing with image picker, category/condition chips, city selector
+  - Post: Create listing with image picker, category/condition chips, city selector (condition hidden for Jobs/Services/Other)
   - Chat: Inverted message list, real-time polling (5s), send/receive messages, image/file/location sharing
   - Seller Profile: Seller info + their listings
 

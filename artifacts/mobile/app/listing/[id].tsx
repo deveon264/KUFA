@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   Share,
+  Modal,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -30,6 +31,8 @@ export default function ListingDetailScreen() {
   const { token, user } = useAuth();
   const [saved, setSaved] = useState(false);
   const [currentImage, setCurrentImage] = useState(0);
+  const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  const [viewerImageIndex, setViewerImageIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -171,7 +174,15 @@ export default function ListingDetailScreen() {
           >
             {images.length > 0 ? (
               images.map((img, i) => (
-                <Image key={i} source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
+                <Pressable
+                  key={i}
+                  onPress={() => {
+                    setViewerImageIndex(i);
+                    setImageViewerVisible(true);
+                  }}
+                >
+                  <Image source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
+                </Pressable>
               ))
             ) : (
               <View style={[styles.sliderImage, styles.placeholderImage]}>
@@ -258,18 +269,17 @@ export default function ListingDetailScreen() {
                 </View>
               )}
               <View style={styles.sellerInfo}>
-                <View style={styles.sellerNameRow}>
-                  <Text style={styles.sellerName}>{listing.seller.name}</Text>
-                  {listing.seller.isVerified && (
-                    <View style={styles.verifiedBadge}>
-                      <Feather name="check" size={10} color={Colors.dark.background} />
-                    </View>
-                  )}
-                </View>
+                {listing.seller.isVerified && (
+                  <View style={styles.verifiedRow}>
+                    <Feather name="check-circle" size={14} color={Colors.dark.accent} />
+                    <Text style={styles.verifiedText}>Verified Seller</Text>
+                  </View>
+                )}
+                <Text style={styles.sellerName}>{listing.seller.name}</Text>
                 {listing.seller.rating != null && (
                   <View style={styles.ratingRow}>
                     <Feather name="star" size={12} color={Colors.dark.warning} />
-                    <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)}</Text>
+                    <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)} Rating</Text>
                   </View>
                 )}
               </View>
@@ -298,11 +308,79 @@ export default function ListingDetailScreen() {
       </Pressable>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
-        <Pressable style={styles.messageButton} onPress={handleMessage}>
-          <Feather name="send" size={18} color={Colors.dark.background} />
-          <Text style={styles.messageButtonText}>Message</Text>
-        </Pressable>
+        {user && listing.seller.id === user.id ? (
+          <Pressable
+            style={styles.editButton}
+            onPress={() =>
+              router.push({
+                pathname: "/edit-listing",
+                params: { id: listing.id.toString() },
+              })
+            }
+          >
+            <Feather name="edit-2" size={18} color={Colors.dark.background} />
+            <Text style={styles.messageButtonText}>Edit Listing</Text>
+          </Pressable>
+        ) : (
+          <Pressable style={styles.messageButton} onPress={handleMessage}>
+            <Feather name="send" size={18} color={Colors.dark.background} />
+            <Text style={styles.messageButtonText}>Message</Text>
+          </Pressable>
+        )}
       </View>
+
+      <Modal
+        visible={imageViewerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setImageViewerVisible(false)}
+      >
+        <View style={styles.viewerOverlay}>
+          <Pressable
+            style={[styles.viewerClose, { top: insets.top + 12 }]}
+            onPress={() => setImageViewerVisible(false)}
+          >
+            <Feather name="x" size={26} color={Colors.dark.white} />
+          </Pressable>
+
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            contentOffset={{ x: viewerImageIndex * width, y: 0 }}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+              setViewerImageIndex(idx);
+            }}
+          >
+            {images.map((img, i) => (
+              <ScrollView
+                key={i}
+                maximumZoomScale={4}
+                minimumZoomScale={1}
+                showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.viewerImageWrap}
+                centerContent
+              >
+                <Image
+                  source={{ uri: img }}
+                  style={styles.viewerImage}
+                  contentFit="contain"
+                />
+              </ScrollView>
+            ))}
+          </ScrollView>
+
+          {images.length > 1 && (
+            <View style={[styles.viewerCounter, { bottom: insets.bottom + 20 }]}>
+              <Text style={styles.viewerCounterText}>
+                {viewerImageIndex + 1} / {images.length}
+              </Text>
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -508,23 +586,20 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
-  sellerNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
   sellerName: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
   },
-  verifiedBadge: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: Colors.dark.primary,
+  verifiedRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 4,
+  },
+  verifiedText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.accent,
   },
   ratingRow: {
     flexDirection: "row",
@@ -562,5 +637,57 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.background,
+  },
+  editButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.accent,
+  },
+  viewerOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.95)",
+    justifyContent: "center",
+  },
+  viewerClose: {
+    position: "absolute",
+    right: 16,
+    zIndex: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewerImageWrap: {
+    width,
+    height: width * 1.2,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  viewerImage: {
+    width,
+    height: width * 1.2,
+  },
+  viewerCounter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  viewerCounterText: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.white,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+    overflow: "hidden",
   },
 });

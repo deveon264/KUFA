@@ -39,6 +39,10 @@ export default function PostScreen() {
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
 
+  const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
+  const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+  const showCondition = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
@@ -205,22 +209,24 @@ export default function PostScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition *</Text>
-            <View style={styles.chipRow}>
-              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => setCondition(key as CreateListingRequestCondition)}
-                >
-                  <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+          {showCondition && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Condition *</Text>
+              <View style={styles.chipRow}>
+                {Object.entries(CONDITION_LABELS).map(([key, label]) => (
+                  <Pressable
+                    key={key}
+                    style={[styles.chip, condition === key && styles.chipActive]}
+                    onPress={() => setCondition(key as CreateListingRequestCondition)}
+                  >
+                    <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>City *</Text>
