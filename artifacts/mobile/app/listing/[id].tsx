@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Share,
   Modal,
+  Alert,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -23,6 +24,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
+import { API_BASE } from "@/constants/api";
 
 const { width } = Dimensions.get("window");
 
@@ -110,6 +112,42 @@ export default function ListingDetailScreen() {
         listingTitle: listing.title,
       },
     });
+  };
+
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = () => {
+    Alert.alert(
+      "Delete Listing",
+      "Are you sure you want to delete this listing? This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              const res = await fetch(`${API_BASE}/listings/${listingId}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (res.ok) {
+                queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+                router.back();
+              } else {
+                const data = await res.json();
+                Alert.alert("Error", data.error || "Failed to delete listing");
+              }
+            } catch {
+              Alert.alert("Error", "Something went wrong. Please try again.");
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleShare = async () => {
@@ -333,18 +371,34 @@ export default function ListingDetailScreen() {
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
         {user && listing.seller.id === user.id ? (
-          <Pressable
-            style={styles.editButton}
-            onPress={() =>
-              router.push({
-                pathname: "/edit-listing",
-                params: { id: listing.id.toString() },
-              })
-            }
-          >
-            <Feather name="edit-2" size={18} color={Colors.dark.background} />
-            <Text style={styles.messageButtonText}>Edit Listing</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", flex: 1, gap: 10 }}>
+            <Pressable
+              style={styles.editButton}
+              onPress={() =>
+                router.push({
+                  pathname: "/edit-listing",
+                  params: { id: listing.id.toString() },
+                })
+              }
+            >
+              <Feather name="edit-2" size={18} color={Colors.dark.background} />
+              <Text style={styles.messageButtonText}>Edit</Text>
+            </Pressable>
+            <Pressable
+              style={styles.deleteButton}
+              onPress={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <ActivityIndicator size="small" color={Colors.dark.white} />
+              ) : (
+                <>
+                  <Feather name="trash-2" size={18} color={Colors.dark.white} />
+                  <Text style={styles.deleteButtonText}>Delete</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
         ) : (
           <Pressable style={styles.messageButton} onPress={handleMessage}>
             <Feather name="send" size={18} color={Colors.dark.background} />
@@ -672,6 +726,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     backgroundColor: Colors.dark.accent,
+  },
+  deleteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: "#E53935",
+  },
+  deleteButtonText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
   },
   viewerOverlay: {
     flex: 1,
