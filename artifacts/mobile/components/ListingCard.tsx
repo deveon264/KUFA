@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   info: {
     padding: 10,
-    minHeight: 96,
+    minHeight: 100,
     justifyContent: "space-between",
   },
   metaRow: {
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   price: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.primary,
   },
