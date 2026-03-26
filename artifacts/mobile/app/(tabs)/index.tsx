@@ -200,13 +200,11 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.sectionHeader}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-          <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
-        </View>
+        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
         {selectedCategory && (
           <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
-            <Feather name="x" size={14} color={Colors.dark.white} />
-            <Text style={styles.clearCategoryText}>Clear</Text>
+            <Feather name="x-circle" size={14} color={Colors.dark.textMuted} />
+            <Text style={styles.clearCategoryText}>Clear filter</Text>
           </Pressable>
         )}
       </View>
@@ -422,16 +420,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.dark.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
     borderRadius: 14,
     marginRight: 16,
   },
   clearCategoryText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
+    color: Colors.dark.textMuted,
   },
   sortRow: {
     flexDirection: "row",
