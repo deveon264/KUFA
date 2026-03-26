@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
@@ -38,6 +39,25 @@ router.post("/auth/register", async (req, res) => {
     }).returning();
 
     const token = generateToken(user.id);
+
+    await createNotification(
+      user.id,
+      "system",
+      "Welcome to KUFA! 🎉",
+      "You're all set to buy, sell, and advertise services across Namibia. Start by browsing listings or posting your own.",
+    );
+    await createNotification(
+      user.id,
+      "safety",
+      "Safety tip: Meet in public",
+      "When meeting a buyer or seller in person, always choose a busy public place — a shopping centre, petrol station forecourt, or similar. Never share your phone number via chat; keep all communication inside the KUFA app.",
+    );
+    await createNotification(
+      user.id,
+      "system",
+      "How ratings work",
+      "Once you receive 3 or more ratings from buyers, your average star rating will appear publicly on your profile. Ratings help build trust — the more you sell, the stronger your reputation.",
+    );
 
     res.status(201).json({
       token,

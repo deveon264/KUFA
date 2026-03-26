@@ -120,7 +120,7 @@ export default function HomeScreen() {
     if (!token) return;
     const fetchUnread = async () => {
       try {
-        const res = await fetch(`${API_BASE}/messages/unread-count`, {
+        const res = await fetch(`${API_BASE}/notifications/unread-count`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -269,7 +269,7 @@ export default function HomeScreen() {
               />
               <Text style={styles.appName}>KUFA</Text>
             </View>
-            <Pressable style={styles.bellBtn} onPress={() => router.push("/(tabs)/messages")}>
+            <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
               <Feather name="bell" size={22} color={Colors.dark.white} />
             </Pressable>
           </View>
@@ -298,7 +298,7 @@ export default function HomeScreen() {
             />
             <Text style={styles.appName}>KUFA</Text>
           </View>
-          <Pressable style={styles.bellBtn} onPress={() => router.push("/(tabs)/messages")}>
+          <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
             <Feather name="bell" size={22} color={Colors.dark.white} />
             {unreadCount > 0 && (
               <View style={styles.bellBadge}>

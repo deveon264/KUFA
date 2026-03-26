@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
@@ -135,6 +136,13 @@ router.put("/users/email", authMiddleware, async (req: AuthRequest, res) => {
     }
 
     await db.update(usersTable).set({ email }).where(eq(usersTable.id, req.userId!));
+
+    await createNotification(
+      req.userId!,
+      "system",
+      "Email address updated",
+      `Your KUFA account email has been changed to ${email}. If you did not make this change, please contact support immediately.`,
+    );
 
     res.json({ message: "Email updated successfully" });
   } catch (error) {

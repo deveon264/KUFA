@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { reviewsTable, usersTable, conversationsTable } from "@workspace/db/schema";
 import { eq, and, avg, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+import { createNotification } from "./notifications";
 
 const router: IRouter = Router();
 
@@ -73,6 +74,22 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
         .set({ rating: parseFloat(parseFloat(agg.avg as unknown as string).toFixed(2)) })
         .where(eq(usersTable.id, conversation.sellerId));
     }
+
+    const stars = "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
+    const totalReviews = agg?.count ?? 1;
+    const ratingBody = comment
+      ? `They gave you ${rating} star${rating !== 1 ? "s" : ""} (${stars}) and said: "${comment.slice(0, 80)}${comment.length > 80 ? "…" : ""}"`
+      : `They gave you ${rating} star${rating !== 1 ? "s" : ""} (${stars}).`;
+    const thresholdNote = totalReviews < 3
+      ? ` Your profile shows ratings after 3 reviews — you have ${totalReviews} so far.`
+      : "";
+    await createNotification(
+      conversation.sellerId,
+      "rating",
+      "You received a new rating",
+      ratingBody + thresholdNote,
+      { reviewId: review.id, rating, reviewerId },
+    );
 
     const [reviewer] = await db
       .select({ id: usersTable.id, name: usersTable.name, profilePhoto: usersTable.profilePhoto })

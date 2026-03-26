@@ -8,6 +8,7 @@ import savedRouter from "./saved";
 import messagesRouter from "./messages";
 import reportsRouter from "./reports";
 import reviewsRouter from "./reviews";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(savedRouter);
 router.use(messagesRouter);
 router.use(reportsRouter);
 router.use(reviewsRouter);
+router.use(notificationsRouter);
 
 export default router;
