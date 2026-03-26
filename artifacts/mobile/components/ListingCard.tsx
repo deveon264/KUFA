@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
     marginBottom: 12,
-    borderWidth: 0.5,
+    borderWidth: 0.75,
     borderColor: "#D0D0D0",
   },
   pressed: {
