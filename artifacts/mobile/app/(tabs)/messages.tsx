@@ -165,11 +165,13 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,
+    alignItems: "center",
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontFamily: "Inter_700Bold",
     color: Colors.dark.white,
+    textAlign: "center",
   },
   conversationItem: {
     flexDirection: "row",
