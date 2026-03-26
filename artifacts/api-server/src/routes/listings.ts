@@ -133,10 +133,11 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
         .from(listingsTable)
         .where(whereClause);
 
-      const formattedAll = await Promise.all(
+      const formattedAll = (await Promise.all(
         allListings.map(async (listing) => {
           const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
           const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+          if (!seller || seller.deletedAt) return null;
           let isSaved = false;
           if (req.userId) {
             const [saved] = await db
@@ -148,7 +149,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
           }
           return formatListing(listing, category, seller, isSaved, userLat, userLng);
         })
-      );
+      )).filter(Boolean);
 
       let sorted = formattedAll.sort((a, b) => {
         if (a.distance === null && b.distance === null) return 0;
@@ -182,10 +183,11 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       .limit(limitNum)
       .offset(offset);
 
-    const formattedListings = await Promise.all(
+    const formattedListings = (await Promise.all(
       listings.map(async (listing) => {
         const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
         const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+        if (!seller || seller.deletedAt) return null;
 
         let isSaved = false;
         if (req.userId) {
@@ -199,7 +201,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
 
         return formatListing(listing, category, seller, isSaved, userLat, userLng);
       })
-    );
+    )).filter(Boolean);
 
     let filteredListings = formattedListings;
     let totalCount = totalResult.value;
@@ -233,6 +235,11 @@ router.get("/listings/:id", optionalAuth, async (req: AuthRequest, res) => {
 
     const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
     const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+
+    if (!seller || seller.deletedAt) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
 
     let isSaved = false;
     if (req.userId) {

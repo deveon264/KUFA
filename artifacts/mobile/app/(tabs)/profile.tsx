@@ -193,11 +193,12 @@ export default function ProfileScreen() {
         </Pressable>
 
         {/* Settings */}
-        <Pressable style={styles.menuItem}>
+        <Pressable style={styles.menuItem} onPress={() => router.push("/settings")}>
           <View style={styles.menuLeft}>
             <Feather name="settings" size={20} color={Colors.dark.accent} />
             <Text style={styles.menuText}>Settings</Text>
           </View>
+          <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
         </Pressable>
       </View>
 

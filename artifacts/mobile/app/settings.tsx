@@ -1,0 +1,521 @@
+import React, { useState } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  Pressable,
+  ScrollView,
+  Platform,
+  Alert,
+  ActivityIndicator,
+  Modal,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+
+import Colors from "@/constants/colors";
+import { useAuth } from "@/context/AuthContext";
+import { API_BASE } from "@/constants/api";
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const { user, token, logout, refreshProfile } = useAuth();
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [newEmail, setNewEmail] = useState(user?.email || "");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const handleChangeEmail = async () => {
+    if (!newEmail.trim()) {
+      Alert.alert("Error", "Please enter a new email address");
+      return;
+    }
+    if (!emailPassword.trim()) {
+      Alert.alert("Error", "Please enter your current password");
+      return;
+    }
+
+    setEmailLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/users/email`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email: newEmail.trim(), password: emailPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        Alert.alert("Error", data.error || "Failed to update email");
+        return;
+      }
+      Alert.alert("Success", "Your email has been updated");
+      setShowEmailModal(false);
+      setEmailPassword("");
+      await refreshProfile();
+    } catch {
+      Alert.alert("Error", "Something went wrong. Please try again.");
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletePassword.trim()) {
+      Alert.alert("Error", "Please enter your password to confirm deletion");
+      return;
+    }
+
+    setDeleteLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/users/delete-account`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        Alert.alert("Error", data.error || "Failed to delete account");
+        return;
+      }
+      setShowDeleteConfirm(false);
+      setShowDeleteModal(false);
+      setDeletePassword("");
+      Alert.alert(
+        "Account Deletion Initiated",
+        "Your account will be permanently deleted in 60 days. If you log back in before then, the deletion will be cancelled.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              logout();
+              router.replace("/(tabs)");
+            },
+          },
+        ]
+      );
+    } catch {
+      Alert.alert("Error", "Something went wrong. Please try again.");
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + webTopInset }]}>
+      <LinearGradient
+        colors={Colors.dark.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.header}
+      >
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Settings</Text>
+        <View style={{ width: 36 }} />
+      </LinearGradient>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 40 }}
+      >
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Account</Text>
+
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => {
+              setNewEmail(user?.email || "");
+              setEmailPassword("");
+              setShowEmailModal(true);
+            }}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="mail" size={20} color={Colors.dark.accent} />
+              <View style={styles.menuTextWrap}>
+                <Text style={styles.menuText}>Change Email</Text>
+                <Text style={styles.menuSubtext}>{user?.email}</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Danger Zone</Text>
+
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => {
+              setDeletePassword("");
+              setShowDeleteModal(true);
+            }}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="trash-2" size={20} color="#EF4444" />
+              <View style={styles.menuTextWrap}>
+                <Text style={[styles.menuText, { color: "#EF4444" }]}>Delete Account</Text>
+                <Text style={styles.menuSubtext}>Permanently delete your account and data</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      <Modal
+        visible={showEmailModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowEmailModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Change Email</Text>
+            <Text style={styles.modalDesc}>
+              Enter your new email address and current password to confirm.
+            </Text>
+
+            <Text style={styles.inputLabel}>New Email</Text>
+            <TextInput
+              style={styles.input}
+              value={newEmail}
+              onChangeText={setNewEmail}
+              placeholder="Enter new email"
+              placeholderTextColor={Colors.dark.textMuted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.inputLabel}>Current Password</Text>
+            <TextInput
+              style={styles.input}
+              value={emailPassword}
+              onChangeText={setEmailPassword}
+              placeholder="Enter your password"
+              placeholderTextColor={Colors.dark.textMuted}
+              secureTextEntry
+            />
+
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={styles.cancelBtn}
+                onPress={() => setShowEmailModal(false)}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.confirmBtn, emailLoading && styles.btnDisabled]}
+                onPress={handleChangeEmail}
+                disabled={emailLoading}
+              >
+                {emailLoading ? (
+                  <ActivityIndicator size="small" color={Colors.dark.white} />
+                ) : (
+                  <Text style={styles.confirmBtnText}>Update Email</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowDeleteModal(false);
+          setShowDeleteConfirm(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            {!showDeleteConfirm ? (
+              <>
+                <View style={styles.deleteWarningIcon}>
+                  <Feather name="alert-triangle" size={32} color="#EF4444" />
+                </View>
+                <Text style={[styles.modalTitle, { color: "#EF4444" }]}>Delete Account?</Text>
+                <Text style={styles.modalDesc}>
+                  Are you sure you want to delete your KUFA account? This will:
+                </Text>
+                <View style={styles.deleteInfoList}>
+                  <Text style={styles.deleteInfoItem}>
+                    {"\u2022"} Hide your profile and listings from other users
+                  </Text>
+                  <Text style={styles.deleteInfoItem}>
+                    {"\u2022"} You have 60 days to cancel by logging back in
+                  </Text>
+                  <Text style={styles.deleteInfoItem}>
+                    {"\u2022"} After 60 days, your account is permanently deleted
+                  </Text>
+                </View>
+
+                <View style={styles.modalButtons}>
+                  <Pressable
+                    style={styles.cancelBtn}
+                    onPress={() => setShowDeleteModal(false)}
+                  >
+                    <Text style={styles.cancelBtnText}>Keep Account</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.deleteBtn}
+                    onPress={handleDeleteAccount}
+                  >
+                    <Text style={styles.deleteBtnText}>Continue</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.modalTitle, { color: "#EF4444" }]}>Confirm Deletion</Text>
+                <Text style={styles.modalDesc}>
+                  Enter your password to confirm account deletion.
+                </Text>
+
+                <Text style={styles.inputLabel}>Password</Text>
+                <TextInput
+                  style={styles.input}
+                  value={deletePassword}
+                  onChangeText={setDeletePassword}
+                  placeholder="Enter your password"
+                  placeholderTextColor={Colors.dark.textMuted}
+                  secureTextEntry
+                />
+
+                <View style={styles.modalButtons}>
+                  <Pressable
+                    style={styles.cancelBtn}
+                    onPress={() => {
+                      setShowDeleteConfirm(false);
+                      setShowDeleteModal(false);
+                    }}
+                  >
+                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.deleteBtn, deleteLoading && styles.btnDisabled]}
+                    onPress={handleConfirmDelete}
+                    disabled={deleteLoading}
+                  >
+                    {deleteLoading ? (
+                      <ActivityIndicator size="small" color={Colors.dark.white} />
+                    ) : (
+                      <Text style={styles.deleteBtnText}>Delete My Account</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
+  section: {
+    marginBottom: 28,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.dark.card,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderRadius: 14,
+  },
+  menuLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    flex: 1,
+  },
+  menuTextWrap: {
+    flex: 1,
+  },
+  menuText: {
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.text,
+  },
+  menuSubtext: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+    marginTop: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  modalCard: {
+    backgroundColor: Colors.dark.background,
+    borderRadius: 20,
+    padding: 24,
+    width: "100%",
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.text,
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  modalDesc: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+    textAlign: "center",
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.dark.text,
+    marginBottom: 6,
+  },
+  input: {
+    backgroundColor: Colors.dark.card,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.card,
+    alignItems: "center",
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.text,
+  },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.accent,
+    alignItems: "center",
+  },
+  confirmBtnText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
+  },
+  deleteBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+  },
+  deleteBtnText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
+  },
+  btnDisabled: {
+    opacity: 0.6,
+  },
+  deleteWarningIcon: {
+    alignSelf: "center",
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "rgba(239,68,68,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  deleteInfoList: {
+    alignSelf: "stretch",
+    marginBottom: 16,
+    gap: 8,
+  },
+  deleteInfoItem: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+    lineHeight: 18,
+    paddingLeft: 8,
+  },
+});

@@ -5,6 +5,12 @@ import { usersTable, listingsTable } from "@workspace/db/schema";
 import { eq, count } from "drizzle-orm";
 import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/auth";
 
+function isAccountPermanentlyDeleted(deletedAt: Date | null): boolean {
+  if (!deletedAt) return false;
+  const sixtyDaysMs = 60 * 24 * 60 * 60 * 1000;
+  return Date.now() - deletedAt.getTime() > sixtyDaysMs;
+}
+
 const router: IRouter = Router();
 
 router.post("/auth/register", async (req, res) => {
@@ -75,6 +81,17 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
+    if (isAccountPermanentlyDeleted(user.deletedAt)) {
+      res.status(410).json({ error: "This account has been permanently deleted." });
+      return;
+    }
+
+    let deletionCancelled = false;
+    if (user.deletedAt) {
+      await db.update(usersTable).set({ deletedAt: null }).where(eq(usersTable.id, user.id));
+      deletionCancelled = true;
+    }
+
     const token = generateToken(user.id);
 
     const [listingsCountResult] = await db
@@ -96,6 +113,7 @@ router.post("/auth/login", async (req, res) => {
         listingsCount: listingsCountResult.value,
         createdAt: user.createdAt.toISOString(),
       },
+      deletionCancelled,
     });
   } catch (error) {
     console.error("Login error:", error);

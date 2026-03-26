@@ -48,8 +48,9 @@ artifacts-monorepo/
 ### Backend (artifacts/api-server)
 - **Auth**: JWT-based (bcryptjs + jsonwebtoken), register/login/reset password
 - **Middleware**: `src/middlewares/auth.ts` — JWT verification, attaches `req.userId`
-- **Routes**: auth, users, categories, listings (CRUD+search+filter), saved, messages/conversations, reports
-- **Database tables**: users, categories, listings, conversations, messages, saved_listings, reports, boosted_listings
+- **Routes**: auth, users (profile, email change, account deletion), categories, listings (CRUD+search+filter), saved, messages/conversations, reports
+- **Database tables**: users (with deletedAt for soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings
+- **Account Deletion**: Soft-delete with 60-day grace period. Login within 60 days auto-cancels deletion. Deleted users' profiles and listings hidden from other users.
 - **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
 
 ### Mobile App (artifacts/mobile)
@@ -63,6 +64,7 @@ artifacts-monorepo/
   - Saved: Saved listings grid (auth required)
   - Messages: Conversations list with unread badges, swipe-left-to-archive, archived chats view (auth required)
   - Profile: User stats, menu items, auth prompt for unauthenticated users
+  - Settings: Change email (with password confirmation), delete account (two-step confirmation + 60-day grace period)
   - Listing Detail: Image slider with full-screen pinch-zoom viewer, price, share button, seller card with verified badge, owner edit button
   - Edit Listing: Pre-filled form to update own listings (price, images, description, title, condition, category, city)
   - Auth: Login/Register modal with form validation
@@ -88,8 +90,11 @@ artifacts-monorepo/
 - `GET /api/messages/unread-count` — total unread message count (auth required)
 - `POST /api/messages/conversations/:id/archive` — archive a conversation (auth required)
 - `DELETE /api/messages/conversations/:id/archive` — unarchive a conversation (auth required)
-- `GET /api/users/:id` — get user profile
+- `GET /api/users/:id` — get user profile (404 if deleted)
 - `GET /api/users/me` — get authenticated user profile
+- `PUT /api/users/email` — change email (auth + password required)
+- `POST /api/users/delete-account` — initiate account deletion (auth + password required, 60-day grace)
+- `POST /api/users/cancel-deletion` — cancel pending deletion (auth required)
 - `POST /api/reports` — report a listing (auth required)
 
 ## TypeScript & Composite Projects
