@@ -54,9 +54,11 @@ function timeAgo(dateStr: string): string {
 
 function NotificationRow({
   item,
+  expanded,
   onPress,
 }: {
   item: AppNotification;
+  expanded: boolean;
   onPress: (id: number) => void;
 }) {
   const cfg = getTypeConfig(item.type);
@@ -76,14 +78,17 @@ function NotificationRow({
 
       <View style={styles.rowContent}>
         <View style={styles.rowTop}>
-          <Text style={[styles.rowTitle, !item.isRead && styles.rowTitleUnread]} numberOfLines={1}>
+          <Text style={[styles.rowTitle, !item.isRead && styles.rowTitleUnread]} numberOfLines={expanded ? undefined : 1}>
             {item.title}
           </Text>
           <Text style={styles.rowTime}>{timeAgo(item.createdAt)}</Text>
         </View>
-        <Text style={styles.rowBody} numberOfLines={3}>
+        <Text style={styles.rowBody} numberOfLines={expanded ? undefined : 3}>
           {item.body}
         </Text>
+        {expanded && (
+          <Text style={styles.tapHint}>Tap to collapse</Text>
+        )}
       </View>
 
       {!item.isRead && <View style={styles.unreadDot} />}
@@ -100,6 +105,7 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -127,16 +133,21 @@ export default function NotificationsScreen() {
     setRefreshing(false);
   };
 
-  const markRead = async (id: number) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
-    try {
-      await fetch(`${API_BASE}/notifications/${id}/read`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch {}
+  const handlePress = async (id: number) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+
+    const notification = notifications.find((n) => n.id === id);
+    if (notification && !notification.isRead) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+      try {
+        await fetch(`${API_BASE}/notifications/${id}/read`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {}
+    }
   };
 
   const markAllRead = async () => {
@@ -187,7 +198,7 @@ export default function NotificationsScreen() {
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => <NotificationRow item={item} onPress={markRead} />}
+          renderItem={({ item }) => <NotificationRow item={item} expanded={expandedId === item.id} onPress={handlePress} />}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: insets.bottom + 24 },
@@ -316,6 +327,12 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.dark.textSecondary,
     lineHeight: 19,
+  },
+  tapHint: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+    marginTop: 4,
   },
   unreadDot: {
     width: 8,
