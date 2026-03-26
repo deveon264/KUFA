@@ -74,10 +74,7 @@ export default function ProfileScreen() {
   });
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}
-    >
+    <View style={styles.container}>
       {/* Gradient Header */}
       <LinearGradient
         colors={Colors.dark.gradient}
@@ -141,6 +138,7 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}>
       {/* Menu Section */}
       <View style={styles.menuSection}>
         {/* Dark Mode Toggle */}
@@ -225,7 +223,8 @@ export default function ProfileScreen() {
         <Feather name="log-out" size={20} color={Colors.dark.error} />
         <Text style={styles.logoutText}>Logout</Text>
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
