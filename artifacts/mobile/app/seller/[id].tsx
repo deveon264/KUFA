@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,6 +17,67 @@ import { useGetUserById, useGetListings } from "@workspace/api-client-react";
 
 import Colors from "@/constants/colors";
 import { ListingCard } from "@/components/ListingCard";
+import { API_BASE } from "@/constants/api";
+
+interface Review {
+  id: number;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  reviewer: { id: number; name: string; profilePhoto: string | null };
+}
+
+function StarRow({ rating }: { rating: number }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 2 }}>
+      {[1, 2, 3, 4, 5].map((s) => (
+        <Feather
+          key={s}
+          name="star"
+          size={13}
+          color={s <= Math.round(rating) ? "#F5A623" : "#E0E0E0"}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ReviewCard({ review }: { review: Review }) {
+  const timeAgo = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const days = Math.floor(diff / 86400000);
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 30) return `${days}d ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months}mo ago`;
+    return `${Math.floor(months / 12)}y ago`;
+  };
+
+  return (
+    <View style={reviewStyles.card}>
+      <View style={reviewStyles.reviewHeader}>
+        <View style={reviewStyles.reviewerRow}>
+          {review.reviewer.profilePhoto ? (
+            <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
+          ) : (
+            <View style={reviewStyles.reviewerAvatarPlaceholder}>
+              <Feather name="user" size={14} color={Colors.dark.textMuted} />
+            </View>
+          )}
+          <View>
+            <Text style={reviewStyles.reviewerName}>{review.reviewer.name}</Text>
+            <Text style={reviewStyles.reviewDate}>{timeAgo(review.createdAt)}</Text>
+          </View>
+        </View>
+        <StarRow rating={review.rating} />
+      </View>
+      {review.comment ? (
+        <Text style={reviewStyles.reviewComment}>{review.comment}</Text>
+      ) : null}
+    </View>
+  );
+}
 
 export default function SellerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,6 +94,19 @@ export default function SellerScreen() {
     { userId: sellerId },
     { query: { enabled: sellerId > 0 } },
   );
+
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+
+  useEffect(() => {
+    if (sellerId <= 0) return;
+    setReviewsLoading(true);
+    fetch(`${API_BASE}/api/reviews/seller/${sellerId}`)
+      .then((r) => r.json())
+      .then((data) => setReviews(data.reviews || []))
+      .catch(() => {})
+      .finally(() => setReviewsLoading(false));
+  }, [sellerId]);
 
   const listings = listingsData?.listings ?? [];
   const loading = sellerLoading || listingsLoading;
@@ -94,14 +168,43 @@ export default function SellerScreen() {
         </View>
         <View style={styles.statDivider} />
         <View style={styles.stat}>
-          <Text style={styles.statValue}>
-            {seller.rating ? seller.rating.toFixed(1) : "N/A"}
-          </Text>
-          <Text style={styles.statLabel}>Rating</Text>
+          {seller.rating ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text style={styles.statValue}>{seller.rating.toFixed(1)}</Text>
+                <Feather name="star" size={16} color="#F5A623" />
+              </View>
+              <Text style={styles.statLabel}>{reviews.length} review{reviews.length !== 1 ? "s" : ""}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.statValue}>N/A</Text>
+              <Text style={styles.statLabel}>No reviews</Text>
+            </>
+          )}
         </View>
       </View>
 
       <Text style={styles.listingsTitle}>Listings by {seller.name}</Text>
+    </View>
+  );
+
+  const renderFooter = () => (
+    <View style={styles.reviewsSection}>
+      <Text style={styles.reviewsTitle}>Reviews</Text>
+      {reviewsLoading ? (
+        <ActivityIndicator color={Colors.dark.primary} style={{ marginTop: 12 }} />
+      ) : reviews.length === 0 ? (
+        <View style={styles.noReviews}>
+          <Feather name="star" size={32} color={Colors.dark.textMuted} />
+          <Text style={styles.noReviewsText}>No reviews yet</Text>
+          <Text style={styles.noReviewsSubText}>
+            Reviews appear after a buyer completes a purchase
+          </Text>
+        </View>
+      ) : (
+        reviews.map((r) => <ReviewCard key={r.id} review={r} />)
+      )}
     </View>
   );
 
@@ -126,15 +229,11 @@ export default function SellerScreen() {
         numColumns={2}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={renderHeader}
+        ListFooterComponent={renderFooter}
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Feather name="package" size={48} color={Colors.dark.textMuted} />
-            <Text style={styles.emptyText}>No listings yet</Text>
-          </View>
-        }
+        ListEmptyComponent={null}
       />
     </View>
   );
@@ -270,14 +369,84 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     justifyContent: "space-between",
   },
-  emptyContainer: {
-    alignItems: "center",
-    paddingVertical: 40,
+  reviewsSection: {
+    padding: 16,
+    paddingTop: 24,
     gap: 12,
   },
-  emptyText: {
-    fontSize: 16,
+  reviewsTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.text,
+    marginBottom: 4,
+  },
+  noReviews: {
+    alignItems: "center",
+    paddingVertical: 32,
+    gap: 8,
+  },
+  noReviewsText: {
+    fontSize: 15,
     fontFamily: "Inter_500Medium",
+    color: Colors.dark.textSecondary,
+  },
+  noReviewsSubText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
     color: Colors.dark.textMuted,
+    textAlign: "center",
+    maxWidth: 260,
+  },
+});
+
+const reviewStyles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.dark.surface,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  reviewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  reviewerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  reviewerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  reviewerAvatarPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.dark.card,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  reviewerName: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.text,
+  },
+  reviewDate: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
+  },
+  reviewComment: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textSecondary,
+    lineHeight: 20,
   },
 });

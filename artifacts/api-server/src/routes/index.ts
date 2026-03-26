@@ -7,6 +7,7 @@ import listingsRouter from "./listings";
 import savedRouter from "./saved";
 import messagesRouter from "./messages";
 import reportsRouter from "./reports";
+import reviewsRouter from "./reviews";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(listingsRouter);
 router.use(savedRouter);
 router.use(messagesRouter);
 router.use(reportsRouter);
+router.use(reviewsRouter);
 
 export default router;

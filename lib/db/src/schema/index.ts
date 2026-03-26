@@ -5,3 +5,4 @@ export * from "./messages";
 export * from "./saved";
 export * from "./reports";
 export * from "./boosted";
+export * from "./reviews";

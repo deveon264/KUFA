@@ -37,6 +37,7 @@ import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
 import { API_BASE } from "@/constants/api";
+import { RatingModal } from "@/components/RatingModal";
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   const [localUri, setLocalUri] = useState<string | null>(null);
@@ -111,6 +112,9 @@ export default function ChatScreen() {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [canReview, setCanReview] = useState(false);
+  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -135,6 +139,24 @@ export default function ChatScreen() {
       }
     }
   }, [id, convId, conversations, receiverId, listingId]);
+
+  useEffect(() => {
+    if (!convId || !token) return;
+    fetch(`${API_BASE}/api/reviews/check/${convId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.canReview === true) {
+          setCanReview(true);
+          setAlreadyReviewed(false);
+        } else if (data.canReview === false && data.alreadyReviewed) {
+          setCanReview(false);
+          setAlreadyReviewed(true);
+        }
+      })
+      .catch(() => {});
+  }, [convId, token]);
 
   const { data: fetchedMessages = [], isLoading: loading } = useGetMessages(convId ?? 0, {
     query: {
@@ -664,7 +686,29 @@ export default function ChatScreen() {
             </Pressable>
           )}
         </View>
+        {(canReview || alreadyReviewed) && (
+          <Pressable
+            style={[styles.rateBtn, alreadyReviewed && styles.rateBtnDone]}
+            onPress={() => canReview && setShowRatingModal(true)}
+          >
+            <Feather name="star" size={14} color={Colors.dark.white} />
+            <Text style={styles.rateBtnText}>{alreadyReviewed ? "Rated ✓" : "Rate"}</Text>
+          </Pressable>
+        )}
       </LinearGradient>
+
+      <RatingModal
+        visible={showRatingModal}
+        onClose={() => setShowRatingModal(false)}
+        onSubmitted={() => {
+          setShowRatingModal(false);
+          setCanReview(false);
+          setAlreadyReviewed(true);
+          Alert.alert("Thank you!", "Your review has been submitted.");
+        }}
+        conversationId={convId ?? 0}
+        sellerName={otherUserName || "the seller"}
+      />
 
       {loading ? (
         <View style={styles.center}>
@@ -868,6 +912,24 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+  },
+  rateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  rateBtnDone: {
+    backgroundColor: "rgba(255,255,255,0.1)",
+    opacity: 0.8,
+  },
+  rateBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
   },
   headerInfo: {
     flex: 1,
