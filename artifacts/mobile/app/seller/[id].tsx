@@ -194,6 +194,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.surface,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: Colors.dark.border,
   },
   nameSection: {
     flex: 1,
