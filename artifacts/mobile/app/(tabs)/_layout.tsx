@@ -119,10 +119,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="search"
         options={{
-          title: "Search",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="search" size={size || 22} color={color} />
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen
