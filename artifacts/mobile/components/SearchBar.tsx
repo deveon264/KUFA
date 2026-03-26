@@ -14,49 +14,56 @@ interface SearchBarProps {
 export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeholder }: SearchBarProps) {
   return (
     <View style={styles.container}>
-      <View style={styles.inputContainer}>
-        <Feather name="search" size={18} color={Colors.dark.textMuted} />
-        <TextInput
-          style={styles.input}
-          value={value}
-          onChangeText={onChangeText}
-          onSubmitEditing={onSubmit}
-          placeholder={placeholder || "Search KUFA..."}
-          placeholderTextColor={Colors.dark.textMuted}
-          returnKeyType="search"
-        />
-        {value.length > 0 && (
-          <Pressable onPress={() => onChangeText("")}>
-            <Feather name="x" size={16} color={Colors.dark.textMuted} />
-          </Pressable>
+      <View style={styles.searchBox}>
+        <View style={styles.inputWrapper}>
+          <Feather name="search" size={18} color={Colors.dark.textMuted} />
+          <TextInput
+            style={styles.input}
+            value={value}
+            onChangeText={onChangeText}
+            onSubmitEditing={onSubmit}
+            placeholder={placeholder || "Search KUFA..."}
+            placeholderTextColor={Colors.dark.textMuted}
+            returnKeyType="search"
+          />
+          {value.length > 0 && (
+            <Pressable onPress={() => onChangeText("")}>
+              <Feather name="x" size={16} color={Colors.dark.textMuted} />
+            </Pressable>
+          )}
+        </View>
+        {onFilterPress && (
+          <>
+            <View style={styles.divider} />
+            <Pressable style={styles.filterButton} onPress={onFilterPress}>
+              <Feather name="sliders" size={18} color={Colors.dark.primary} />
+            </Pressable>
+          </>
         )}
       </View>
-      {onFilterPress && (
-        <Pressable style={styles.filterButton} onPress={onFilterPress}>
-          <Feather name="sliders" size={18} color={Colors.dark.primary} />
-        </Pressable>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
     paddingHorizontal: 16,
   },
-  inputContainer: {
-    flex: 1,
+  searchBox: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.dark.white,
     borderRadius: 12,
-    paddingHorizontal: 14,
     height: 44,
+    overflow: "hidden",
+  },
+  inputWrapper: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
     gap: 10,
-    borderWidth: 0,
+    height: "100%",
   },
   input: {
     flex: 1,
@@ -65,13 +72,15 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     height: "100%",
   },
+  divider: {
+    width: 1,
+    height: 24,
+    backgroundColor: Colors.dark.border,
+  },
   filterButton: {
     width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: Colors.dark.white,
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 0,
   },
 });
