@@ -216,7 +216,7 @@ const createStyles = (c: ColorPalette, isDark = false) =>
       height: "100%",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: c.surface,
+      backgroundColor: isDark ? "#242928" : c.surface,
     },
     soldOverlay: {
       ...StyleSheet.absoluteFillObject,
