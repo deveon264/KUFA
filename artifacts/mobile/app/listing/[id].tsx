@@ -678,7 +678,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: 14,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
     borderRadius: 14,
     gap: 12,
     borderWidth: 1,
