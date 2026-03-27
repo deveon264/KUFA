@@ -51,7 +51,7 @@ export const lightColors: ColorPalette = {
   gradient: ["#6DB5C7", "#F49B4D"] as const,
   gradientAccent: ["#6DB5C7", "#F49B4D"] as const,
   tabBar: "#FFFFFF",
-  statusBar: "#4A9FA0",
+  statusBar: "#6DB5C7",
   inputBg: "#F8F8F8",
   inputBorder: "#EBEBEB",
 };
@@ -80,7 +80,7 @@ export const darkColors: ColorPalette = {
   gradient: ["#6DB5C7", "#F49B4D"] as const,
   gradientAccent: ["#6DB5C7", "#F49B4D"] as const,
   tabBar: "#242827",
-  statusBar: "#4A9FA0",
+  statusBar: "#6DB5C7",
   inputBg: "#252840",
   inputBorder: "#333650",
 };

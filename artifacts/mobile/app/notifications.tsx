@@ -31,7 +31,7 @@ interface AppNotification {
 
 const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#FFF8EC" },
-  system:       { icon: "info",           color: "#4A9FA0", bg: "#EEF7F7" },
+  system:       { icon: "info",           color: "#6DB5C7", bg: "#EEF7F7" },
   safety:       { icon: "shield",         color: "#E05C5C", bg: "#FEF2F2" },
   promotion:    { icon: "zap",            color: "#7C5CBF", bg: "#F3F0FB" },
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#EEF9F2" },
@@ -39,7 +39,7 @@ const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }
 
 const DARK_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#3D3020" },
-  system:       { icon: "info",           color: "#4A9FA0", bg: "#1E3535" },
+  system:       { icon: "info",           color: "#6DB5C7", bg: "#1E3535" },
   safety:       { icon: "shield",         color: "#E05C5C", bg: "#3D1F1F" },
   promotion:    { icon: "zap",            color: "#7C5CBF", bg: "#2D2040" },
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#1F3D25" },
