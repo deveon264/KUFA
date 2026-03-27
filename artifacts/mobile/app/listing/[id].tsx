@@ -393,14 +393,13 @@ export default function ListingDetailScreen() {
           styles.saveButton,
           { top: insets.top + webTopInset + 8 },
           !isDark && saved && { backgroundColor: "rgba(0,0,0,0.3)" },
-          isDark && saved && { backgroundColor: colors.error },
         ]}
         onPress={toggleSave}
       >
         <Ionicons
           name={saved ? "heart" : "heart-outline"}
           size={22}
-          color={!isDark ? (saved ? "#EF4444" : colors.white) : colors.white}
+          color={isDark ? (saved ? "#F3AA74" : colors.white) : (saved ? "#EF4444" : colors.white)}
         />
       </Pressable>
 
