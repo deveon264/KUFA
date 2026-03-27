@@ -179,16 +179,16 @@ export default function HomeScreen() {
       </View>
 
       {locationLoading && !userLocation && (
-        <View style={styles.locationPrompt}>
+        <View style={[styles.locationPrompt, { backgroundColor: colors.card }]}>
           <ActivityIndicator size="small" color={colors.accent} />
-          <Text style={styles.locationText}>Finding nearby items...</Text>
+          <Text style={[styles.locationText, { color: colors.accent }]}>Finding nearby items...</Text>
         </View>
       )}
 
       {!userLocation && !locationLoading && (
-        <Pressable style={styles.locationPrompt} onPress={requestLocation}>
+        <Pressable style={[styles.locationPrompt, { backgroundColor: colors.card }]} onPress={requestLocation}>
           <Feather name="map-pin" size={16} color={colors.accent} />
-          <Text style={styles.locationText}>Enable location for nearby items</Text>
+          <Text style={[styles.locationText, { color: colors.accent }]}>Enable location for nearby items</Text>
         </Pressable>
       )}
 
