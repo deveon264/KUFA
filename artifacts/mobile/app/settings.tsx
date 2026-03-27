@@ -20,6 +20,36 @@ import Colors from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
 
+function PasswordInput({
+  value,
+  onChangeText,
+  placeholder,
+  style,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  style?: any;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <View style={[styles.passwordRow, style]}>
+      <TextInput
+        style={styles.passwordInput}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder ?? "Enter password"}
+        placeholderTextColor={Colors.dark.textMuted}
+        secureTextEntry={!show}
+        autoCapitalize="none"
+      />
+      <Pressable onPress={() => setShow((s) => !s)} style={styles.eyeBtn}>
+        <Feather name={show ? "eye-off" : "eye"} size={18} color={Colors.dark.textMuted} />
+      </Pressable>
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
@@ -30,6 +60,12 @@ export default function SettingsScreen() {
   const [newEmail, setNewEmail] = useState(user?.email || "");
   const [emailPassword, setEmailPassword] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
+
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -69,6 +105,47 @@ export default function SettingsScreen() {
       Alert.alert("Error", "Something went wrong. Please try again.");
     } finally {
       setEmailLoading(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
+      Alert.alert("Error", "Please fill in all fields");
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert("Error", "New password must be at least 6 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Error", "New passwords do not match");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/users/password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        Alert.alert("Error", data.error || "Failed to update password");
+        return;
+      }
+      Alert.alert("Success", "Your password has been updated");
+      setShowPasswordModal(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch {
+      Alert.alert("Error", "Something went wrong. Please try again.");
+    } finally {
+      setPasswordLoading(false);
     }
   };
 
@@ -143,7 +220,7 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>Account</Text>
 
           <Pressable
-            style={styles.menuItem}
+            style={[styles.menuItem, { marginBottom: 1 }]}
             onPress={() => {
               setNewEmail(user?.email || "");
               setEmailPassword("");
@@ -155,6 +232,25 @@ export default function SettingsScreen() {
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuText}>Change Email</Text>
                 <Text style={styles.menuSubtext}>{user?.email}</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+          </Pressable>
+
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => {
+              setCurrentPassword("");
+              setNewPassword("");
+              setConfirmPassword("");
+              setShowPasswordModal(true);
+            }}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="lock" size={20} color={Colors.dark.accent} />
+              <View style={styles.menuTextWrap}>
+                <Text style={styles.menuText}>Change Password</Text>
+                <Text style={styles.menuSubtext}>Update your account password</Text>
               </View>
             </View>
             <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
@@ -208,13 +304,11 @@ export default function SettingsScreen() {
             />
 
             <Text style={styles.inputLabel}>Current Password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
               value={emailPassword}
               onChangeText={setEmailPassword}
               placeholder="Enter your password"
-              placeholderTextColor={Colors.dark.textMuted}
-              secureTextEntry
+              style={{ marginBottom: 14 }}
             />
 
             <View style={styles.modalButtons}>
@@ -233,6 +327,66 @@ export default function SettingsScreen() {
                   <ActivityIndicator size="small" color={Colors.dark.white} />
                 ) : (
                   <Text style={styles.confirmBtnText}>Update Email</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showPasswordModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPasswordModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Change Password</Text>
+            <Text style={styles.modalDesc}>
+              Enter your current password and choose a new one.
+            </Text>
+
+            <Text style={styles.inputLabel}>Current Password</Text>
+            <PasswordInput
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              placeholder="Enter current password"
+              style={{ marginBottom: 14 }}
+            />
+
+            <Text style={styles.inputLabel}>New Password</Text>
+            <PasswordInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="Min. 6 characters"
+              style={{ marginBottom: 14 }}
+            />
+
+            <Text style={styles.inputLabel}>Confirm New Password</Text>
+            <PasswordInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Repeat new password"
+              style={{ marginBottom: 14 }}
+            />
+
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={styles.cancelBtn}
+                onPress={() => setShowPasswordModal(false)}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.confirmBtn, passwordLoading && styles.btnDisabled]}
+                onPress={handleChangePassword}
+                disabled={passwordLoading}
+              >
+                {passwordLoading ? (
+                  <ActivityIndicator size="small" color={Colors.dark.white} />
+                ) : (
+                  <Text style={styles.confirmBtnText}>Update Password</Text>
                 )}
               </Pressable>
             </View>
@@ -295,13 +449,11 @@ export default function SettingsScreen() {
                 </Text>
 
                 <Text style={styles.inputLabel}>Password</Text>
-                <TextInput
-                  style={styles.input}
+                <PasswordInput
                   value={deletePassword}
                   onChangeText={setDeletePassword}
                   placeholder="Enter your password"
-                  placeholderTextColor={Colors.dark.textMuted}
-                  secureTextEntry
+                  style={{ marginBottom: 14 }}
                 />
 
                 <View style={styles.modalButtons}>
@@ -367,6 +519,7 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 28,
+    gap: 1,
   },
   sectionTitle: {
     fontSize: 13,
@@ -451,6 +604,26 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     borderWidth: 1,
     borderColor: Colors.dark.border,
+  },
+  passwordRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.dark.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    paddingHorizontal: 14,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.text,
+  },
+  eyeBtn: {
+    paddingLeft: 10,
+    paddingVertical: 12,
   },
   modalButtons: {
     flexDirection: "row",

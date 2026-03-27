@@ -178,6 +178,29 @@ export default function ChatScreen() {
     if (!overrides) setNewMessage("");
     setSending(true);
 
+    const tempId = -Date.now();
+    const replyId = overrides?.replyToId ?? replyingTo?.id;
+
+    if (convId) {
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        conversationId: convId,
+        senderId: user?.id ?? 0,
+        text: messageText,
+        imageUrl: overrides?.imageUrl ?? null,
+        locationLat: overrides?.locationLat ?? null,
+        locationLng: overrides?.locationLng ?? null,
+        locationName: overrides?.locationName ?? null,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      queryClient.setQueryData(getGetMessagesQueryKey(convId), (old: any) => {
+        if (!old) return [tempMsg];
+        return [...(old as ChatMessage[]), tempMsg];
+      });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+
     try {
       const body: {
         text: string;
@@ -199,7 +222,6 @@ export default function ChatScreen() {
       if (overrides?.locationLat) body.locationLat = overrides.locationLat;
       if (overrides?.locationLng) body.locationLng = overrides.locationLng;
       if (overrides?.locationName) body.locationName = overrides.locationName;
-      const replyId = overrides?.replyToId ?? replyingTo?.id;
       if (replyId) body.replyToId = replyId;
 
       const data = await sendMessageMutation.mutateAsync({ data: body });
@@ -212,9 +234,14 @@ export default function ChatScreen() {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
       }
       setReplyingTo(null);
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     } catch (e) {
       console.error("Failed to send message:", e);
+      if (convId) {
+        queryClient.setQueryData(getGetMessagesQueryKey(convId), (old: any) => {
+          if (!old) return [];
+          return (old as ChatMessage[]).filter((m) => m.id !== tempId);
+        });
+      }
       if (!overrides) setNewMessage(messageText);
     } finally {
       setSending(false);

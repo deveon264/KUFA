@@ -36,7 +36,15 @@ configureFetch({
   getAuthToken: () => AsyncStorage.getItem("kufa_token"),
 });
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60 * 1000,
+      retry: 1,
+    },
+  },
+});
 
 function RootLayoutNav() {
   return (

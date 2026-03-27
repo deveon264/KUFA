@@ -151,6 +151,48 @@ router.put("/users/email", authMiddleware, async (req: AuthRequest, res) => {
   }
 });
 
+router.put("/users/password", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ error: "Current password and new password are required" });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({ error: "New password must be at least 6 characters" });
+      return;
+    }
+
+    const [currentUser] = await db.select().from(usersTable).where(eq(usersTable.id, req.userId!)).limit(1);
+    if (!currentUser) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    const validPassword = await bcrypt.compare(currentPassword, currentUser.passwordHash);
+    if (!validPassword) {
+      res.status(401).json({ error: "Current password is incorrect" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await db.update(usersTable).set({ passwordHash: newHash }).where(eq(usersTable.id, req.userId!));
+
+    await createNotification(
+      req.userId!,
+      "system",
+      "Password changed",
+      "Your KUFA account password has been changed. If you did not make this change, please contact support immediately.",
+    );
+
+    res.json({ message: "Password updated successfully" });
+  } catch (error) {
+    console.error("Update password error:", error);
+    res.status(500).json({ error: "Failed to update password" });
+  }
+});
+
 router.post("/users/delete-account", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const { password } = req.body;
