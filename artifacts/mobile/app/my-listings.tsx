@@ -285,7 +285,6 @@ export default function MyListingsScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
-              colors={[colors.primary]}
             />
           }
           ListHeaderComponent={() => (
