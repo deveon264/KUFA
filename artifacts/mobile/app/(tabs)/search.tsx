@@ -628,7 +628,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   radiusLabel: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: c.textMuted,
+    color: isDark ? "#cecfcf" : c.textMuted,
   },
   filterActions: {
     flexDirection: "row",
