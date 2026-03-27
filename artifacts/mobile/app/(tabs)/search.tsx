@@ -582,7 +582,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   priceInputWrap: {
     flex: 1,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242928" : c.surface,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: c.border,
@@ -605,7 +605,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242928" : c.surface,
     borderWidth: 1,
     borderColor: c.border,
   },
