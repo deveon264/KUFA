@@ -13,7 +13,7 @@ import {
   Alert,
 } from "react-native";
 import { Image } from "expo-image";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,7 +21,7 @@ import * as Haptics from "expo-haptics";
 import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
@@ -31,6 +31,7 @@ const { width } = Dimensions.get("window");
 
 export default function ListingDetailScreen() {
   const colors = useColors();
+  const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -391,14 +392,15 @@ export default function ListingDetailScreen() {
         style={[
           styles.saveButton,
           { top: insets.top + webTopInset + 8 },
-          saved && { backgroundColor: colors.error },
+          !isDark && saved && { backgroundColor: "rgba(0,0,0,0.3)" },
+          isDark && saved && { backgroundColor: colors.error },
         ]}
         onPress={toggleSave}
       >
-        <Feather
-          name="heart"
+        <Ionicons
+          name={saved ? "heart" : "heart-outline"}
           size={22}
-          color={colors.white}
+          color={!isDark ? (saved ? "#EF4444" : colors.white) : colors.white}
         />
       </Pressable>
 
