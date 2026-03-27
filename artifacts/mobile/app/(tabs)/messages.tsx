@@ -54,7 +54,7 @@ function SwipeableConversation({
   onUnarchive: (id: number) => void;
 }) {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = createStyles(colors);
   const swipeableRef = useRef<Swipeable>(null);
   const isSwipingRef = useRef(false);
 
@@ -178,7 +178,7 @@ function timeAgo(dateStr: string | null | undefined) {
 
 export default function MessagesScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;

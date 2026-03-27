@@ -38,7 +38,7 @@ interface UserLocation {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = createStyles(colors);
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);

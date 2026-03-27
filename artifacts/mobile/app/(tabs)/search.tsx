@@ -32,7 +32,7 @@ type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
 export default function SearchScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();

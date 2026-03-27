@@ -22,7 +22,7 @@ import { ListingCard } from "@/components/ListingCard";
 
 export default function SavedScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const router = useRouter();

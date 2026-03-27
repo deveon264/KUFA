@@ -21,7 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 export default function ProfileScreen() {
   const colors = useColors();
   const { isDark, toggleTheme } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const styles = createStyles(colors, isDark);
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
 
