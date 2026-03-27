@@ -557,7 +557,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   filterLabel: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: isDark ? "#efefef" : c.textSecondary,
+    color: isDark ? "#cecfcf" : c.textSecondary,
     marginBottom: 8,
     marginTop: 16,
   },
