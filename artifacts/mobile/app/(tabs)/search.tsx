@@ -500,7 +500,12 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 16,
+    paddingVertical: isDark ? 8 : 0,
     marginTop: 8,
+    borderWidth: isDark ? 1 : 0,
+    borderColor: isDark ? "#3a4340" : "transparent",
+    borderRadius: 20,
+    marginHorizontal: isDark ? 12 : 0,
   },
   activeFilterText: {
     fontSize: 12,
