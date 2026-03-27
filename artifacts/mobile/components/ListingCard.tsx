@@ -261,10 +261,10 @@ const styles = StyleSheet.create({
     color: Colors.dark.primary,
   },
   title: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
     color: Colors.dark.text,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   meta: {
     flexDirection: "row",
