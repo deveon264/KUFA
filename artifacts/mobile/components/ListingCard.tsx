@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 
 
@@ -38,7 +38,8 @@ interface ListingCardProps {
 export function ListingCard({ listing, onPress }: ListingCardProps) {
   const { user } = useAuth();
   const colors = useColors();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(!!listing.isSaved);
   const saveMutation = useSaveListing();
@@ -177,7 +178,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
   );
 }
 
-const createStyles = (c: ColorPalette) =>
+const createStyles = (c: ColorPalette, isDark = false) =>
   StyleSheet.create({
     card: {
       flex: 1,
@@ -215,7 +216,7 @@ const createStyles = (c: ColorPalette) =>
       height: "100%",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: c.surface,
+      backgroundColor: isDark ? "#242928" : c.surface,
     },
     soldOverlay: {
       ...StyleSheet.absoluteFillObject,
