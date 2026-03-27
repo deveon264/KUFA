@@ -66,9 +66,14 @@ function ReviewCard({ review }: { review: Review }) {
           {review.reviewer.profilePhoto ? (
             <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
           ) : (
-            <View style={reviewStyles.reviewerAvatarPlaceholder}>
-              <Feather name="user" size={14} color={colors.textMuted} />
-            </View>
+            <LinearGradient
+              colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.card, colors.card]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={reviewStyles.reviewerAvatarPlaceholder}
+            >
+              <Feather name="user" size={14} color={isDark ? colors.white : colors.textMuted} />
+            </LinearGradient>
           )}
           <View>
             <Text style={reviewStyles.reviewerName}>{review.reviewer.name}</Text>
@@ -146,9 +151,14 @@ export default function SellerScreen() {
         {seller.profilePhoto ? (
           <Image source={{ uri: seller.profilePhoto }} style={styles.avatar} />
         ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Feather name="user" size={36} color={colors.textMuted} />
-          </View>
+          <LinearGradient
+            colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.surface, colors.surface]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatarPlaceholder}
+          >
+            <Feather name="user" size={36} color={isDark ? colors.white : colors.textMuted} />
+          </LinearGradient>
         )}
         <View style={styles.nameSection}>
           <View style={styles.nameRow}>

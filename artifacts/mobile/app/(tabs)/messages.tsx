@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Swipeable } from "react-native-gesture-handler";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
@@ -54,6 +54,7 @@ function SwipeableConversation({
   onUnarchive: (id: number) => void;
 }) {
   const colors = useColors();
+  const { isDark } = useTheme();
   const styles = createStyles(colors);
   const swipeableRef = useRef<Swipeable>(null);
   const isSwipingRef = useRef(false);
@@ -123,9 +124,14 @@ function SwipeableConversation({
           {item.otherUser?.profilePhoto ? (
             <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
           ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Feather name="user" size={20} color={colors.textMuted} />
-            </View>
+            <LinearGradient
+              colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.surface, colors.surface]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatarPlaceholder}
+            >
+              <Feather name="user" size={20} color={isDark ? colors.white : colors.textMuted} />
+            </LinearGradient>
           )}
           {(item.unreadCount ?? 0) > 0 && (
             <View style={styles.unreadBadge}>
