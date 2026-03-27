@@ -163,6 +163,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: "hidden",
     marginBottom: 12,
+    borderWidth: 0.5,
+    borderColor: "#E0E0E0",
     ...(Platform.OS === "web"
       ? { boxShadow: "0 2px 12px rgba(0,0,0,0.08)" }
       : {
