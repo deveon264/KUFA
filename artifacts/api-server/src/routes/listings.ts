@@ -166,12 +166,20 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     const conditions = [eq(listingsTable.isActive, true), eq(listingsTable.isSold, false)];
 
     if (search) {
-      conditions.push(
-        or(
-          ilike(listingsTable.title, `%${search}%`),
-          ilike(listingsTable.description, `%${search}%`)
-        )!
-      );
+      const matchingCategories = await db
+        .select({ id: categoriesTable.id })
+        .from(categoriesTable)
+        .where(ilike(categoriesTable.name, `%${search}%`));
+      const matchingCatIds = matchingCategories.map((c) => c.id);
+
+      const searchConditions = [
+        ilike(listingsTable.title, `%${search}%`),
+        ilike(listingsTable.description, `%${search}%`),
+      ];
+      if (matchingCatIds.length > 0) {
+        searchConditions.push(inArray(listingsTable.categoryId, matchingCatIds));
+      }
+      conditions.push(or(...searchConditions)!);
     }
     if (categoryId) conditions.push(eq(listingsTable.categoryId, parseInt(categoryId as string)));
     if (minPrice) conditions.push(gte(listingsTable.price, parseFloat(minPrice as string)));

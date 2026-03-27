@@ -294,23 +294,6 @@ export default function PostScreen() {
                 </ScrollView>
               </View>
             )}
-            <Pressable
-              style={styles.mapPickerButton}
-              onPress={() => {
-                (globalThis as any).__locationPickerCallback = (result: { lat: string; lng: string; name: string }) => {
-                  if (result.name) {
-                    const cityMatch = NAMIBIAN_CITIES.find((c) =>
-                      result.name.toLowerCase().includes(c.toLowerCase())
-                    );
-                    setCity(cityMatch || result.name.split(",")[0].trim());
-                  }
-                };
-                router.push("/location-picker");
-              }}
-            >
-              <Feather name="map-pin" size={18} color={Colors.dark.accent} />
-              <Text style={styles.mapPickerText}>Pick from map</Text>
-            </Pressable>
           </View>
         </View>
       </ScrollView>
@@ -472,18 +455,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.dark.border,
     overflow: "hidden",
-  },
-  mapPickerButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-  },
-  mapPickerText: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-    color: Colors.dark.accent,
   },
   cityItem: {
     paddingHorizontal: 14,
