@@ -143,7 +143,7 @@ export default function HomeScreen() {
 
   const handleSearch = () => {
     if (search.trim()) {
-      router.push({ pathname: "/search", params: { q: search.trim() } });
+      router.push({ pathname: "/(tabs)/search", params: { q: search.trim() } });
     }
   };
 
@@ -315,7 +315,7 @@ export default function HomeScreen() {
             value={search}
             onChangeText={setSearch}
             onSubmit={handleSearch}
-            onFilterPress={() => router.push({ pathname: "/search", params: { openFilters: "true" } })}
+            onFilterPress={() => router.push({ pathname: "/(tabs)/search", params: { openFilters: "true" } })}
             placeholder="What are you looking for?"
           />
         </View>

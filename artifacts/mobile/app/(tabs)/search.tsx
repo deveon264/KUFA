@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -51,6 +51,26 @@ export default function SearchScreen() {
   const [maxPrice, setMaxPrice] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [showFilters, setShowFilters] = useState(params.openFilters === "true");
+
+  useEffect(() => {
+    if (params.q) {
+      setSearch(params.q);
+      setPage(1);
+    }
+  }, [params.q]);
+
+  useEffect(() => {
+    if (params.openFilters === "true") {
+      setShowFilters(true);
+    }
+  }, [params.openFilters]);
+
+  useEffect(() => {
+    if (params.categoryId) {
+      setSelectedCategory(parseInt(params.categoryId));
+      setPage(1);
+    }
+  }, [params.categoryId]);
 
   const [userLat, setUserLat] = useState<number | null>(
     params.lat ? parseFloat(params.lat) : null
