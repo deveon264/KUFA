@@ -356,9 +356,14 @@ export default function ListingDetailScreen() {
               {listing.seller.profilePhoto ? (
                 <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
               ) : (
-                <View style={styles.sellerAvatarPlaceholder}>
-                  <Feather name="user" size={24} color={colors.textMuted} />
-                </View>
+                <LinearGradient
+                  colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.surfaceLight, colors.surfaceLight]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.sellerAvatarPlaceholder}
+                >
+                  <Feather name="user" size={24} color={isDark ? colors.white : colors.textMuted} />
+                </LinearGradient>
               )}
               <View style={styles.sellerInfo}>
                 {listing.seller.isVerified && (
