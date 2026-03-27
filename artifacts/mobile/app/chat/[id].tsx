@@ -33,7 +33,7 @@ import * as Location from "expo-location";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
@@ -96,7 +96,8 @@ interface ChatMessage {
 
 export default function ChatScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { id, receiverId, listingId, otherUserName, listingTitle } =
     useLocalSearchParams<{
       id: string;
@@ -933,7 +934,7 @@ export default function ChatScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -1240,7 +1241,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     gap: 8,
     borderTopWidth: 1,
     borderTopColor: c.border,
-    backgroundColor: c.tabBar,
+    backgroundColor: isDark ? "#242928" : c.tabBar,
     alignItems: "flex-end",
   },
   attachButton: {
@@ -1249,7 +1250,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242928" : c.surface,
   },
   inputContainer: {
     flex: 1,
