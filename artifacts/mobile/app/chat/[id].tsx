@@ -830,7 +830,7 @@ export default function ChatScreen() {
           onPress={() => setShowAttachMenu(!showAttachMenu)}
           disabled={sending}
         >
-          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={sending ? colors.textMuted : colors.primary} />
+          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={sending ? colors.textMuted : "#1A1F2C"} />
         </Pressable>
         <View style={styles.inputContainer}>
           <TextInput
@@ -1250,7 +1250,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: c.surface,
+    backgroundColor: "#F4AB74",
   },
   inputContainer: {
     flex: 1,
