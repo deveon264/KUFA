@@ -72,29 +72,41 @@ export default function ListingDetailScreen() {
     const prev = saved;
     const next = !prev;
     setSaved(next);
+    queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
+      if (!old?.listings) return old;
+      return {
+        ...old,
+        listings: old.listings.map((l: any) =>
+          l.id === listingId ? { ...l, isSaved: next } : l
+        ),
+      };
+    });
+    queryClient.setQueryData([`/api/listings/${listingId}`], (old: any) => {
+      if (!old) return old;
+      return { ...old, isSaved: next };
+    });
     try {
       if (prev) {
         await unsaveMutation.mutateAsync({ listingId });
       } else {
         await saveMutation.mutateAsync({ listingId });
       }
+      queryClient.invalidateQueries({ queryKey: ["/api/saved"] });
+    } catch (e) {
+      setSaved(prev);
       queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
         if (!old?.listings) return old;
         return {
           ...old,
           listings: old.listings.map((l: any) =>
-            l.id === listingId ? { ...l, isSaved: next } : l
+            l.id === listingId ? { ...l, isSaved: prev } : l
           ),
         };
       });
       queryClient.setQueryData([`/api/listings/${listingId}`], (old: any) => {
         if (!old) return old;
-        return { ...old, isSaved: next };
+        return { ...old, isSaved: prev };
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/saved"] });
-    } catch (e) {
-      setSaved(prev);
       console.error("Failed to toggle save:", e);
     }
   };
