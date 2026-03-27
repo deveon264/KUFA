@@ -60,7 +60,7 @@ export const darkColors: ColorPalette = {
   background: "#1A1E1D",
   surface: "#222536",
   surfaceLight: "#1E2130",
-  card: "#252840",
+  card: "#242827",
   border: "#333650",
   borderLight: "#404560",
   primary: "#E8A76F",
