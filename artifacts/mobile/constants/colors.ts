@@ -67,7 +67,7 @@ export const darkColors: ColorPalette = {
   primaryDark: "#D6843A",
   primaryMuted: "#7A5530",
   accent: "#6DB5C7",
-  accentMuted: "#1E3535",
+  accentMuted: "#2C3A3B",
   text: "#F0F0F0",
   textSecondary: "#9B9B9B",
   textMuted: "#A1A1A1",
