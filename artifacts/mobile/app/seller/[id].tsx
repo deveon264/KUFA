@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useGetUserById, useGetListings } from "@workspace/api-client-react";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { ListingCard } from "@/components/ListingCard";
 import { API_BASE } from "@/constants/api";
@@ -46,7 +46,8 @@ function StarRow({ rating }: { rating: number }) {
 
 function ReviewCard({ review }: { review: Review }) {
   const colors = useColors();
-  const reviewStyles = React.useMemo(() => createReviewStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const reviewStyles = React.useMemo(() => createReviewStyles(colors, isDark), [colors, isDark]);
   const timeAgo = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
     const days = Math.floor(diff / 86400000);
@@ -405,9 +406,9 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   },
 });
 
-const createReviewStyles = (c: ColorPalette) => StyleSheet.create({
+const createReviewStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   card: {
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
     borderRadius: 14,
     padding: 14,
     gap: 10,
