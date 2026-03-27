@@ -79,7 +79,7 @@ export const darkColors: ColorPalette = {
   overlay: "rgba(0,0,0,0.75)",
   gradient: ["#4A9FA0", "#E8A76F"] as const,
   gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
-  tabBar: "#1A1D2E",
+  tabBar: "#242827",
   statusBar: "#4A9FA0",
   inputBg: "#252840",
   inputBorder: "#333650",
