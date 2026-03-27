@@ -24,6 +24,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { ListingCard } from "@/components/ListingCard";
+import { SkeletonGrid } from "@/components/SkeletonCard";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 
 const { width } = Dimensions.get("window");
@@ -267,9 +268,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </LinearGradient>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator size="large" color={Colors.dark.primary} />
-        </View>
+        <SkeletonGrid count={6} />
       </View>
     );
   }

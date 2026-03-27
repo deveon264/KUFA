@@ -112,9 +112,25 @@ export default function EditListingScreen() {
     setNewImages((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const resizeImage = async (uri: string): Promise<string> => {
+    if (uri.startsWith("data:")) return uri;
+    try {
+      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
+      const result = await manipulateAsync(
+        uri,
+        [{ resize: { width: 1000 } }],
+        { compress: 0.7, format: SaveFormat.JPEG }
+      );
+      return result.uri;
+    } catch {
+      return uri;
+    }
+  };
+
   const convertToBase64 = async (uri: string): Promise<string> => {
-    if (uri.startsWith("data:")) return uri.split(",")[1];
-    const response = await fetch(uri);
+    const optimizedUri = await resizeImage(uri);
+    if (optimizedUri.startsWith("data:")) return optimizedUri.split(",")[1];
+    const response = await fetch(optimizedUri);
     const blob = await response.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();

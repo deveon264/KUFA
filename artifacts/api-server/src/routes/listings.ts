@@ -133,7 +133,9 @@ async function batchFormatListings(
       if (!seller || seller.deletedAt) return null;
       const category = categoryMap.get(listing.categoryId);
       const isSaved = savedSet.has(listing.id);
-      return formatListing(listing, category, seller, isSaved, userLat, userLng);
+      const formatted = formatListing(listing, category, seller, isSaved, userLat, userLng);
+      formatted.images = formatted.images.slice(0, 1);
+      return formatted;
     })
     .filter(Boolean);
 }

@@ -22,6 +22,7 @@ import type { GetListingsParams } from "@workspace/api-client-react";
 import Colors from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
+import { SkeletonGrid } from "@/components/SkeletonCard";
 import { NAMIBIAN_CITIES, CONDITION_LABELS, RADIUS_OPTIONS } from "@/constants/categories";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 import { useAuth } from "@/context/AuthContext";
@@ -245,13 +246,15 @@ export default function SearchScreen() {
           loading ? <ActivityIndicator style={{ padding: 20 }} color={Colors.dark.primary} /> : null
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <SkeletonGrid count={6} />
+          ) : (
             <View style={styles.emptyContainer}>
               <Feather name="search" size={48} color={Colors.dark.textMuted} />
               <Text style={styles.emptyText}>No results found</Text>
               <Text style={styles.emptySubtext}>Try different search terms or filters</Text>
             </View>
-          ) : null
+          )
         }
       />
 

@@ -49,7 +49,9 @@ artifacts-monorepo/
 - **Auth**: JWT-based (bcryptjs + jsonwebtoken), register/login/reset password
 - **Middleware**: `src/middlewares/auth.ts` — JWT verification, attaches `req.userId`
 - **Routes**: auth, users (profile, email change, account deletion), categories, listings (CRUD+search+filter), saved, messages/conversations, reports, reviews, notifications
-- **Database tables**: users (with deletedAt for soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications
+- **Database tables**: users (with deletedAt for soft-delete), categories, listings (with isSold flag), conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications, password_reset_codes
+- **Mark as Sold**: `PATCH /api/listings/:id/sold` — toggle sold/available status; sold listings show SOLD badge overlay
+- **Forgot Password**: `POST /api/auth/forgot-password` — generates 6-digit OTP (15-min TTL), `POST /api/auth/reset-password` — validates OTP + resets password
 - **Notification Scheduler** (`src/notification-scheduler.ts`): setInterval-based (every 6 hours) — sends smart recommendations based on saved listing categories + weekly safety reminders. Starts on server boot.
 - **Account Deletion**: Soft-delete with 60-day grace period. Login within 60 days auto-cancels deletion. Deleted users' profiles and listings hidden from other users.
 - **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
@@ -68,7 +70,7 @@ artifacts-monorepo/
   - Settings: Change email (with password confirmation), delete account (two-step confirmation + 60-day grace period)
   - Listing Detail: Image slider with full-screen pinch-zoom viewer, price, share button, seller card with verified badge, owner edit button
   - Edit Listing: Pre-filled form to update own listings (price, images, description, title, condition, category, city)
-  - Auth: Login/Register modal with form validation
+  - Auth: Login/Register modal with form validation + Forgot Password (3-step: email → code → new password)
   - Post: Create listing with image picker, category/condition chips, city selector (condition hidden for Jobs/Services/Other)
   - Chat: Inverted message list, real-time polling (5s), send/receive messages, image/file/location/video sharing (video recording max 15s, camera-only — no gallery upload)
   - Seller Profile: Seller info + their listings
@@ -105,6 +107,15 @@ artifacts-monorepo/
 - `GET /api/reviews/seller/:sellerId` — get reviews for a seller
 - `POST /api/reviews` — create a review (auth required, buyer only)
 - `GET /api/reviews/can-review/:listingId/:sellerId` — check if user can review
+
+### Performance Optimizations
+- **Image compression**: `expo-image-manipulator` resizes images to max 1000px width + JPEG 0.7 quality before base64 conversion (both post.tsx and edit-listing.tsx)
+- **API list optimization**: `batchFormatListings` returns only the first image per listing in list endpoints (full images returned by getListingById)
+- **Database indexes**: 12 indexes on listings (is_active, created_at, category_id, city, user_id, price, composite active+created), messages (conversation_id+created_at), conversations (buyer_id, seller_id), saved_listings (user_id), notifications (user_id+created_at)
+- **React Query**: staleTime 30s, gcTime 5min, retry 1, refetchOnWindowFocus disabled, refetchOnReconnect disabled
+- **Optimistic updates**: Chat messages + save/unsave + mark-sold use queryClient.setQueryData for instant UI
+- **Skeleton loading**: `SkeletonCard` / `SkeletonGrid` components replace spinner on home and search initial load
+- **expo-image**: Built-in disk/memory caching with transitions and placeholders
 
 ## TypeScript & Composite Projects
 
