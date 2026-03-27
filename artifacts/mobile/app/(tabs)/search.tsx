@@ -644,6 +644,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     alignItems: "center",
+    backgroundColor: isDark ? "#242928" : undefined,
   },
   clearButtonText: {
     fontSize: 15,
