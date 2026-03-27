@@ -50,9 +50,14 @@ export default function ProfileScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <View style={styles.authPrompt}>
-          <View style={styles.authIconWrap}>
-            <Feather name="user" size={48} color={Colors.dark.textMuted} />
-          </View>
+          <LinearGradient
+            colors={Colors.dark.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.authIconWrap}
+          >
+            <Feather name="user" size={40} color={Colors.dark.white} />
+          </LinearGradient>
           <Text style={styles.authTitle}>Welcome to KUFA</Text>
           <Text style={styles.authSubtitle}>Sign in to post listings, save items, and message sellers</Text>
           <Pressable style={styles.signInButton} onPress={() => router.push("/auth")}>
@@ -242,10 +247,9 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   authIconWrap: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#F0F0F0",
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -264,9 +268,9 @@ const styles = StyleSheet.create({
   },
   signInButton: {
     backgroundColor: Colors.dark.primary,
-    paddingHorizontal: 48,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingHorizontal: 52,
+    paddingVertical: 15,
+    borderRadius: 14,
     marginTop: 8,
   },
   signInButtonText: {
@@ -319,17 +323,18 @@ const styles = StyleSheet.create({
     color: Colors.dark.white,
   },
   editButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: Colors.dark.surface,
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
-    marginTop: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
   },
   editButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: Colors.dark.text,
   },
   badge: {
     backgroundColor: "#E8F5F5",
@@ -398,9 +403,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.white,
     borderRadius: 16,
     padding: 16,
-    borderWidth: 1,
-    borderColor: "#E0E0E0",
-    marginTop: 12,
+    marginTop: 4,
   },
   stat: {
     flex: 1,
@@ -426,8 +429,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     backgroundColor: Colors.dark.white,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E0E0E0",
     overflow: "hidden",
   },
   menuItem: {

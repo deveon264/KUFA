@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet, Text, View, Pressable } from "react-native";
+import { StyleSheet, Text, View, Pressable, Platform } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -125,7 +125,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
         {listing.isFeatured && !listing.isSold && (
           <View style={styles.featuredBadge}>
-            <Feather name="star" size={10} color={Colors.dark.background} />
+            <Feather name="star" size={10} color={Colors.dark.white} />
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
@@ -140,13 +140,11 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
       </View>
       <View style={styles.info}>
-        <View>
-          <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
-          <Text style={styles.price}>{formatPrice(listing.price)}</Text>
-        </View>
+        <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
+        <Text style={styles.price}>{formatPrice(listing.price)}</Text>
         <View style={styles.metaRow}>
           <View style={styles.meta}>
-            <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
+            <Feather name="map-pin" size={10} color={Colors.dark.textMuted} />
             <Text style={styles.metaText} numberOfLines={1}>
               {listing.city}
             </Text>
@@ -161,20 +159,27 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: Colors.dark.card,
-    borderRadius: 12,
+    backgroundColor: Colors.dark.white,
+    borderRadius: 16,
     overflow: "hidden",
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#D0D0D0",
+    ...(Platform.OS === "web"
+      ? { boxShadow: "0 2px 12px rgba(0,0,0,0.08)" }
+      : {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          elevation: 3,
+        }),
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.9,
     transform: [{ scale: 0.98 }],
   },
   imageContainer: {
     width: "100%",
-    aspectRatio: 1 / 0.85,
+    aspectRatio: 1 / 0.8,
     backgroundColor: Colors.dark.surface,
   },
   image: {
@@ -213,11 +218,11 @@ const styles = StyleSheet.create({
     left: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
+    gap: 4,
     backgroundColor: Colors.dark.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   featuredText: {
     fontSize: 10,
@@ -228,42 +233,43 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 8,
     right: 8,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(0,0,0,0.3)",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,
+    backdropFilter: "blur(4px)",
   },
   heartButtonSaved: {
     backgroundColor: Colors.dark.error,
   },
   info: {
-    padding: 10,
-    minHeight: 100,
-    justifyContent: "space-between",
+    padding: 12,
+    gap: 4,
   },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginTop: 4,
   },
   price: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
     color: Colors.dark.primary,
   },
   title: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
     color: Colors.dark.text,
-    lineHeight: 20,
+    lineHeight: 18,
   },
   meta: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     flexShrink: 1,
   },
   metaText: {

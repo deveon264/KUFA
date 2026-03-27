@@ -1,15 +1,15 @@
 import React, { useEffect, useRef } from "react";
-import { StyleSheet, View, Animated } from "react-native";
+import { StyleSheet, View, Animated, Platform } from "react-native";
 import Colors from "@/constants/colors";
 
-function SkeletonBox({ width, height, borderRadius = 4, style }: { width: number | string; height: number; borderRadius?: number; style?: any }) {
+function SkeletonBox({ width, height, borderRadius = 6, style }: { width: number | string; height: number; borderRadius?: number; style?: any }) {
   const opacity = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
     const anim = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.7, duration: 800, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.3, duration: 800, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.6, duration: 900, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.3, duration: 900, useNativeDriver: true }),
       ])
     );
     anim.start();
@@ -19,7 +19,7 @@ function SkeletonBox({ width, height, borderRadius = 4, style }: { width: number
   return (
     <Animated.View
       style={[
-        { width: width as any, height, borderRadius, backgroundColor: "#E0E0E0", opacity },
+        { width: width as any, height, borderRadius, backgroundColor: "#E8E8E8", opacity },
         style,
       ]}
     />
@@ -29,13 +29,13 @@ function SkeletonBox({ width, height, borderRadius = 4, style }: { width: number
 export function SkeletonCard() {
   return (
     <View style={styles.card}>
-      <SkeletonBox width="100%" height={130} borderRadius={0} />
+      <SkeletonBox width="100%" height={120} borderRadius={0} />
       <View style={styles.info}>
-        <SkeletonBox width="85%" height={14} borderRadius={4} />
-        <SkeletonBox width="50%" height={16} borderRadius={4} style={{ marginTop: 6 }} />
+        <SkeletonBox width="80%" height={12} />
+        <SkeletonBox width="45%" height={14} style={{ marginTop: 6 }} />
         <View style={styles.metaRow}>
-          <SkeletonBox width="40%" height={12} borderRadius={4} />
-          <SkeletonBox width="20%" height={12} borderRadius={4} />
+          <SkeletonBox width="35%" height={10} />
+          <SkeletonBox width="18%" height={10} />
         </View>
       </View>
     </View>
@@ -57,15 +57,22 @@ export function SkeletonGrid({ count = 4 }: { count?: number }) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: Colors.dark.card,
-    borderRadius: 12,
+    backgroundColor: Colors.dark.white,
+    borderRadius: 16,
     overflow: "hidden",
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "#E8E8E8",
+    ...(Platform.OS === "web"
+      ? { boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }
+      : {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          elevation: 2,
+        }),
   },
   info: {
-    padding: 10,
+    padding: 12,
     gap: 4,
   },
   metaRow: {
@@ -77,7 +84,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 12,
-    padding: 16,
+    padding: 12,
   },
   gridItem: {
     width: "47%",

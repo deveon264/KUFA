@@ -23,7 +23,7 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
             onChangeText={onChangeText}
             onSubmitEditing={onSubmit}
             placeholder={placeholder || "Search KUFA..."}
-            placeholderTextColor={Colors.dark.textMuted}
+            placeholderTextColor="#B0B0B0"
             returnKeyType="search"
           />
           {value.length > 0 && (
@@ -36,7 +36,7 @@ export function SearchBar({ value, onChangeText, onSubmit, onFilterPress, placeh
           <>
             <View style={styles.divider} />
             <Pressable style={styles.filterButton} onPress={onFilterPress}>
-              <Feather name="sliders" size={18} color={Colors.dark.primary} />
+              <Feather name="sliders" size={18} color={Colors.dark.accent} />
             </Pressable>
           </>
         )}
@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.dark.white,
-    borderRadius: 12,
-    height: 44,
+    borderRadius: 14,
+    height: 46,
     overflow: "hidden",
   },
   inputWrapper: {
@@ -74,12 +74,11 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: 1,
-    height: 28,
-    backgroundColor: Colors.dark.textMuted,
-    opacity: 0.4,
+    height: 24,
+    backgroundColor: "#E0E0E0",
   },
   filterButton: {
-    width: 44,
+    width: 46,
     height: "100%",
     alignItems: "center",
     justifyContent: "center",

@@ -45,8 +45,11 @@ export default function SavedScreen() {
   if (!token) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Feather name="heart" size={48} color={Colors.dark.textMuted} />
-        <Text style={styles.emptyText}>Sign in to save items</Text>
+        <View style={styles.emptyIconWrap}>
+          <Feather name="heart" size={36} color={Colors.dark.accent} />
+        </View>
+        <Text style={styles.emptyTitle}>Your saved items</Text>
+        <Text style={styles.emptyText}>Sign in to save items you love</Text>
       </View>
     );
   }
@@ -134,10 +137,24 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     gap: 12,
   },
-  emptyText: {
+  emptyIconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#EDF7F7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  emptyTitle: {
     fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.text,
+  },
+  emptyText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
   },
   emptySubtext: {
     fontSize: 14,

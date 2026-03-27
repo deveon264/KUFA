@@ -30,7 +30,7 @@ const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
 };
 
 const ITEM_WIDTH = 72;
-const ITEM_GAP = 12;
+const ITEM_GAP = 10;
 const PADDING_H = 16;
 
 export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridProps) {
@@ -88,6 +88,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: PADDING_H,
     gap: ITEM_GAP,
+    paddingVertical: 4,
   },
   item: {
     alignItems: "center",
@@ -99,15 +100,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: "#E8F5F5",
+    backgroundColor: "#EDF7F7",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 0,
   },
   iconSelected: {
     backgroundColor: Colors.dark.accent,
-    borderWidth: 2,
-    borderColor: Colors.dark.accent,
   },
   label: {
     fontSize: 11,
@@ -116,7 +114,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   labelSelected: {
-    color: Colors.dark.text,
+    color: Colors.dark.accent,
     fontFamily: "Inter_600SemiBold",
   },
 });

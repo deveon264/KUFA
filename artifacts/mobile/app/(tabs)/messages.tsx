@@ -256,7 +256,10 @@ export default function MessagesScreen() {
   if (!token) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Feather name="message-circle" size={48} color={Colors.dark.textMuted} />
+        <View style={styles.emptyIconWrap}>
+          <Feather name="message-circle" size={36} color={Colors.dark.accent} />
+        </View>
+        <Text style={styles.emptyTitle}>Your messages</Text>
         <Text style={styles.emptyText}>Sign in to view messages</Text>
       </View>
     );
@@ -486,10 +489,24 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     gap: 12,
   },
-  emptyText: {
+  emptyIconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "#EDF7F7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  emptyTitle: {
     fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.text,
+  },
+  emptyText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: Colors.dark.textMuted,
   },
   emptySubtext: {
     fontSize: 14,

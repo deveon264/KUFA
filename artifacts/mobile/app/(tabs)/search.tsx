@@ -466,21 +466,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.background,
   },
   row: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 12,
   },
   chip: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: Colors.dark.white,
-    borderWidth: 1,
-    borderColor: "#E0E0E0",
+    backgroundColor: "#F5F5F5",
+    borderWidth: 1.5,
+    borderColor: "#EBEBEB",
   },
   chipActive: {
-    backgroundColor: "#D0E8E8",
+    backgroundColor: "#EDF7F7",
     borderColor: Colors.dark.accent,
-    borderWidth: 2,
+    borderWidth: 1.5,
   },
   chipText: {
     fontSize: 13,

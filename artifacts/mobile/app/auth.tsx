@@ -494,13 +494,13 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.dark.white,
-    borderRadius: 12,
+    backgroundColor: "#F8F8F8",
+    borderRadius: 14,
     paddingHorizontal: 14,
-    height: 50,
+    height: 52,
     gap: 10,
     borderWidth: 1,
-    borderColor: "#E0E0E0",
+    borderColor: "#EBEBEB",
   },
   input: {
     flex: 1,
@@ -555,9 +555,9 @@ const styles = StyleSheet.create({
   submitButton: {
     backgroundColor: Colors.dark.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
-    marginTop: 8,
+    marginTop: 12,
   },
   submitDisabled: {
     opacity: 0.7,
