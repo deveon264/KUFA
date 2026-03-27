@@ -284,7 +284,7 @@ export default function SearchScreen() {
                   <Pressable
                     key={s.key}
                     style={[styles.filterChip, sortBy === s.key && styles.chipActive]}
-                    onPress={() => { setSortBy(s.key); setPage(1); }}
+                    onPress={() => { setSortBy(sortBy === s.key ? "newest" : s.key); setPage(1); }}
                   >
                     <Text style={[styles.chipText, sortBy === s.key && styles.chipTextActive]}>
                       {s.label}
