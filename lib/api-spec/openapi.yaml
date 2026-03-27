@@ -748,7 +748,7 @@ components:
           type: string
         condition:
           type: string
-          enum: [new, like_new, good, fair, poor]
+          enum: [new, like_new, good, used, fair, poor]
         city:
           type: string
         lat:
@@ -831,7 +831,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, like_new, good, fair, poor]
+          enum: [new, like_new, good, used, fair, poor]
         city:
           type: string
         lat:
@@ -866,7 +866,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, like_new, good, fair, poor]
+          enum: [new, like_new, good, used, fair, poor]
         city:
           type: string
         lat:
