@@ -1254,7 +1254,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   inputContainer: {
     flex: 1,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#1A1F1E" : c.surface,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
