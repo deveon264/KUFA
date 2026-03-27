@@ -83,6 +83,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         freezeOnBlur: false,
         tabBarActiveTintColor: colors.accent,
