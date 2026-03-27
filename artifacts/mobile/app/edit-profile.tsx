@@ -80,7 +80,7 @@ export default function EditProfileScreen() {
         name: name.trim(),
         phone: phone.trim(),
         city,
-        profilePhoto: profilePhoto || undefined,
+        profilePhoto: profilePhoto || null,
       },
     });
   };
