@@ -228,7 +228,7 @@ export default function HomeScreen() {
 
       <View style={styles.sectionHeader}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>{sectionTitle}</Text>
+          <Text style={styles.sectionTitle}>{sectionTitle}</Text>
           {isFetching && !refreshing && (
             <ActivityIndicator size="small" color={Colors.dark.primary} />
           )}
@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     marginTop: 12,
+    marginBottom: 4,
   },
   sectionTitleRow: {
     flexDirection: "row",
