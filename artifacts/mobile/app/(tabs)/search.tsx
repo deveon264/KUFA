@@ -225,11 +225,9 @@ export default function SearchScreen() {
           />
           {activeFilterCount > 0 && (
             <View style={styles.activeFilters}>
-              <Pressable onPress={() => setShowFilters(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                <Text style={styles.activeFilterText}>
-                  {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
-                </Text>
-              </Pressable>
+              <Text style={styles.activeFilterText}>
+                {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
+              </Text>
               <Pressable onPress={clearFilters} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
                 <Text style={styles.clearFiltersLink}>Clear all</Text>
               </Pressable>
@@ -508,14 +506,6 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_500Medium",
     color: c.white,
-    ...(isDark ? {
-      borderWidth: 1,
-      borderColor: "#3a4340",
-      borderRadius: 14,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      overflow: "hidden" as const,
-    } : {}),
   },
   clearFiltersLink: {
     fontSize: 12,
