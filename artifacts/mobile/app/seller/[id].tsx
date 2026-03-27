@@ -29,6 +29,7 @@ interface Review {
 }
 
 function StarRow({ rating }: { rating: number }) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: "row", gap: 2 }}>
       {[1, 2, 3, 4, 5].map((s) => (
