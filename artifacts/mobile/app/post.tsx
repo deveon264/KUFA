@@ -393,7 +393,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: c.textSecondary,
+    color: isDark ? "#cecfcf" : c.textSecondary,
   },
   input: {
     backgroundColor: c.inputBg,
