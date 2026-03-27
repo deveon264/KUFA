@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6DB5C7"/>
+      <stop offset="100%" stop-color="#F49B4D"/>
+    </linearGradient>
+    <linearGradient id="handGrad" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F0E8E0"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Rounded square background -->
+  <rect x="16" y="16" width="480" height="480" rx="96" ry="96" fill="url(#bgGrad)"/>
+  
+  <!-- Subtle inner shadow -->
+  <rect x="16" y="16" width="480" height="480" rx="96" ry="96" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="2"/>
+  
+  <!-- Shopping bag body -->
+  <path d="M148 210 L148 380 Q148 404 172 404 L340 404 Q364 404 364 380 L364 210 Z" 
+        fill="none" stroke="white" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  
+  <!-- Bag handle -->
+  <path d="M200 210 L200 168 Q200 120 256 120 Q312 120 312 168 L312 210" 
+        fill="none" stroke="white" stroke-width="20" stroke-linecap="round" opacity="0.95"/>
+  
+  <!-- Hand/grab gesture reaching into bag - simplified "take" symbol -->
+  <path d="M230 290 L230 260 Q230 248 240 248 Q250 248 250 260 L250 280" 
+        fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  <path d="M250 275 L250 250 Q250 238 260 238 Q270 238 270 250 L270 275" 
+        fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  <path d="M270 278 L270 255 Q270 243 280 243 Q290 243 290 255 L290 278" 
+        fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  <path d="M290 285 L290 262 Q290 250 300 250 Q310 250 310 262 L310 285" 
+        fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  
+  <!-- Palm connecting fingers -->
+  <path d="M225 290 Q225 320 255 325 L305 325 Q320 325 320 305 L320 285" 
+        fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+
+  <!-- Price tag accent -->
+  <circle cx="175" cy="195" r="12" fill="#F49B4D" opacity="0.9"/>
+  <path d="M163 195 L140 172" stroke="#F49B4D" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
+</svg>
