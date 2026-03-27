@@ -1250,7 +1250,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: isDark ? "#242928" : c.surface,
+    backgroundColor: c.surface,
   },
   inputContainer: {
     flex: 1,
