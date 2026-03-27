@@ -4,6 +4,7 @@ import { listingsTable, usersTable, categoriesTable, savedListingsTable } from "
 import type { Listing } from "@workspace/db/schema";
 import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
+import { getCityCoordinates } from "../city-coordinates";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,20 @@ interface SellerRow {
   rating: number | null;
 }
 
+function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
 function formatListing(
   listing: Listing,
   category: CategoryRow | undefined,
@@ -30,18 +45,21 @@ function formatListing(
   userLng?: number
 ) {
   let distance: number | null = null;
-  if (userLat && userLng && listing.lat && listing.lng) {
-    const R = 6371;
-    const dLat = ((listing.lat - userLat) * Math.PI) / 180;
-    const dLng = ((listing.lng - userLng) * Math.PI) / 180;
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos((userLat * Math.PI) / 180) *
-        Math.cos((listing.lat * Math.PI) / 180) *
-        Math.sin(dLng / 2) *
-        Math.sin(dLng / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    distance = Math.round(R * c * 10) / 10;
+  if (userLat && userLng) {
+    let listingLat = listing.lat;
+    let listingLng = listing.lng;
+
+    if (!listingLat || !listingLng) {
+      const cityCoords = getCityCoordinates(listing.city);
+      if (cityCoords) {
+        listingLat = cityCoords.lat;
+        listingLng = cityCoords.lng;
+      }
+    }
+
+    if (listingLat && listingLng) {
+      distance = haversineDistance(userLat, userLng, listingLat, listingLng);
+    }
   }
 
   return {
@@ -185,7 +203,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       let sorted = formattedAll.sort((a, b) => {
         if (a.distance === null && b.distance === null) return 0;
         if (a.distance === null) return 1;
-        if (b.distance === null) return 1;
+        if (b.distance === null) return -1;
         return a.distance - b.distance;
       });
 
@@ -280,6 +298,17 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
+    let parsedLat = lat ? parseFloat(lat) : null;
+    let parsedLng = lng ? parseFloat(lng) : null;
+
+    if (!parsedLat || !parsedLng) {
+      const cityCoords = getCityCoordinates(city);
+      if (cityCoords) {
+        parsedLat = cityCoords.lat;
+        parsedLng = cityCoords.lng;
+      }
+    }
+
     const [listing] = await db.insert(listingsTable).values({
       title,
       description,
@@ -287,8 +316,8 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       categoryId: parseInt(categoryId),
       condition,
       city,
-      lat: lat ? parseFloat(lat) : null,
-      lng: lng ? parseFloat(lng) : null,
+      lat: parsedLat,
+      lng: parsedLng,
       images,
       priceType: priceType || null,
       contactPhone: contactPhone || "",
