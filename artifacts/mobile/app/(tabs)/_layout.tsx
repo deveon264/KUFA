@@ -170,7 +170,7 @@ export default function TabLayout() {
                 <Feather name="plus-circle" size={30} color={colors.white} />
               </View>
               <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.primary, marginTop: 4 }}>
-                Sell
+                Post
               </Text>
             </View>
           ),
