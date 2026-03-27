@@ -120,16 +120,18 @@ export default function SearchScreen() {
   const [accumulatedListings, setAccumulatedListings] = useState<(typeof rawListings)[number][]>([]);
 
   React.useEffect(() => {
+    const listings = data?.listings;
+    if (!listings) return;
     if (page === 1) {
-      setAccumulatedListings(rawListings);
-    } else if (rawListings.length > 0) {
+      setAccumulatedListings(listings);
+    } else if (listings.length > 0) {
       setAccumulatedListings((prev) => {
         const existingIds = new Set(prev.map((l) => l.id));
-        const newItems = rawListings.filter((l) => !existingIds.has(l.id));
+        const newItems = listings.filter((l) => !existingIds.has(l.id));
         return [...prev, ...newItems];
       });
     }
-  }, [rawListings, page]);
+  }, [data, page]);
 
   const listings = accumulatedListings;
 
