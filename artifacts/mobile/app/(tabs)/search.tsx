@@ -513,7 +513,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     color: c.white,
     ...(isDark ? {
       borderWidth: 1,
-      borderColor: "#3a4340",
+      borderColor: "#a1a1a1",
       borderRadius: 14,
       paddingHorizontal: 12,
       paddingVertical: 6,
