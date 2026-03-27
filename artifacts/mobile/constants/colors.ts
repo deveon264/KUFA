@@ -81,7 +81,7 @@ export const darkColors: ColorPalette = {
   gradientAccent: ["#6DB5C7", "#F49B4D"] as const,
   tabBar: "#242827",
   statusBar: "#6DB5C7",
-  inputBg: "#252840",
+  inputBg: "#242928",
   inputBorder: "#333650",
 };
 
