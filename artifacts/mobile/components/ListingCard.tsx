@@ -159,7 +159,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: Colors.dark.white,
+    backgroundColor: Colors.dark.card,
     borderRadius: 16,
     overflow: "hidden",
     marginBottom: 12,
