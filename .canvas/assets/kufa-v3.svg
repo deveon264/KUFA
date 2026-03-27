@@ -1,23 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6DB5C7"/>
-      <stop offset="100%" stop-color="#4A8C8A"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg3)"/>
-  <!-- Minimalist hand reaching up (TAKE symbol) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="114" fill="#3A8E9E"/>
+  <!-- 4 fingers (pill shapes) -->
+  <rect x="170" y="140" width="38" height="128" rx="19" fill="white"/>
+  <rect x="218" y="118" width="38" height="150" rx="19" fill="white"/>
+  <rect x="266" y="122" width="38" height="146" rx="19" fill="white"/>
+  <rect x="314" y="140" width="38" height="128" rx="19" fill="white"/>
+  <!-- Palm (merges with fingers via overlap) -->
+  <rect x="154" y="244" width="204" height="108" rx="40" fill="white"/>
   <!-- Thumb -->
-  <path d="M168 300 Q156 260 168 230 Q178 208 198 216 Q218 224 212 252 L212 300" fill="white" opacity="0.95"/>
-  <!-- Index -->
-  <path d="M212 180 Q212 156 230 152 Q248 148 250 172 L250 300" fill="white" opacity="0.95"/>
-  <!-- Middle -->
-  <path d="M250 172 Q250 148 268 144 Q286 140 288 164 L288 300" fill="white" opacity="0.95"/>
-  <!-- Ring -->
-  <path d="M288 184 Q288 160 306 156 Q324 152 326 176 L326 300" fill="white" opacity="0.95"/>
-  <!-- Palm base -->
-  <path d="M168 300 Q168 340 210 348 L320 348 Q352 348 352 314 L352 300" fill="white" opacity="0.95"/>
-  <!-- Orange spark above fingers -->
-  <circle cx="386" cy="150" r="22" fill="#F49B4D"/>
-  <path d="M386 136 L390 148 L402 148 L393 156 L397 168 L386 160 L375 168 L379 156 L370 148 L382 148 Z" fill="white"/>
+  <rect x="116" y="242" width="56" height="36" rx="18" fill="white" transform="rotate(-18 144 260)"/>
+  <!-- Orange accent dot -->
+  <circle cx="358" cy="360" r="32" fill="#F49B4D"/>
+  <line x1="346" y1="360" x2="370" y2="360" stroke="white" stroke-width="5" stroke-linecap="round"/>
+  <line x1="358" y1="348" x2="358" y2="372" stroke="white" stroke-width="5" stroke-linecap="round"/>
 </svg>
