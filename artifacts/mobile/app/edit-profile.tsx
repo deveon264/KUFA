@@ -26,7 +26,7 @@ import { NAMIBIAN_CITIES } from "@/constants/categories";
 export default function EditProfileScreen() {
   const colors = useColors();
   const { isDark } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { user, token, refreshProfile } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -200,7 +200,9 @@ export default function EditProfileScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => {
+  const surface = isDark ? "#242928" : c.surface;
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -245,7 +247,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: c.surface,
+    backgroundColor: surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -283,7 +285,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    backgroundColor: c.surface,
+    backgroundColor: surface,
     borderRadius: 12,
     padding: 14,
     fontSize: 15,
@@ -306,7 +308,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.textMuted,
   },
   cityList: {
-    backgroundColor: c.surface,
+    backgroundColor: surface,
     borderRadius: 12,
     marginTop: 8,
     borderWidth: 1,
@@ -331,3 +333,4 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     fontFamily: "Inter_500Medium",
   },
 });
+};
