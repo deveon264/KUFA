@@ -23,6 +23,7 @@ export interface Listing {
   contactPhone: string;
   isFeatured: boolean;
   isBoosted: boolean;
+  isSold: boolean;
   isSaved: boolean;
   seller: SellerInfo;
   createdAt: Date;

@@ -180,6 +180,7 @@ export const GetListingsResponse = zod.object({
       contactPhone: zod.string(),
       isFeatured: zod.boolean(),
       isBoosted: zod.boolean(),
+      isSold: zod.boolean(),
       isSaved: zod.boolean(),
       seller: zod.object({
         id: zod.number(),
@@ -235,6 +236,7 @@ export const GetListingByIdResponse = zod.object({
   contactPhone: zod.string(),
   isFeatured: zod.boolean(),
   isBoosted: zod.boolean(),
+  isSold: zod.boolean(),
   isSaved: zod.boolean(),
   seller: zod.object({
     id: zod.number(),
@@ -282,6 +284,7 @@ export const UpdateListingResponse = zod.object({
   contactPhone: zod.string(),
   isFeatured: zod.boolean(),
   isBoosted: zod.boolean(),
+  isSold: zod.boolean(),
   isSaved: zod.boolean(),
   seller: zod.object({
     id: zod.number(),
@@ -302,6 +305,21 @@ export const DeleteListingParams = zod.object({
 });
 
 export const DeleteListingResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Mark a listing as sold or available
+ */
+export const MarkListingSoldParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MarkListingSoldBody = zod.object({
+  isSold: zod.boolean(),
+});
+
+export const MarkListingSoldResponse = zod.object({
   message: zod.string(),
 });
 
@@ -336,6 +354,7 @@ export const GetSavedListingsResponseItem = zod.object({
   contactPhone: zod.string(),
   isFeatured: zod.boolean(),
   isBoosted: zod.boolean(),
+  isSold: zod.boolean(),
   isSaved: zod.boolean(),
   seller: zod.object({
     id: zod.number(),

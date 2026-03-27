@@ -28,6 +28,7 @@ import type {
   ImageUploadResponse,
   Listing,
   LoginRequest,
+  MarkListingSoldBody,
   Message,
   MessageResponse,
   PaginatedListings,
@@ -1222,6 +1223,93 @@ export const useDeleteListing = <
   TContext
 > => {
   return useMutation(getDeleteListingMutationOptions(options));
+};
+
+/**
+ * @summary Mark a listing as sold or available
+ */
+export const getMarkListingSoldUrl = (id: number) => {
+  return `/api/listings/${id}/sold`;
+};
+
+export const markListingSold = async (
+  id: number,
+  markListingSoldBody: MarkListingSoldBody,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getMarkListingSoldUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(markListingSoldBody),
+  });
+};
+
+export const getMarkListingSoldMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markListingSold>>,
+    TError,
+    { id: number; data: BodyType<MarkListingSoldBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markListingSold>>,
+  TError,
+  { id: number; data: BodyType<MarkListingSoldBody> },
+  TContext
+> => {
+  const mutationKey = ["markListingSold"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markListingSold>>,
+    { id: number; data: BodyType<MarkListingSoldBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return markListingSold(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkListingSoldMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markListingSold>>
+>;
+export type MarkListingSoldMutationBody = BodyType<MarkListingSoldBody>;
+export type MarkListingSoldMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a listing as sold or available
+ */
+export const useMarkListingSold = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markListingSold>>,
+    TError,
+    { id: number; data: BodyType<MarkListingSoldBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markListingSold>>,
+  TError,
+  { id: number; data: BodyType<MarkListingSoldBody> },
+  TContext
+> => {
+  return useMutation(getMarkListingSoldMutationOptions(options));
 };
 
 /**

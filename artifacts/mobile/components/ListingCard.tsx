@@ -25,6 +25,7 @@ interface ListingCardProps {
     city: string;
     images: string[];
     isFeatured: boolean;
+    isSold?: boolean;
     isSaved?: boolean;
     distance?: number | null;
     seller: { name: string; isVerified: boolean };
@@ -117,13 +118,18 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Feather name="image" size={32} color={Colors.dark.textMuted} />
           </View>
         )}
-        {listing.isFeatured && (
+        {listing.isSold && (
+          <View style={styles.soldOverlay}>
+            <Text style={styles.soldOverlayText}>SOLD</Text>
+          </View>
+        )}
+        {listing.isFeatured && !listing.isSold && (
           <View style={styles.featuredBadge}>
             <Feather name="star" size={10} color={Colors.dark.background} />
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
-        {user && (
+        {user && !listing.isSold && (
           <Pressable
             style={[styles.heartButton, saved && styles.heartButtonSaved]}
             onPress={(e) => { e.stopPropagation(); handleToggleSave(); }}
@@ -181,6 +187,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.dark.surface,
+  },
+  soldOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 5,
+  },
+  soldOverlayText: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    color: Colors.dark.white,
+    letterSpacing: 4,
+    borderWidth: 2,
+    borderColor: Colors.dark.white,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 4,
+    transform: [{ rotate: "-12deg" }],
   },
   featuredBadge: {
     position: "absolute",

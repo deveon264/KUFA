@@ -20,6 +20,7 @@ export const listingsTable = pgTable("listings", {
   userId: integer("user_id").notNull().references(() => usersTable.id),
   isFeatured: boolean("is_featured").notNull().default(false),
   isBoosted: boolean("is_boosted").notNull().default(false),
+  isSold: boolean("is_sold").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

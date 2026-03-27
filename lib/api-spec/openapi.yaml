@@ -359,6 +359,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
 
+  /listings/{id}/sold:
+    patch:
+      operationId: markListingSold
+      tags: [listings]
+      summary: Mark a listing as sold or available
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isSold:
+                  type: boolean
+              required:
+                - isSold
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
   /listings/upload-image:
     post:
       operationId: uploadListingImage
@@ -735,6 +767,8 @@ components:
           type: boolean
         isBoosted:
           type: boolean
+        isSold:
+          type: boolean
         isSaved:
           type: boolean
         seller:
@@ -759,6 +793,7 @@ components:
         - contactPhone
         - isFeatured
         - isBoosted
+        - isSold
         - isSaved
         - seller
         - createdAt

@@ -78,6 +78,7 @@ function formatListing(
     contactPhone: listing.contactPhone,
     isFeatured: listing.isFeatured,
     isBoosted: listing.isBoosted,
+    isSold: listing.isSold,
     isSaved,
     seller: {
       id: seller.id,
@@ -390,6 +391,33 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     res.json(formatListing(listing, category, seller, false));
   } catch (error) {
     console.error("Update listing error:", error);
+    res.status(500).json({ error: "Failed to update listing" });
+  }
+});
+
+router.patch("/listings/:id/sold", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const id = parseInt(req.params.id as string);
+    const { isSold } = req.body;
+    if (typeof isSold !== "boolean") {
+      res.status(400).json({ error: "isSold (boolean) is required" });
+      return;
+    }
+
+    const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, id)).limit(1);
+    if (!existing) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+    if (existing.userId !== req.userId) {
+      res.status(403).json({ error: "Not authorized to update this listing" });
+      return;
+    }
+
+    await db.update(listingsTable).set({ isSold }).where(eq(listingsTable.id, id));
+    res.json({ message: isSold ? "Listing marked as sold" : "Listing marked as available" });
+  } catch (error) {
+    console.error("Mark sold error:", error);
     res.status(500).json({ error: "Failed to update listing" });
   }
 });

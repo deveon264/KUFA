@@ -20,6 +20,7 @@ export * from "./imageUploadResponse";
 export * from "./listing";
 export * from "./listingCondition";
 export * from "./loginRequest";
+export * from "./markListingSoldBody";
 export * from "./message";
 export * from "./messageReplyTo";
 export * from "./messageResponse";

@@ -115,6 +115,7 @@ export interface Listing {
   contactPhone: string;
   isFeatured: boolean;
   isBoosted: boolean;
+  isSold: boolean;
   isSaved: boolean;
   seller: SellerInfo;
   createdAt: string;
@@ -264,3 +265,7 @@ export const GetListingsSort = {
   price_desc: "price_desc",
   distance: "distance",
 } as const;
+
+export type MarkListingSoldBody = {
+  isSold: boolean;
+};

@@ -115,6 +115,55 @@ export default function ListingDetailScreen() {
   };
 
   const [deleting, setDeleting] = useState(false);
+  const [markingSold, setMarkingSold] = useState(false);
+
+  const handleMarkSold = () => {
+    if (!listing) return;
+    const nextSold = !(listing as any).isSold;
+    Alert.alert(
+      nextSold ? "Mark as Sold?" : "Mark as Available?",
+      nextSold
+        ? "This listing will show a SOLD badge."
+        : "This listing will be available to buyers again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: nextSold ? "Mark Sold" : "Mark Available",
+          onPress: async () => {
+            setMarkingSold(true);
+            try {
+              const res = await fetch(`${API_BASE}/listings/${listingId}/sold`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ isSold: nextSold }),
+              });
+              if (res.ok) {
+                queryClient.setQueriesData({ queryKey: [`/api/listings/${listingId}`] }, (old: any) =>
+                  old ? { ...old, isSold: nextSold } : old
+                );
+                queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
+                  if (!old?.listings) return old;
+                  return {
+                    ...old,
+                    listings: old.listings.map((l: any) =>
+                      l.id === listingId ? { ...l, isSold: nextSold } : l
+                    ),
+                  };
+                });
+              } else {
+                const data = await res.json();
+                Alert.alert("Error", data.error || "Failed to update listing");
+              }
+            } catch {
+              Alert.alert("Error", "Something went wrong. Please try again.");
+            } finally {
+              setMarkingSold(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleDelete = () => {
     Alert.alert(
@@ -380,7 +429,7 @@ export default function ListingDetailScreen() {
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
         {user && listing.seller.id === user.id ? (
-          <View style={{ flexDirection: "row", flex: 1, gap: 10 }}>
+          <View style={{ flexDirection: "row", flex: 1, gap: 8 }}>
             <Pressable
               style={styles.editButton}
               onPress={() =>
@@ -390,8 +439,28 @@ export default function ListingDetailScreen() {
                 })
               }
             >
-              <Feather name="edit-2" size={18} color={Colors.dark.background} />
+              <Feather name="edit-2" size={16} color={Colors.dark.background} />
               <Text style={styles.messageButtonText}>Edit</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.soldToggleButton, (listing as any).isSold && styles.soldToggleButtonActive]}
+              onPress={handleMarkSold}
+              disabled={markingSold}
+            >
+              {markingSold ? (
+                <ActivityIndicator size="small" color={Colors.dark.white} />
+              ) : (
+                <>
+                  <Feather
+                    name={(listing as any).isSold ? "refresh-ccw" : "check-circle"}
+                    size={16}
+                    color={Colors.dark.white}
+                  />
+                  <Text style={styles.soldToggleText}>
+                    {(listing as any).isSold ? "Unmark" : "Sold"}
+                  </Text>
+                </>
+              )}
             </Pressable>
             <Pressable
               style={styles.deleteButton}
@@ -402,16 +471,28 @@ export default function ListingDetailScreen() {
                 <ActivityIndicator size="small" color={Colors.dark.white} />
               ) : (
                 <>
-                  <Feather name="trash-2" size={18} color={Colors.dark.white} />
+                  <Feather name="trash-2" size={16} color={Colors.dark.white} />
                   <Text style={styles.deleteButtonText}>Delete</Text>
                 </>
               )}
             </Pressable>
           </View>
         ) : (
-          <Pressable style={styles.messageButton} onPress={handleMessage}>
-            <Feather name="send" size={18} color={Colors.dark.background} />
-            <Text style={styles.messageButtonText}>Message</Text>
+          <Pressable
+            style={[styles.messageButton, (listing as any).isSold && styles.messageButtonSold]}
+            onPress={(listing as any).isSold ? undefined : handleMessage}
+          >
+            {(listing as any).isSold ? (
+              <>
+                <Feather name="tag" size={18} color={Colors.dark.white} />
+                <Text style={styles.messageButtonText}>This item is sold</Text>
+              </>
+            ) : (
+              <>
+                <Feather name="send" size={18} color={Colors.dark.background} />
+                <Text style={styles.messageButtonText}>Message Seller</Text>
+              </>
+            )}
           </Pressable>
         )}
       </View>
@@ -726,28 +807,49 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.background,
   },
+  messageButtonSold: {
+    backgroundColor: Colors.dark.textMuted,
+  },
   editButton: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
     paddingVertical: 14,
     borderRadius: 12,
     backgroundColor: Colors.dark.accent,
+  },
+  soldToggleButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#22C55E",
+  },
+  soldToggleButtonActive: {
+    backgroundColor: Colors.dark.textMuted,
+  },
+  soldToggleText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.dark.white,
   },
   deleteButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
     paddingVertical: 14,
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: "#E53935",
   },
   deleteButtonText: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: Colors.dark.white,
   },
