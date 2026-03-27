@@ -163,7 +163,7 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     const limitNum = Math.min(parseInt(limit as string) || 20, 50);
     const offset = (pageNum - 1) * limitNum;
 
-    const conditions = [eq(listingsTable.isActive, true)];
+    const conditions = [eq(listingsTable.isActive, true), eq(listingsTable.isSold, false)];
 
     if (search) {
       conditions.push(
