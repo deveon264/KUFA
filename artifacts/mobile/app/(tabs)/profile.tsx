@@ -354,7 +354,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     paddingHorizontal: 2,
   },
   toggleActive: {
-    backgroundColor: c.primary,
+    backgroundColor: "#6DB5C7",
   },
   toggleCircle: {
     width: 24,
