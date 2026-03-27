@@ -86,7 +86,7 @@ export default function SavedScreen() {
         numColumns={2}
         columnWrapperStyle={styles.row}
         renderItem={({ item }) => <ListingCard listing={item} />}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 70 }}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 70, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -136,8 +136,9 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     gap: 12,
   },
   emptyContainer: {
+    flex: 1,
     alignItems: "center",
-    paddingVertical: 60,
+    justifyContent: "center",
     gap: 12,
   },
   emptyIconWrap: {
