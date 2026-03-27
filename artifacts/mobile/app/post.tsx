@@ -19,14 +19,15 @@ import * as ImagePicker from "expo-image-picker";
 import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage, getGetListingsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function PostScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const queryClient = useQueryClient();
@@ -316,7 +317,7 @@ export default function PostScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -432,7 +433,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: c.surfaceLight,
+    backgroundColor: isDark ? "#242928" : c.surfaceLight,
     borderWidth: 1.5,
     borderColor: c.inputBorder,
   },
