@@ -11,7 +11,6 @@ export type ListingCondition =
 
 export const ListingCondition = {
   new: "new",
-  like_new: "like_new",
   good: "good",
   used: "used",
   fair: "fair",

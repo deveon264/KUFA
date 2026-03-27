@@ -86,7 +86,6 @@ export type ListingCondition =
 
 export const ListingCondition = {
   new: "new",
-  like_new: "like_new",
   good: "good",
   used: "used",
   fair: "fair",
@@ -129,7 +128,6 @@ export type CreateListingRequestCondition =
 
 export const CreateListingRequestCondition = {
   new: "new",
-  like_new: "like_new",
   good: "good",
   used: "used",
   fair: "fair",
@@ -154,7 +152,6 @@ export type UpdateListingRequestCondition =
 
 export const UpdateListingRequestCondition = {
   new: "new",
-  like_new: "like_new",
   good: "good",
   used: "used",
   fair: "fair",

@@ -13,7 +13,6 @@ export const CATEGORY_ICONS: Record<string, string> = {
 
 export const CONDITION_LABELS: Record<string, string> = {
   new: "New",
-  like_new: "Like New",
   good: "Good",
   used: "Used",
   fair: "Fair",
