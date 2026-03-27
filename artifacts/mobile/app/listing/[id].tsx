@@ -118,55 +118,6 @@ export default function ListingDetailScreen() {
   };
 
   const [deleting, setDeleting] = useState(false);
-  const [markingSold, setMarkingSold] = useState(false);
-
-  const handleMarkSold = () => {
-    if (!listing) return;
-    const nextSold = !(listing as any).isSold;
-    Alert.alert(
-      nextSold ? "Mark as Sold?" : "Mark as Available?",
-      nextSold
-        ? "This listing will show a SOLD badge."
-        : "This listing will be available to buyers again.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: nextSold ? "Mark Sold" : "Mark Available",
-          onPress: async () => {
-            setMarkingSold(true);
-            try {
-              const res = await fetch(`${API_BASE}/listings/${listingId}/sold`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ isSold: nextSold }),
-              });
-              if (res.ok) {
-                queryClient.setQueriesData({ queryKey: [`/api/listings/${listingId}`] }, (old: any) =>
-                  old ? { ...old, isSold: nextSold } : old
-                );
-                queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
-                  if (!old?.listings) return old;
-                  return {
-                    ...old,
-                    listings: old.listings.map((l: any) =>
-                      l.id === listingId ? { ...l, isSold: nextSold } : l
-                    ),
-                  };
-                });
-              } else {
-                const data = await res.json();
-                Alert.alert("Error", data.error || "Failed to update listing");
-              }
-            } catch {
-              Alert.alert("Error", "Something went wrong. Please try again.");
-            } finally {
-              setMarkingSold(false);
-            }
-          },
-        },
-      ]
-    );
-  };
 
   const handleDelete = () => {
     Alert.alert(
@@ -295,6 +246,7 @@ export default function ListingDetailScreen() {
               images.map((img, i) => (
                 <Pressable
                   key={i}
+                  style={{ width, height: width * 0.8 }}
                   onPress={() => {
                     setViewerImageIndex(i);
                     setImageViewerVisible(true);
@@ -446,26 +398,6 @@ export default function ListingDetailScreen() {
               <Text style={styles.messageButtonText}>Edit</Text>
             </Pressable>
             <Pressable
-              style={[styles.soldToggleButton, (listing as any).isSold && styles.soldToggleButtonActive]}
-              onPress={handleMarkSold}
-              disabled={markingSold}
-            >
-              {markingSold ? (
-                <ActivityIndicator size="small" color={colors.white} />
-              ) : (
-                <>
-                  <Feather
-                    name={(listing as any).isSold ? "refresh-ccw" : "check-circle"}
-                    size={16}
-                    color={colors.white}
-                  />
-                  <Text style={styles.soldToggleText}>
-                    {(listing as any).isSold ? "Unmark" : "Sold"}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-            <Pressable
               style={styles.deleteButton}
               onPress={handleDelete}
               disabled={deleting}
@@ -482,20 +414,11 @@ export default function ListingDetailScreen() {
           </View>
         ) : (
           <Pressable
-            style={[styles.messageButton, (listing as any).isSold && styles.messageButtonSold]}
-            onPress={(listing as any).isSold ? undefined : handleMessage}
+            style={styles.messageButton}
+            onPress={handleMessage}
           >
-            {(listing as any).isSold ? (
-              <>
-                <Feather name="tag" size={18} color={colors.white} />
-                <Text style={styles.messageButtonText}>This item is sold</Text>
-              </>
-            ) : (
-              <>
-                <Feather name="send" size={18} color={colors.background} />
-                <Text style={styles.messageButtonText}>Message Seller</Text>
-              </>
-            )}
+            <Feather name="send" size={18} color={colors.background} />
+            <Text style={styles.messageButtonText}>Message Seller</Text>
           </Pressable>
         )}
       </View>
@@ -575,6 +498,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     width,
     height: width * 0.8,
     backgroundColor: "#F0F0F0",
+    overflow: "hidden",
   },
   sliderImage: {
     width,

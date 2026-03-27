@@ -290,7 +290,8 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.white,
   },
   listContent: {
-    paddingTop: 8,
+    paddingTop: 0,
+    flexGrow: 0,
   },
   separator: {
     height: 1,

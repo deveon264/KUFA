@@ -73,49 +73,6 @@ export default function MyListingsScreen() {
     return `N$${price.toLocaleString()}${suffix}`;
   };
 
-  const handleMarkSold = useCallback(async (listing: ListingItem) => {
-    const nextSold = !listing.isSold;
-    Alert.alert(
-      nextSold ? "Mark as Sold?" : "Mark as Available?",
-      nextSold
-        ? "This listing will show a SOLD badge and buyers will know it's taken."
-        : "This listing will be available again for buyers.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: nextSold ? "Mark Sold" : "Mark Available",
-          onPress: async () => {
-            setLoadingId(listing.id);
-            try {
-              const res = await fetch(`${API_BASE}/listings/${listing.id}/sold`, {
-                method: "PATCH",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ isSold: nextSold }),
-              });
-              if (!res.ok) throw new Error("Failed");
-              queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
-                if (!old?.listings) return old;
-                return {
-                  ...old,
-                  listings: old.listings.map((l: any) =>
-                    l.id === listing.id ? { ...l, isSold: nextSold } : l
-                  ),
-                };
-              });
-            } catch {
-              Alert.alert("Error", "Could not update listing. Please try again.");
-            } finally {
-              setLoadingId(null);
-            }
-          },
-        },
-      ]
-    );
-  }, [token, queryClient]);
-
   const handleDelete = useCallback((listing: ListingItem) => {
     Alert.alert(
       "Delete Listing",
@@ -210,21 +167,6 @@ export default function MyListingsScreen() {
 
                 <Pressable
                   style={styles.actionBtn}
-                  onPress={() => handleMarkSold(item)}
-                  hitSlop={8}
-                >
-                  <Feather
-                    name={item.isSold ? "refresh-ccw" : "check-circle"}
-                    size={16}
-                    color={item.isSold ? colors.textMuted : "#22C55E"}
-                  />
-                  <Text style={[styles.actionText, { color: item.isSold ? colors.textMuted : "#22C55E" }]}>
-                    {item.isSold ? "Unmark" : "Sold"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.actionBtn}
                   onPress={() => handleDelete(item)}
                   hitSlop={8}
                 >
@@ -239,8 +181,7 @@ export default function MyListingsScreen() {
     );
   };
 
-  const activeCount = listings.filter((l) => !l.isSold).length;
-  const soldCount = listings.filter((l) => l.isSold).length;
+  const activeCount = listings.length;
 
   return (
     <View style={styles.container}>
@@ -290,18 +231,8 @@ export default function MyListingsScreen() {
           ListHeaderComponent={() => (
             <View style={styles.statsRow}>
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>{listings.length}</Text>
-                <Text style={styles.statLabel}>Total</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: colors.accent }]}>{activeCount}</Text>
-                <Text style={styles.statLabel}>Active</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: "#22C55E" }]}>{soldCount}</Text>
-                <Text style={styles.statLabel}>Sold</Text>
+                <Text style={styles.statValue}>{activeCount}</Text>
+                <Text style={styles.statLabel}>Total Listings</Text>
               </View>
             </View>
           )}
