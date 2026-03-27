@@ -18,6 +18,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { configureFetch } from "@workspace/api-client-react";
 
+import { enableScreens } from "react-native-screens";
+enableScreens(false);
+
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider, useColors } from "@/context/ThemeContext";
