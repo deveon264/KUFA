@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -235,7 +235,15 @@ export default function ListingDetailScreen() {
     });
   };
 
-  const images = listing.images ?? [];
+  const images = useMemo(() => listing.images ?? [], [listing.images?.join(",")]);
+
+  useEffect(() => {
+    if (scrollRef.current && currentImage > 0 && images.length > 1) {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ x: currentImage * width, animated: false });
+      }, 0);
+    }
+  }, [images]);
 
   return (
     <View style={styles.container}>
@@ -257,7 +265,7 @@ export default function ListingDetailScreen() {
             {images.length > 0 ? (
               images.map((img, i) => (
                 <Pressable
-                  key={i}
+                  key={img}
                   style={{ width, height: width * 0.8 }}
                   onPress={() => {
                     setViewerImageIndex(i);
