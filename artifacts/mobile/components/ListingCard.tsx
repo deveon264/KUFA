@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { StyleSheet, Text, View, Pressable, Platform } from "react-native";
 import { Image } from "expo-image";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -148,11 +148,15 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
         {user && !listing.isSold && (
           <Pressable
-            style={[styles.heartButton, saved && styles.heartButtonSaved]}
+            style={styles.heartButton}
             onPress={(e) => { e.stopPropagation(); handleToggleSave(); }}
             hitSlop={12}
           >
-            <Feather name="heart" size={16} color={colors.white} />
+            <Ionicons
+              name={saved ? "heart" : "heart-outline"}
+              size={18}
+              color={saved ? "#F3AA74" : colors.textMuted}
+            />
           </Pressable>
         )}
       </View>
@@ -260,9 +264,6 @@ const createStyles = (c: ColorPalette) =>
       alignItems: "center",
       justifyContent: "center",
       zIndex: 10,
-    },
-    heartButtonSaved: {
-      backgroundColor: c.error,
     },
     info: {
       padding: 12,
