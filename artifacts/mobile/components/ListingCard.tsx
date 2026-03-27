@@ -143,7 +143,6 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
             <Text style={styles.metaText} numberOfLines={1}>
               {listing.city}
-              {listing.distance != null ? ` · ${listing.distance}km` : ""}
             </Text>
           </View>
           <Text style={styles.time}>{timeAgo(listing.createdAt)}</Text>
