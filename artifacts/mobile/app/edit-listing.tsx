@@ -329,24 +329,22 @@ export default function EditListingScreen() {
             </View>
           </View>
 
-          {showCondition && (
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Condition *</Text>
-              <View style={styles.chipRow}>
-                {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                  <Pressable
-                    key={key}
-                    style={[styles.chip, condition === key && styles.chipActive]}
-                    onPress={() => setCondition(key as CreateListingRequestCondition)}
-                  >
-                    <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Condition *</Text>
+            <View style={styles.chipRow}>
+              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
+                <Pressable
+                  key={key}
+                  style={[styles.chip, condition === key && styles.chipActive]}
+                  onPress={() => setCondition(key as CreateListingRequestCondition)}
+                >
+                  <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          )}
+          </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Location *</Text>
