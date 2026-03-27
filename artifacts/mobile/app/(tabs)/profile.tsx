@@ -485,6 +485,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: c.error,
+    backgroundColor: isDark ? "#242928" : undefined,
   },
   logoutText: {
     fontSize: 15,
