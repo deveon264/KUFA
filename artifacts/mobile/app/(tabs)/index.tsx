@@ -244,7 +244,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
 
   const isFirstLoad = loading && !mainData && !refreshing;
 
