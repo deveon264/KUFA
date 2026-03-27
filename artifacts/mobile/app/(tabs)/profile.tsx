@@ -101,7 +101,7 @@ export default function ProfileScreen() {
             <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
-              colors={colors.gradient as unknown as string[]}
+              colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.avatarPlaceholder}
