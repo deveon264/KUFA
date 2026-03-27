@@ -19,7 +19,7 @@ import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 import type { GetListingsParams } from "@workspace/api-client-react";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
@@ -32,7 +32,8 @@ type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
 export default function SearchScreen() {
   const colors = useColors();
-  const styles = createStyles(colors);
+  const { isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -441,7 +442,7 @@ export default function SearchScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -532,7 +533,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: c.white,
+    backgroundColor: isDark ? "#242928" : c.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "80%",
