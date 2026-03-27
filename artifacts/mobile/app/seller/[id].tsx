@@ -374,8 +374,8 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     color: c.text,
   },
   row: {
-    paddingHorizontal: 16,
-    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    gap: 12,
   },
   reviewsSection: {
     padding: 16,
