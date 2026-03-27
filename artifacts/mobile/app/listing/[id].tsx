@@ -129,6 +129,16 @@ export default function ListingDetailScreen() {
     });
   };
 
+  const images = useMemo(() => listing?.images ?? [], [listing?.images?.join(",")]);
+
+  useEffect(() => {
+    if (scrollRef.current && currentImage > 0 && images.length > 1) {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ x: currentImage * width, animated: false });
+      }, 0);
+    }
+  }, [images]);
+
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = () => {
@@ -234,16 +244,6 @@ export default function ListingDetailScreen() {
       year: "numeric",
     });
   };
-
-  const images = useMemo(() => listing.images ?? [], [listing.images?.join(",")]);
-
-  useEffect(() => {
-    if (scrollRef.current && currentImage > 0 && images.length > 1) {
-      setTimeout(() => {
-        scrollRef.current?.scrollTo({ x: currentImage * width, animated: false });
-      }, 0);
-    }
-  }, [images]);
 
   return (
     <View style={styles.container}>
