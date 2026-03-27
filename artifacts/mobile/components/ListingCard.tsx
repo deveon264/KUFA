@@ -77,10 +77,12 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
           ),
         };
       });
-      queryClient.setQueriesData({ queryKey: [`/api/listings/${listing.id}`] }, (old: any) => {
+      queryClient.setQueryData([`/api/listings/${listing.id}`], (old: any) => {
         if (!old) return old;
         return { ...old, isSaved: newSaved };
       });
+      queryClient.invalidateQueries({ queryKey: [`/api/listings/${listing.id}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/saved"] });
     } catch {
       setSaved(prev);
     }

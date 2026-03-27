@@ -37,7 +37,6 @@ export default function ListingDetailScreen() {
   const { token, user } = useAuth();
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
-  const [userToggled, setUserToggled] = useState(false);
   const [currentImage, setCurrentImage] = useState(0);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewerImageIndex, setViewerImageIndex] = useState(0);
@@ -54,10 +53,10 @@ export default function ListingDetailScreen() {
   });
 
   React.useEffect(() => {
-    if (listing?.isSaved !== undefined && !userToggled) {
+    if (listing?.isSaved !== undefined) {
       setSaved(listing.isSaved);
     }
-  }, [listing?.isSaved, userToggled]);
+  }, [listing?.isSaved]);
 
   const saveMutation = useSaveListing();
   const unsaveMutation = useUnsaveListing();
@@ -72,7 +71,6 @@ export default function ListingDetailScreen() {
     }
     const prev = saved;
     const next = !prev;
-    setUserToggled(true);
     setSaved(next);
     try {
       if (prev) {
@@ -89,10 +87,12 @@ export default function ListingDetailScreen() {
           ),
         };
       });
-      queryClient.setQueriesData({ queryKey: [`/api/listings/${listingId}`] }, (old: any) => {
+      queryClient.setQueryData([`/api/listings/${listingId}`], (old: any) => {
         if (!old) return old;
         return { ...old, isSaved: next };
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/saved"] });
     } catch (e) {
       setSaved(prev);
       console.error("Failed to toggle save:", e);
