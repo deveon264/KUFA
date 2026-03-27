@@ -225,10 +225,12 @@ export default function SearchScreen() {
           />
           {activeFilterCount > 0 && (
             <View style={styles.activeFilters}>
-              <Text style={styles.activeFilterText}>
-                {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
-              </Text>
-              <Pressable onPress={clearFilters}>
+              <Pressable onPress={() => setShowFilters(true)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                <Text style={styles.activeFilterText}>
+                  {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""} active
+                </Text>
+              </Pressable>
+              <Pressable onPress={clearFilters} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
                 <Text style={styles.clearFiltersLink}>Clear all</Text>
               </Pressable>
             </View>
