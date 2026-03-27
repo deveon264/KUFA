@@ -56,6 +56,7 @@ function SwipeableConversation({
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const swipeableRef = useRef<Swipeable>(null);
+  const isSwipingRef = useRef(false);
 
   const renderRightActions = (
     progress: Animated.AnimatedInterpolation<number>,
@@ -99,10 +100,13 @@ function SwipeableConversation({
       overshootRight={false}
       friction={2}
       rightThreshold={40}
+      onSwipeableWillOpen={() => { isSwipingRef.current = true; }}
+      onSwipeableClose={() => { isSwipingRef.current = false; }}
     >
       <Pressable
         style={({ pressed }) => [styles.conversationItem, pressed && { opacity: 0.7 }]}
-        onPress={() =>
+        onPress={() => {
+          if (isSwipingRef.current) return;
           router.push({
             pathname: "/chat/[id]",
             params: {
@@ -112,8 +116,8 @@ function SwipeableConversation({
               otherUserName: item.otherUser?.name ?? "",
               listingTitle: item.listingTitle ?? "",
             },
-          })
-        }
+          });
+        }}
       >
         <View style={styles.avatarContainer}>
           {item.otherUser?.profilePhoto ? (
