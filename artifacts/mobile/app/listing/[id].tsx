@@ -32,7 +32,7 @@ const { width } = Dimensions.get("window");
 export default function ListingDetailScreen() {
   const colors = useColors();
   const { isDark } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
@@ -500,7 +500,7 @@ export default function ListingDetailScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -640,7 +640,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   },
   infoCard: {
     flex: 1,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
     padding: 12,
     borderRadius: 12,
     gap: 4,
