@@ -464,7 +464,7 @@ const createReviewStyles = (c: ColorPalette, isDark = false) => StyleSheet.creat
   reviewComment: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: c.textSecondary,
+    color: isDark ? "#f5a623" : c.textSecondary,
     lineHeight: 20,
   },
 });
