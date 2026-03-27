@@ -534,6 +534,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     overflow: "hidden",
+    maxHeight: 250,
   },
   cityItem: {
     paddingHorizontal: 14,
