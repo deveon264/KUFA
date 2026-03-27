@@ -41,6 +41,7 @@ import { API_BASE } from "@/constants/api";
 import { RatingModal } from "@/components/RatingModal";
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
+  const colors = useColors();
   const [localUri, setLocalUri] = useState<string | null>(null);
 
   useEffect(() => {
