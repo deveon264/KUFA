@@ -23,12 +23,15 @@ import Colors from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
 import { NAMIBIAN_CITIES, CONDITION_LABELS, RADIUS_OPTIONS } from "@/constants/categories";
+import { getCityCoordinates } from "@/constants/city-coordinates";
+import { useAuth } from "@/context/AuthContext";
 
 type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     q?: string;
     categoryId?: string;
@@ -93,7 +96,7 @@ export default function SearchScreen() {
     const p: GetListingsParams = {
       page,
       limit: 20,
-      sort: (sortBy === "distance" ? "newest" : sortBy) as GetListingsParams["sort"],
+      sort: sortBy as GetListingsParams["sort"],
     };
     if (search) p.search = search;
     if (selectedCategory) p.categoryId = selectedCategory;
@@ -105,6 +108,7 @@ export default function SearchScreen() {
       p.lat = userLat;
       p.lng = userLng;
       p.radius = radius;
+      p.sort = "distance";
     }
     return p;
   }, [search, selectedCategory, selectedCity, selectedCondition, minPrice, maxPrice, sortBy, page, nearbyMode, userLat, userLng, radius]);
@@ -127,21 +131,23 @@ export default function SearchScreen() {
     }
   }, [rawListings, page]);
 
-  const listings = useMemo(() => {
-    if (sortBy === "distance" && nearbyMode) {
-      return [...accumulatedListings].sort((a, b) => {
-        if (a.distance === null || a.distance === undefined) return 1;
-        if (b.distance === null || b.distance === undefined) return -1;
-        return (a.distance ?? 0) - (b.distance ?? 0);
-      });
-    }
-    return accumulatedListings;
-  }, [accumulatedListings, sortBy, nearbyMode]);
+  const listings = accumulatedListings;
 
   const totalPages = data?.totalPages ?? 1;
 
   const enableNearbyMode = async () => {
     try {
+      if (user?.city) {
+        const cityCoords = getCityCoordinates(user.city);
+        if (cityCoords) {
+          setUserLat(cityCoords.lat);
+          setUserLng(cityCoords.lng);
+          setNearbyMode(true);
+          setSortBy("distance");
+          return;
+        }
+      }
+
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === "granted") {
         const loc = await Location.getCurrentPositionAsync({});

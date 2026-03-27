@@ -262,4 +262,5 @@ export const GetListingsSort = {
   newest: "newest",
   price_asc: "price_asc",
   price_desc: "price_desc",
+  distance: "distance",
 } as const;

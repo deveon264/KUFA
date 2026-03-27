@@ -156,7 +156,7 @@ export const GetListingsQueryParams = zod.object({
   lat: zod.coerce.number().optional(),
   lng: zod.coerce.number().optional(),
   radius: zod.coerce.number().optional(),
-  sort: zod.enum(["newest", "price_asc", "price_desc"]).optional(),
+  sort: zod.enum(["newest", "price_asc", "price_desc", "distance"]).optional(),
   page: zod.coerce.number().default(getListingsQueryPageDefault),
   limit: zod.coerce.number().default(getListingsQueryLimitDefault),
   featured: zod.coerce.boolean().optional(),

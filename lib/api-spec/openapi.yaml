@@ -244,7 +244,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [newest, price_asc, price_desc]
+            enum: [newest, price_asc, price_desc, distance]
         - name: page
           in: query
           schema:
