@@ -42,7 +42,9 @@ export default function AuthScreen() {
   const [city, setCity] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [resetCode, setResetCode] = useState("");
   const [resetCodeInput, setResetCodeInput] = useState("");
@@ -63,6 +65,11 @@ export default function AuthScreen() {
 
     if (mode === "register" && (!name || !phone)) {
       setError("Please fill in all required fields");
+      return;
+    }
+
+    if (mode === "register" && password !== confirmPassword) {
+      setError("Passwords do not match");
       return;
     }
 
@@ -242,6 +249,30 @@ export default function AuthScreen() {
                 </Pressable>
               </View>
             </View>
+
+            {mode === "register" && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Confirm Password</Text>
+                <View style={styles.inputContainer}>
+                  <Feather name="lock" size={18} color={colors.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    placeholder="Re-enter your password"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry={!showConfirmPassword}
+                  />
+                  <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                    <Feather
+                      name={showConfirmPassword ? "eye-off" : "eye"}
+                      size={18}
+                      color={colors.textMuted}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            )}
 
             {mode === "login" && (
               <Pressable onPress={() => switchMode("forgot")} style={styles.forgotLink}>
