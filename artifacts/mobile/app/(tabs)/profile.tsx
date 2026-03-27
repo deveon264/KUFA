@@ -20,9 +20,9 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function ProfileScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
   const { isDark, toggleTheme } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -231,7 +231,7 @@ export default function ProfileScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -398,7 +398,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    backgroundColor: c.white,
+    backgroundColor: isDark ? "#242928" : c.white,
     borderRadius: 16,
     padding: 16,
     marginTop: 4,
@@ -425,7 +425,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   menuSection: {
     marginTop: 16,
     marginHorizontal: 16,
-    backgroundColor: c.white,
+    backgroundColor: isDark ? "#242928" : c.white,
     borderRadius: 16,
     overflow: "hidden",
   },
