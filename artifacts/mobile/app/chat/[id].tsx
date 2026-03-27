@@ -816,12 +816,20 @@ export default function ChatScreen() {
         </View>
       )}
 
+      {sending && (
+        <View style={styles.sendingBar}>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.sendingBarText}>Sending...</Text>
+        </View>
+      )}
+
       <View style={[styles.inputBar, { paddingBottom: insets.bottom + webBottomInset + 8 }]}>
         <Pressable
           style={styles.attachButton}
           onPress={() => setShowAttachMenu(!showAttachMenu)}
+          disabled={sending}
         >
-          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={colors.primary} />
+          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={sending ? colors.textMuted : colors.primary} />
         </Pressable>
         <View style={styles.inputContainer}>
           <TextInput
@@ -829,9 +837,10 @@ export default function ChatScreen() {
             style={styles.input}
             value={newMessage}
             onChangeText={setNewMessage}
-            placeholder="Type a message..."
+            placeholder={sending ? "Sending..." : "Type a message..."}
             placeholderTextColor={colors.textMuted}
             multiline
+            editable={!sending}
             onFocus={() => setShowAttachMenu(false)}
           />
         </View>
@@ -840,7 +849,11 @@ export default function ChatScreen() {
           onPress={() => sendMessage()}
           disabled={!newMessage.trim() || sending}
         >
-          <Feather name="send" size={18} color={colors.background} />
+          {sending ? (
+            <ActivityIndicator size="small" color={colors.background} />
+          ) : (
+            <Feather name="send" size={18} color={colors.background} />
+          )}
         </Pressable>
       </View>
 
@@ -1205,6 +1218,21 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_500Medium",
     color: c.textSecondary,
+  },
+  sendingBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 8,
+    backgroundColor: c.accentMuted,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
+  sendingBarText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: c.accent,
   },
   inputBar: {
     flexDirection: "row",
