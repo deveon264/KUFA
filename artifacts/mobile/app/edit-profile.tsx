@@ -18,13 +18,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function EditProfileScreen() {
   const colors = useColors();
+  const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, token, refreshProfile } = useAuth();
@@ -115,9 +116,14 @@ export default function EditProfileScreen() {
             {profilePhoto ? (
               <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
-              <View style={styles.avatarPlaceholder}>
-                <Feather name="user" size={40} color={colors.textMuted} />
-              </View>
+              <LinearGradient
+                colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.avatarPlaceholder}
+              >
+                <Feather name="user" size={40} color={colors.white} />
+              </LinearGradient>
             )}
             {profilePhoto && (
               <Pressable style={styles.deleteIcon} onPress={removePhoto}>

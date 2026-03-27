@@ -357,12 +357,12 @@ export default function ListingDetailScreen() {
                 <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
               ) : (
                 <LinearGradient
-                  colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.surfaceLight, colors.surfaceLight]}
+                  colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.sellerAvatarPlaceholder}
                 >
-                  <Feather name="user" size={24} color={isDark ? colors.white : colors.textMuted} />
+                  <Feather name="user" size={24} color={colors.white} />
                 </LinearGradient>
               )}
               <View style={styles.sellerInfo}>

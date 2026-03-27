@@ -125,12 +125,12 @@ function SwipeableConversation({
             <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
-              colors={isDark ? ["#4A8C8A", "#B8896A"] : [colors.surface, colors.surface]}
+              colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.avatarPlaceholder}
             >
-              <Feather name="user" size={20} color={isDark ? colors.white : colors.textMuted} />
+              <Feather name="user" size={20} color={colors.white} />
             </LinearGradient>
           )}
           {(item.unreadCount ?? 0) > 0 && (
