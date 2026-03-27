@@ -197,6 +197,7 @@ export default function SearchScreen() {
     minPrice,
     maxPrice,
     nearbyMode,
+    sortBy !== "newest" ? sortBy : "",
   ].filter(Boolean).length;
 
   return (
@@ -276,7 +277,6 @@ export default function SearchScreen() {
               <Text style={styles.filterLabel}>Sort By</Text>
               <View style={styles.filterChipRow}>
                 {([
-                  { key: "newest" as SortOption, label: "Newest" },
                   { key: "price_asc" as SortOption, label: "Price: Low" },
                   { key: "price_desc" as SortOption, label: "Price: High" },
                   ...(nearbyMode ? [{ key: "distance" as SortOption, label: "Nearest" }] : []),
