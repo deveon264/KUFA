@@ -1009,7 +1009,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderRadius: 18,
   },
   myMessage: {
-    backgroundColor: c.primary,
+    backgroundColor: isDark ? "#F4AB74" : c.primary,
     borderBottomRightRadius: 4,
   },
   theirMessage: {
@@ -1271,7 +1271,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: c.primary,
+    backgroundColor: isDark ? "#F4AB74" : c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
