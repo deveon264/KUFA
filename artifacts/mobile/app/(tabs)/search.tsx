@@ -37,6 +37,7 @@ export default function SearchScreen() {
     lng?: string;
     radius?: string;
     openFilters?: string;
+    _t?: string;
   }>();
 
   const [search, setSearch] = useState(params.q || "");
@@ -60,7 +61,7 @@ export default function SearchScreen() {
   }, [params.q]);
 
   useEffect(() => {
-    if (params.openFilters === "true") {
+    if (params.openFilters) {
       setShowFilters(true);
     }
   }, [params.openFilters]);
