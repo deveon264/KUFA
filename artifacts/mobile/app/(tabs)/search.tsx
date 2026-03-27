@@ -332,7 +332,7 @@ export default function SearchScreen() {
                 <Feather
                   name="map-pin"
                   size={16}
-                  color={nearbyMode ? (isDark ? "#ffffff" : colors.background) : (isDark ? "#6db5c7" : colors.primary)}
+                  color={nearbyMode ? (isDark ? "#242928" : colors.background) : (isDark ? "#6db5c7" : colors.primary)}
                 />
                 <Text
                   style={[
@@ -619,7 +619,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     color: isDark ? "#6db5c7" : c.primary,
   },
   locationToggleTextActive: {
-    color: isDark ? "#ffffff" : c.background,
+    color: isDark ? "#242928" : c.background,
   },
   radiusSection: {
     marginTop: 10,
