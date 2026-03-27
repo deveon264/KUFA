@@ -68,7 +68,7 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
       .from(reviewsTable)
       .where(eq(reviewsTable.sellerId, conversation.sellerId));
 
-    if (agg?.avg !== null && agg?.avg !== undefined) {
+    if (agg?.avg !== null && agg?.avg !== undefined && (agg?.count ?? 0) >= 3) {
       await db
         .update(usersTable)
         .set({ rating: parseFloat(parseFloat(agg.avg as unknown as string).toFixed(2)) })
