@@ -86,7 +86,8 @@ function ReviewCard({ review }: { review: Review }) {
 
 export default function SellerScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const sellerId = parseInt(id || "0");
@@ -246,7 +247,7 @@ export default function SellerScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -342,7 +343,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
