@@ -157,10 +157,10 @@ export default function TabLayout() {
                 width: 54,
                 height: 54,
                 borderRadius: 27,
-                backgroundColor: colors.primary,
+                backgroundColor: "#F2AA73",
                 alignItems: "center",
                 justifyContent: "center",
-                shadowColor: colors.primary,
+                shadowColor: "#F2AA73",
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.35,
                 shadowRadius: 8,
@@ -168,7 +168,7 @@ export default function TabLayout() {
               }}>
                 <Feather name="plus-circle" size={30} color={colors.white} />
               </View>
-              <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.primary, marginTop: 4 }}>
+              <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: "#F2AA73", marginTop: 4 }}>
                 Sell
               </Text>
             </View>
