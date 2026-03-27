@@ -166,12 +166,12 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: "#E0E0E0",
     ...(Platform.OS === "web"
-      ? { boxShadow: "0 2px 12px rgba(0,0,0,0.08)" }
+      ? { boxShadow: "0 3px 14px rgba(0,0,0,0.12)" }
       : {
           shadowColor: "#000",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.08,
-          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.12,
+          shadowRadius: 14,
           elevation: 3,
         }),
   },
