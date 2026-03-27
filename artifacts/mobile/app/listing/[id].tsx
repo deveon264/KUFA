@@ -408,7 +408,7 @@ export default function ListingDetailScreen() {
         />
       </Pressable>
 
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + webBottomInset + 16 }]}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) + webBottomInset + 16 }]}>
         {user && listing.seller.id === user.id ? (
           <View style={{ flexDirection: "row", flex: 1, gap: 8 }}>
             <Pressable
