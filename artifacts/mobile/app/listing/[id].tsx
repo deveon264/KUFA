@@ -589,7 +589,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
