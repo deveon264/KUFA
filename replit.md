@@ -48,6 +48,8 @@ artifacts-monorepo/
 - **Theme pattern**: `useColors()` hook + `createStyles(c: ColorPalette)` function + `React.useMemo(() => createStyles(colors), [colors])`
 - **Key files**: `constants/colors.ts` (palettes), `context/ThemeContext.tsx` (provider+hooks), `app/_layout.tsx` (ThemeProvider wrapper)
 - Sub-components that reference colors must call `useColors()` themselves (not inherit from parent scope)
+- **Palette tokens**: `background`, `surface`, `surfaceLight`, `card`, `border`, `borderLight`, `primary`, `primaryDark`, `primaryMuted`, `accent`, `accentMuted`, `text`, `textSecondary`, `textMuted`, `error`, `errorMuted`, `warning`, `white`, `black`, `overlay`, `gradient`, `gradientAccent`, `tabBar`, `statusBar`, `inputBg`, `inputBorder`
+- All background/surface/border colors use palette tokens — no hardcoded hex in styles (semantic colors like star gold `#F5A623`, error red `#EF4444` are intentionally fixed across themes)
 - Logo at `artifacts/mobile/assets/images/icon.png`
 - Namibian Dollar (N$) currency formatting
 

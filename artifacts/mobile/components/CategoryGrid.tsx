@@ -104,7 +104,7 @@ const createStyles = (c: ColorPalette) =>
       width: 52,
       height: 52,
       borderRadius: 16,
-      backgroundColor: c.background === "#FFFFFF" ? "#EDF7F7" : c.card,
+      backgroundColor: c.accentMuted,
       alignItems: "center",
       justifyContent: "center",
     },

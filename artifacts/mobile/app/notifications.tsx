@@ -14,7 +14,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
@@ -29,7 +29,7 @@ interface AppNotification {
   createdAt: string;
 }
 
-const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
+const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#FFF8EC" },
   system:       { icon: "info",           color: "#4A9FA0", bg: "#EEF7F7" },
   safety:       { icon: "shield",         color: "#E05C5C", bg: "#FEF2F2" },
@@ -37,8 +37,17 @@ const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#EEF9F2" },
 };
 
-function getTypeConfig(type: string, colors: { primary: string; surface: string }) {
-  return TYPE_CONFIG[type] ?? { icon: "bell", color: colors.primary, bg: colors.surface };
+const DARK_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
+  rating:       { icon: "star",           color: "#F5A623", bg: "#3D3020" },
+  system:       { icon: "info",           color: "#4A9FA0", bg: "#1E3535" },
+  safety:       { icon: "shield",         color: "#E05C5C", bg: "#3D1F1F" },
+  promotion:    { icon: "zap",            color: "#7C5CBF", bg: "#2D2040" },
+  recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#1F3D25" },
+};
+
+function getTypeConfig(type: string, colors: { primary: string; surface: string }, isDark: boolean) {
+  const config = isDark ? DARK_TYPE_CONFIG : LIGHT_TYPE_CONFIG;
+  return config[type] ?? { icon: "bell", color: colors.primary, bg: colors.surface };
 }
 
 function timeAgo(dateStr: string): string {
@@ -63,8 +72,9 @@ function NotificationRow({
   onPress: (id: number) => void;
 }) {
   const colors = useColors();
+  const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const cfg = getTypeConfig(item.type, colors);
+  const cfg = getTypeConfig(item.type, colors, isDark);
 
   return (
     <Pressable
@@ -306,7 +316,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     gap: 12,
   },
   rowUnread: {
-    backgroundColor: "#F7FBFB",
+    backgroundColor: c.accentMuted,
   },
   iconWrap: {
     width: 44,

@@ -96,7 +96,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
                 <Feather
                   name="star"
                   size={40}
-                  color={star <= activeRating ? "#F5A623" : "#E0E0E0"}
+                  color={star <= activeRating ? "#F5A623" : colors.borderLight}
                 />
               </Pressable>
             ))}

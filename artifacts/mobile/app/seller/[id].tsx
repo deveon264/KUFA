@@ -36,7 +36,7 @@ function StarRow({ rating }: { rating: number }) {
           key={s}
           name="star"
           size={13}
-          color={s <= Math.round(rating) ? "#F5A623" : "#E0E0E0"}
+          color={s <= Math.round(rating) ? "#F5A623" : colors.borderLight}
         />
       ))}
     </View>

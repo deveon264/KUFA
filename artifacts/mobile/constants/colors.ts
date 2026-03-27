@@ -9,10 +9,12 @@ export type ColorPalette = {
   primaryDark: string;
   primaryMuted: string;
   accent: string;
+  accentMuted: string;
   text: string;
   textSecondary: string;
   textMuted: string;
   error: string;
+  errorMuted: string;
   warning: string;
   white: string;
   black: string;
@@ -21,6 +23,8 @@ export type ColorPalette = {
   gradientAccent: readonly [string, string];
   tabBar: string;
   statusBar: string;
+  inputBg: string;
+  inputBorder: string;
 };
 
 export const lightColors: ColorPalette = {
@@ -34,10 +38,12 @@ export const lightColors: ColorPalette = {
   primaryDark: "#D69655",
   primaryMuted: "#F4BC9C",
   accent: "#4A9FA0",
+  accentMuted: "#EDF7F7",
   text: "#2D2D2D",
   textSecondary: "#5A5A5A",
   textMuted: "#909090",
   error: "#EF4444",
+  errorMuted: "#FFE8E8",
   warning: "#F59E0B",
   white: "#FFFFFF",
   black: "#000000",
@@ -46,6 +52,8 @@ export const lightColors: ColorPalette = {
   gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
   tabBar: "#FFFFFF",
   statusBar: "#4A9FA0",
+  inputBg: "#F8F8F8",
+  inputBorder: "#EBEBEB",
 };
 
 export const darkColors: ColorPalette = {
@@ -59,10 +67,12 @@ export const darkColors: ColorPalette = {
   primaryDark: "#D69655",
   primaryMuted: "#7A5A3E",
   accent: "#4A9FA0",
+  accentMuted: "#1E3535",
   text: "#F0F0F0",
   textSecondary: "#A0A0B0",
   textMuted: "#707080",
   error: "#EF4444",
+  errorMuted: "#3D1F1F",
   warning: "#F59E0B",
   white: "#FFFFFF",
   black: "#000000",
@@ -71,6 +81,8 @@ export const darkColors: ColorPalette = {
   gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
   tabBar: "#1A1D2E",
   statusBar: "#4A9FA0",
+  inputBg: "#252840",
+  inputBorder: "#333650",
 };
 
 const Colors = {

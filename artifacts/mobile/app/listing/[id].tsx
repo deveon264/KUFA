@@ -497,7 +497,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   imageSlider: {
     width,
     height: width * 0.8,
-    backgroundColor: "#F0F0F0",
+    backgroundColor: c.surface,
     overflow: "hidden",
   },
   sliderImage: {
@@ -507,7 +507,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   placeholderImage: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F0F0F0",
+    backgroundColor: c.surface,
   },
   backButton: {
     position: "absolute",

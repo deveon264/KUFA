@@ -336,7 +336,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.text,
   },
   badge: {
-    backgroundColor: "#E8F5F5",
+    backgroundColor: c.accentMuted,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -350,7 +350,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     width: 50,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: c.borderLight,
     justifyContent: "center",
     paddingHorizontal: 2,
   },
@@ -436,7 +436,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     justifyContent: "space-between",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
+    borderBottomColor: c.border,
   },
   menuItem_last: {
     borderBottomWidth: 0,
@@ -465,7 +465,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.primary,
   },
   notVerifiedBadge: {
-    backgroundColor: "#FFE8E8",
+    backgroundColor: c.errorMuted,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,

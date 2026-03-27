@@ -498,7 +498,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#EDF7F7",
+    backgroundColor: c.accentMuted,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,

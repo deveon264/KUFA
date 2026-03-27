@@ -300,7 +300,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#E8E8E8",
+    borderColor: c.border,
   },
   statItem: {
     flex: 1,
@@ -320,7 +320,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   statDivider: {
     width: 1,
     height: 36,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: c.borderLight,
   },
   card: {
     flexDirection: "row",
@@ -328,7 +328,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#E0E0E0",
+    borderColor: c.border,
   },
   cardPressed: {
     opacity: 0.9,
@@ -423,7 +423,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     alignItems: "center",
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: "#F0F0F0",
+    borderTopColor: c.border,
     marginTop: 6,
   },
   actionBtn: {

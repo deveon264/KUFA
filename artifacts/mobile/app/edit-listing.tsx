@@ -492,7 +492,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.textSecondary,
   },
   input: {
-    backgroundColor: "#F8F8F8",
+    backgroundColor: c.inputBg,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 14,
@@ -500,7 +500,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: c.text,
     borderWidth: 1,
-    borderColor: "#EBEBEB",
+    borderColor: c.inputBorder,
   },
   inputText: {
     fontSize: 15,
@@ -529,12 +529,12 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: "#F5F5F5",
+    backgroundColor: c.surfaceLight,
     borderWidth: 1.5,
-    borderColor: "#EBEBEB",
+    borderColor: c.inputBorder,
   },
   chipActive: {
-    backgroundColor: "#EDF7F7",
+    backgroundColor: c.accentMuted,
     borderColor: c.accent,
     borderWidth: 1.5,
   },

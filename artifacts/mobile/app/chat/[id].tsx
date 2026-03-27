@@ -999,7 +999,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   theirMessage: {
-    backgroundColor: "#F0F0F0",
+    backgroundColor: c.surface,
     borderBottomLeftRadius: 4,
   },
   messageText: {
