@@ -501,12 +501,12 @@ const styles = StyleSheet.create({
   activeFilterText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: Colors.dark.white,
   },
   clearFiltersLink: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
+    color: Colors.dark.white,
   },
   emptyContainer: {
     alignItems: "center",
