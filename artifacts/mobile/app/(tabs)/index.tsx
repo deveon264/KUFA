@@ -18,7 +18,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
-import { useIsFocused } from "@react-navigation/native";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
@@ -39,8 +38,7 @@ interface UserLocation {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  useIsFocused();
-  const styles = createStyles(colors);
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
