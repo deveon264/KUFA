@@ -15,11 +15,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useGetSavedListings } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
 
 export default function SavedScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const router = useRouter();
@@ -46,7 +49,7 @@ export default function SavedScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <View style={styles.emptyIconWrap}>
-          <Feather name="heart" size={36} color={Colors.dark.accent} />
+          <Feather name="heart" size={36} color={colors.accent} />
         </View>
         <Text style={styles.emptyTitle}>Your saved items</Text>
         <Text style={styles.emptyText}>Sign in to save items you love</Text>
@@ -57,7 +60,7 @@ export default function SavedScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -65,13 +68,13 @@ export default function SavedScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
       >
         <Pressable onPress={() => router.back()}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.title}>Saved Items</Text>
         <View style={{ width: 24 }} />
@@ -89,12 +92,12 @@ export default function SavedScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.primary}
+            tintColor={colors.primary}
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Feather name="heart" size={48} color={Colors.dark.textMuted} />
+            <Feather name="heart" size={48} color={colors.textMuted} />
             <Text style={styles.emptyText}>No saved items yet</Text>
             <Text style={styles.emptySubtext}>Tap the heart icon on any listing to save it</Text>
           </View>
@@ -104,10 +107,10 @@ export default function SavedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -124,7 +127,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
     flex: 1,
     textAlign: "center",
   },
@@ -149,16 +152,16 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   emptySubtext: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
 });

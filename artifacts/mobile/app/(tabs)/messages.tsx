@@ -18,7 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Swipeable } from "react-native-gesture-handler";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
 
@@ -52,6 +53,8 @@ function SwipeableConversation({
   onArchive: (id: number) => void;
   onUnarchive: (id: number) => void;
 }) {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const swipeableRef = useRef<Swipeable>(null);
 
   const renderRightActions = (
@@ -82,7 +85,7 @@ function SwipeableConversation({
         }}
       >
         <Animated.View style={{ alignItems: "center", gap: 4, transform: [{ scale }], opacity }}>
-          <Feather name={isArchived ? "inbox" : "archive"} size={22} color={Colors.dark.white} />
+          <Feather name={isArchived ? "inbox" : "archive"} size={22} color={colors.white} />
           <Text style={styles.archiveActionText}>{isArchived ? "Unarchive" : "Archive"}</Text>
         </Animated.View>
       </Pressable>
@@ -117,7 +120,7 @@ function SwipeableConversation({
             <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
           ) : (
             <View style={styles.avatarPlaceholder}>
-              <Feather name="user" size={20} color={Colors.dark.textMuted} />
+              <Feather name="user" size={20} color={colors.textMuted} />
             </View>
           )}
           {(item.unreadCount ?? 0) > 0 && (
@@ -170,6 +173,8 @@ function timeAgo(dateStr: string | null | undefined) {
 }
 
 export default function MessagesScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -257,7 +262,7 @@ export default function MessagesScreen() {
     return (
       <View style={[styles.container, styles.center]}>
         <View style={styles.emptyIconWrap}>
-          <Feather name="message-circle" size={36} color={Colors.dark.accent} />
+          <Feather name="message-circle" size={36} color={colors.accent} />
         </View>
         <Text style={styles.emptyTitle}>Your messages</Text>
         <Text style={styles.emptyText}>Sign in to view messages</Text>
@@ -268,7 +273,7 @@ export default function MessagesScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -276,7 +281,7 @@ export default function MessagesScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
@@ -288,7 +293,7 @@ export default function MessagesScreen() {
             router.back();
           }
         }}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.title}>{showArchived ? "Archived Chats" : "Messages"}</Text>
         {!showArchived ? (
@@ -297,7 +302,7 @@ export default function MessagesScreen() {
             style={{ padding: 4 }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Feather name="archive" size={22} color={Colors.dark.white} />
+            <Feather name="archive" size={22} color={colors.white} />
           </Pressable>
         ) : (
           <View style={{ width: 24 }} />
@@ -317,12 +322,12 @@ export default function MessagesScreen() {
         )}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.dark.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Feather name={showArchived ? "archive" : "message-circle"} size={48} color={Colors.dark.textMuted} />
+            <Feather name={showArchived ? "archive" : "message-circle"} size={48} color={colors.textMuted} />
             <Text style={styles.emptyText}>
               {showArchived ? "No archived chats" : "No messages yet"}
             </Text>
@@ -338,10 +343,10 @@ export default function MessagesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -358,14 +363,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   conversationItem: {
     flexDirection: "row",
     padding: 16,
     gap: 12,
     alignItems: "center",
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   avatarContainer: {
     position: "relative",
@@ -379,17 +384,17 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   unreadBadge: {
     position: "absolute",
     top: -2,
     right: -2,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -400,7 +405,7 @@ const styles = StyleSheet.create({
   unreadText: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.background,
+    color: c.background,
   },
   conversationInfo: {
     flex: 1,
@@ -414,13 +419,13 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
     flex: 1,
   },
   timeText: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   listingRow: {
     flexDirection: "row",
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
   listingTitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.primary,
+    color: c.primary,
     flexShrink: 1,
   },
   roleBadge: {
@@ -450,39 +455,39 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   buyingText: {
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   sellingText: {
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   lastMessage: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 2,
   },
   unreadMessage: {
-    color: Colors.dark.text,
+    color: c.text,
     fontFamily: "Inter_500Medium",
   },
   separator: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: c.border,
     marginHorizontal: 16,
   },
   archiveAction: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     justifyContent: "center",
     alignItems: "center",
     width: 90,
   },
   unarchiveAction: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
   },
   archiveActionText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   emptyContainer: {
     alignItems: "center",
@@ -501,16 +506,16 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   emptyText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   emptySubtext: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
 });

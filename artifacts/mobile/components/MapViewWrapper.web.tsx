@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 
 interface MapViewWrapperProps {
   region: any;
@@ -14,6 +15,8 @@ interface MapViewWrapperProps {
 }
 
 export default function MapViewWrapper(props: MapViewWrapperProps) {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.webFallback, props.style]}>
       <Text style={styles.webText}>Map is available on your phone</Text>
@@ -22,22 +25,22 @@ export default function MapViewWrapper(props: MapViewWrapperProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   webFallback: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
   },
   webText: {
     fontSize: 16,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   webSubtext: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 4,
   },
 });

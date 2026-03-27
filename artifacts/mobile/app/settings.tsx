@@ -16,7 +16,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
 
@@ -31,6 +32,8 @@ function PasswordInput({
   placeholder?: string;
   style?: any;
 }) {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [show, setShow] = useState(false);
   return (
     <View style={[styles.passwordRow, style]}>
@@ -39,18 +42,20 @@ function PasswordInput({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder ?? "Enter password"}
-        placeholderTextColor={Colors.dark.textMuted}
+        placeholderTextColor={colors.textMuted}
         secureTextEntry={!show}
         autoCapitalize="none"
       />
       <Pressable onPress={() => setShow((s) => !s)} style={styles.eyeBtn}>
-        <Feather name={show ? "eye-off" : "eye"} size={18} color={Colors.dark.textMuted} />
+        <Feather name={show ? "eye-off" : "eye"} size={18} color={colors.textMuted} />
       </Pressable>
     </View>
   );
 }
 
 export default function SettingsScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -200,13 +205,13 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 14 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Settings</Text>
         <View style={{ width: 36 }} />
@@ -228,13 +233,13 @@ export default function SettingsScreen() {
             }}
           >
             <View style={styles.menuLeft}>
-              <Feather name="mail" size={20} color={Colors.dark.accent} />
+              <Feather name="mail" size={20} color={colors.accent} />
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuText}>Change Email</Text>
                 <Text style={styles.menuSubtext}>{user?.email}</Text>
               </View>
             </View>
-            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
 
           <Pressable
@@ -247,13 +252,13 @@ export default function SettingsScreen() {
             }}
           >
             <View style={styles.menuLeft}>
-              <Feather name="lock" size={20} color={Colors.dark.accent} />
+              <Feather name="lock" size={20} color={colors.accent} />
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuText}>Change Password</Text>
                 <Text style={styles.menuSubtext}>Update your account password</Text>
               </View>
             </View>
-            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
 
           <Pressable
@@ -261,13 +266,13 @@ export default function SettingsScreen() {
             onPress={() => router.push({ pathname: "/auth", params: { mode: "forgot" } })}
           >
             <View style={styles.menuLeft}>
-              <Feather name="key" size={20} color={Colors.dark.accent} />
+              <Feather name="key" size={20} color={colors.accent} />
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuText}>Forgot Password?</Text>
                 <Text style={styles.menuSubtext}>Reset your password using your email</Text>
               </View>
             </View>
-            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -288,7 +293,7 @@ export default function SettingsScreen() {
                 <Text style={styles.menuSubtext}>Permanently delete your account and data</Text>
               </View>
             </View>
-            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
         </View>
       </ScrollView>
@@ -312,7 +317,7 @@ export default function SettingsScreen() {
               value={newEmail}
               onChangeText={setNewEmail}
               placeholder="Enter new email"
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="email-address"
               autoCapitalize="none"
             />
@@ -338,7 +343,7 @@ export default function SettingsScreen() {
                 disabled={emailLoading}
               >
                 {emailLoading ? (
-                  <ActivityIndicator size="small" color={Colors.dark.white} />
+                  <ActivityIndicator size="small" color={colors.white} />
                 ) : (
                   <Text style={styles.confirmBtnText}>Update Email</Text>
                 )}
@@ -398,7 +403,7 @@ export default function SettingsScreen() {
                 disabled={passwordLoading}
               >
                 {passwordLoading ? (
-                  <ActivityIndicator size="small" color={Colors.dark.white} />
+                  <ActivityIndicator size="small" color={colors.white} />
                 ) : (
                   <Text style={styles.confirmBtnText}>Update Password</Text>
                 )}
@@ -486,7 +491,7 @@ export default function SettingsScreen() {
                     disabled={deleteLoading}
                   >
                     {deleteLoading ? (
-                      <ActivityIndicator size="small" color={Colors.dark.white} />
+                      <ActivityIndicator size="small" color={colors.white} />
                     ) : (
                       <Text style={styles.deleteBtnText}>Delete My Account</Text>
                     )}
@@ -501,10 +506,10 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   header: {
     flexDirection: "row",
@@ -524,7 +529,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   content: {
     flex: 1,
@@ -538,7 +543,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 10,
@@ -547,7 +552,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     paddingHorizontal: 16,
     paddingVertical: 16,
     borderRadius: 14,
@@ -564,12 +569,12 @@ const styles = StyleSheet.create({
   menuText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
   },
   menuSubtext: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 2,
   },
   modalOverlay: {
@@ -580,7 +585,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalCard: {
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
     borderRadius: 20,
     padding: 24,
     width: "100%",
@@ -589,14 +594,14 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
     textAlign: "center",
     marginBottom: 8,
   },
   modalDesc: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "center",
     marginBottom: 20,
     lineHeight: 20,
@@ -604,28 +609,28 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   passwordRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     paddingHorizontal: 14,
   },
   passwordInput: {
@@ -633,7 +638,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   eyeBtn: {
     paddingLeft: 10,
@@ -648,25 +653,25 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     alignItems: "center",
   },
   cancelBtnText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   confirmBtn: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     alignItems: "center",
   },
   confirmBtnText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   deleteBtn: {
     flex: 1,
@@ -678,7 +683,7 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   btnDisabled: {
     opacity: 0.6,
@@ -701,7 +706,7 @@ const styles = StyleSheet.create({
   deleteInfoItem: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     lineHeight: 18,
     paddingLeft: 8,
   },

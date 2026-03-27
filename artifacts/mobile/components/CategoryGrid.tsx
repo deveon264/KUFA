@@ -1,7 +1,8 @@
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useMemo } from "react";
 import { StyleSheet, Text, View, Pressable, ScrollView } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 
 interface Category {
   id: number;
@@ -35,6 +36,8 @@ const PADDING_H = 16;
 
 export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridProps) {
   const scrollRef = useRef<ScrollView>(null);
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const initialOffset = useRef<number | null>(null);
 
@@ -71,7 +74,7 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
               <Feather
                 name={iconName}
                 size={22}
-                color={isSelected ? Colors.dark.white : Colors.dark.accent}
+                color={isSelected ? colors.white : colors.accent}
               />
             </View>
             <Text style={[styles.label, isSelected && styles.labelSelected]} numberOfLines={1}>
@@ -84,37 +87,38 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: PADDING_H,
-    gap: ITEM_GAP,
-    paddingVertical: 4,
-  },
-  item: {
-    alignItems: "center",
-    width: ITEM_WIDTH,
-    gap: 6,
-  },
-  itemSelected: {},
-  iconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: "#EDF7F7",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconSelected: {
-    backgroundColor: Colors.dark.accent,
-  },
-  label: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
-    textAlign: "center",
-  },
-  labelSelected: {
-    color: Colors.dark.accent,
-    fontFamily: "Inter_600SemiBold",
-  },
-});
+const createStyles = (c: ColorPalette) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingHorizontal: PADDING_H,
+      gap: ITEM_GAP,
+      paddingVertical: 4,
+    },
+    item: {
+      alignItems: "center",
+      width: ITEM_WIDTH,
+      gap: 6,
+    },
+    itemSelected: {},
+    iconContainer: {
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      backgroundColor: c.background === "#FFFFFF" ? "#EDF7F7" : c.card,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    iconSelected: {
+      backgroundColor: c.accent,
+    },
+    label: {
+      fontSize: 11,
+      fontFamily: "Inter_500Medium",
+      color: c.textSecondary,
+      textAlign: "center",
+    },
+    labelSelected: {
+      color: c.accent,
+      fontFamily: "Inter_600SemiBold",
+    },
+  });

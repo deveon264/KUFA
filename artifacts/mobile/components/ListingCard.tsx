@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { StyleSheet, Text, View, Pressable, Platform } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -6,7 +6,8 @@ import { router } from "expo-router";
 import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 
 
 const PRICE_TYPE_LABELS: Record<string, string> = {
@@ -36,6 +37,8 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, onPress }: ListingCardProps) {
   const { user } = useAuth();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(!!listing.isSaved);
   const saveMutation = useSaveListing();
@@ -115,7 +118,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
           />
         ) : (
           <View style={styles.placeholderImage}>
-            <Feather name="image" size={32} color={Colors.dark.textMuted} />
+            <Feather name="image" size={32} color={colors.textMuted} />
           </View>
         )}
         {listing.isSold && (
@@ -125,7 +128,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         )}
         {listing.isFeatured && !listing.isSold && (
           <View style={styles.featuredBadge}>
-            <Feather name="star" size={10} color={Colors.dark.white} />
+            <Feather name="star" size={10} color={colors.white} />
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
@@ -135,7 +138,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             onPress={(e) => { e.stopPropagation(); handleToggleSave(); }}
             hitSlop={12}
           >
-            <Feather name="heart" size={16} color={Colors.dark.white} />
+            <Feather name="heart" size={16} color={colors.white} />
           </Pressable>
         )}
       </View>
@@ -144,7 +147,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
         <Text style={styles.price}>{formatPrice(listing.price)}</Text>
         <View style={styles.metaRow}>
           <View style={styles.meta}>
-            <Feather name="map-pin" size={10} color={Colors.dark.textMuted} />
+            <Feather name="map-pin" size={10} color={colors.textMuted} />
             <Text style={styles.metaText} numberOfLines={1}>
               {listing.city}
             </Text>
@@ -156,134 +159,134 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    flex: 1,
-    backgroundColor: Colors.dark.card,
-    borderRadius: 16,
-    overflow: "hidden",
-    marginBottom: 12,
-    borderWidth: 0.5,
-    borderColor: "#E0E0E0",
-    ...(Platform.OS === "web"
-      ? { boxShadow: "0 3px 14px rgba(0,0,0,0.12)" }
-      : {
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: 0.12,
-          shadowRadius: 14,
-          elevation: 3,
-        }),
-  },
-  pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  imageContainer: {
-    width: "100%",
-    aspectRatio: 1 / 0.8,
-    backgroundColor: Colors.dark.surface,
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-  },
-  placeholderImage: {
-    width: "100%",
-    height: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
-  },
-  soldOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 5,
-  },
-  soldOverlayText: {
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
-    letterSpacing: 4,
-    borderWidth: 2,
-    borderColor: Colors.dark.white,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 4,
-    transform: [{ rotate: "-12deg" }],
-  },
-  featuredBadge: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: Colors.dark.primary,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  featuredText: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
-  },
-  heartButton: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-    backdropFilter: "blur(4px)",
-  },
-  heartButtonSaved: {
-    backgroundColor: Colors.dark.error,
-  },
-  info: {
-    padding: 12,
-    gap: 4,
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 4,
-  },
-  price: {
-    fontSize: 15,
-    fontFamily: "Inter_700Bold",
-    color: Colors.dark.primary,
-  },
-  title: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
-    lineHeight: 20,
-  },
-  meta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    flexShrink: 1,
-  },
-  metaText: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
-    flexShrink: 1,
-  },
-  time: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
-    flexShrink: 0,
-  },
-});
+const createStyles = (c: ColorPalette) =>
+  StyleSheet.create({
+    card: {
+      flex: 1,
+      backgroundColor: c.card,
+      borderRadius: 16,
+      overflow: "hidden",
+      marginBottom: 12,
+      borderWidth: 0.5,
+      borderColor: c.border,
+      ...(Platform.OS === "web"
+        ? { boxShadow: "0 3px 14px rgba(0,0,0,0.12)" }
+        : {
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.12,
+            shadowRadius: 14,
+            elevation: 3,
+          }),
+    },
+    pressed: {
+      opacity: 0.9,
+      transform: [{ scale: 0.98 }],
+    },
+    imageContainer: {
+      width: "100%",
+      aspectRatio: 1 / 0.8,
+      backgroundColor: c.surface,
+    },
+    image: {
+      width: "100%",
+      height: "100%",
+    },
+    placeholderImage: {
+      width: "100%",
+      height: "100%",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: c.surface,
+    },
+    soldOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 5,
+    },
+    soldOverlayText: {
+      fontSize: 22,
+      fontFamily: "Inter_700Bold",
+      color: c.white,
+      letterSpacing: 4,
+      borderWidth: 2,
+      borderColor: c.white,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: 4,
+      transform: [{ rotate: "-12deg" }],
+    },
+    featuredBadge: {
+      position: "absolute",
+      top: 8,
+      left: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: c.primary,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    featuredText: {
+      fontSize: 10,
+      fontFamily: "Inter_600SemiBold",
+      color: c.white,
+    },
+    heartButton: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: "rgba(0,0,0,0.3)",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 10,
+    },
+    heartButtonSaved: {
+      backgroundColor: c.error,
+    },
+    info: {
+      padding: 12,
+      gap: 4,
+    },
+    metaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 4,
+    },
+    price: {
+      fontSize: 15,
+      fontFamily: "Inter_700Bold",
+      color: c.primary,
+    },
+    title: {
+      fontSize: 15,
+      fontFamily: "Inter_600SemiBold",
+      color: c.text,
+      lineHeight: 20,
+    },
+    meta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      flexShrink: 1,
+    },
+    metaText: {
+      fontSize: 11,
+      fontFamily: "Inter_400Regular",
+      color: c.textMuted,
+      flexShrink: 1,
+    },
+    time: {
+      fontSize: 11,
+      fontFamily: "Inter_400Regular",
+      color: c.textMuted,
+      flexShrink: 0,
+    },
+  });

@@ -24,11 +24,14 @@ import {
   uploadListingImage,
 } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function EditListingScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
@@ -191,7 +194,7 @@ export default function EditListingScreen() {
   if (loadingListing) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -204,13 +207,13 @@ export default function EditListingScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()}>
-          <Feather name="x" size={24} color={Colors.dark.white} />
+          <Feather name="x" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Listing</Text>
         <View style={{ width: 24 }} />
@@ -226,7 +229,7 @@ export default function EditListingScreen() {
           <Text style={styles.label}>Photos (up to 5)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imageRow}>
             <Pressable style={styles.addImageButton} onPress={pickImages}>
-              <Feather name="camera" size={24} color={Colors.dark.primary} />
+              <Feather name="camera" size={24} color={colors.primary} />
               <Text style={styles.addImageText}>Add Photos</Text>
             </Pressable>
             {allDisplayImages.map((img, index) => (
@@ -244,7 +247,7 @@ export default function EditListingScreen() {
                     }
                   }}
                 >
-                  <Feather name="x" size={14} color={Colors.dark.white} />
+                  <Feather name="x" size={14} color={colors.white} />
                 </Pressable>
               </View>
             ))}
@@ -259,7 +262,7 @@ export default function EditListingScreen() {
               value={title}
               onChangeText={setTitle}
               placeholder="What are you selling?"
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
             />
           </View>
 
@@ -270,7 +273,7 @@ export default function EditListingScreen() {
               value={description}
               onChangeText={setDescription}
               placeholder="Describe your item..."
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
@@ -284,7 +287,7 @@ export default function EditListingScreen() {
               value={price}
               onChangeText={setPrice}
               placeholder="0.00"
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
             />
             {showPriceType && (
@@ -384,7 +387,7 @@ export default function EditListingScreen() {
                 router.push("/location-picker");
               }}
             >
-              <Feather name="map-pin" size={18} color={Colors.dark.accent} />
+              <Feather name="map-pin" size={18} color={colors.accent} />
               <Text style={styles.mapPickerText}>Pick from map</Text>
             </Pressable>
           </View>
@@ -398,7 +401,7 @@ export default function EditListingScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color={Colors.dark.background} />
+            <ActivityIndicator color={colors.background} />
           ) : (
             <Text style={styles.saveButtonText}>Save Changes</Text>
           )}
@@ -408,10 +411,10 @@ export default function EditListingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -427,7 +430,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   scroll: {
     flex: 1,
@@ -444,7 +447,7 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.dark.primary,
+    borderColor: c.primary,
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
@@ -453,7 +456,7 @@ const styles = StyleSheet.create({
   addImageText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   imageThumb: {
     width: 100,
@@ -486,7 +489,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   input: {
     backgroundColor: "#F8F8F8",
@@ -495,19 +498,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     borderWidth: 1,
     borderColor: "#EBEBEB",
   },
   inputText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   placeholderText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   textArea: {
     minHeight: 100,
@@ -532,23 +535,23 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: "#EDF7F7",
-    borderColor: Colors.dark.accent,
+    borderColor: c.accent,
     borderWidth: 1.5,
   },
   chipText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   chipTextActive: {
-    color: Colors.dark.text,
+    color: c.text,
     fontFamily: "Inter_600SemiBold",
   },
   cityList: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     overflow: "hidden",
   },
   mapPickerButton: {
@@ -561,34 +564,34 @@ const styles = StyleSheet.create({
   mapPickerText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   cityItem: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: c.border,
   },
   cityItemActive: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: c.primaryMuted,
   },
   cityText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   cityTextActive: {
-    color: Colors.dark.primary,
+    color: c.primary,
     fontFamily: "Inter_600SemiBold",
   },
   bottomBar: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
-    backgroundColor: Colors.dark.tabBar,
+    borderTopColor: c.border,
+    backgroundColor: c.tabBar,
   },
   saveButton: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
@@ -599,6 +602,6 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
 });

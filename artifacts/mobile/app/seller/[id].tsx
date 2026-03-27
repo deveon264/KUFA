@@ -15,7 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useGetUserById, useGetListings } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { ListingCard } from "@/components/ListingCard";
 import { API_BASE } from "@/constants/api";
 
@@ -43,6 +44,8 @@ function StarRow({ rating }: { rating: number }) {
 }
 
 function ReviewCard({ review }: { review: Review }) {
+  const colors = useColors();
+  const reviewStyles = React.useMemo(() => createReviewStyles(colors), [colors]);
   const timeAgo = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
     const days = Math.floor(diff / 86400000);
@@ -62,7 +65,7 @@ function ReviewCard({ review }: { review: Review }) {
             <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
           ) : (
             <View style={reviewStyles.reviewerAvatarPlaceholder}>
-              <Feather name="user" size={14} color={Colors.dark.textMuted} />
+              <Feather name="user" size={14} color={colors.textMuted} />
             </View>
           )}
           <View>
@@ -80,6 +83,8 @@ function ReviewCard({ review }: { review: Review }) {
 }
 
 export default function SellerScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const sellerId = parseInt(id || "0");
@@ -114,7 +119,7 @@ export default function SellerScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -139,7 +144,7 @@ export default function SellerScreen() {
           <Image source={{ uri: seller.profilePhoto }} style={styles.avatar} />
         ) : (
           <View style={styles.avatarPlaceholder}>
-            <Feather name="user" size={36} color={Colors.dark.textMuted} />
+            <Feather name="user" size={36} color={colors.textMuted} />
           </View>
         )}
         <View style={styles.nameSection}>
@@ -147,14 +152,14 @@ export default function SellerScreen() {
             <Text style={styles.name}>{seller.name}</Text>
             {seller.isVerified && (
               <View style={styles.verifiedBadge}>
-                <Feather name="check" size={12} color={Colors.dark.background} />
+                <Feather name="check" size={12} color={colors.background} />
               </View>
             )}
           </View>
           <Text style={styles.joinDate}>Member since {joinDate}</Text>
           {seller.city && (
             <View style={styles.locationRow}>
-              <Feather name="map-pin" size={12} color={Colors.dark.textMuted} />
+              <Feather name="map-pin" size={12} color={colors.textMuted} />
               <Text style={styles.locationText}>{seller.city}</Text>
             </View>
           )}
@@ -193,10 +198,10 @@ export default function SellerScreen() {
     <View style={styles.reviewsSection}>
       <Text style={styles.reviewsTitle}>Reviews</Text>
       {reviewsLoading ? (
-        <ActivityIndicator color={Colors.dark.primary} style={{ marginTop: 12 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />
       ) : reviews.length === 0 ? (
         <View style={styles.noReviews}>
-          <Feather name="star" size={32} color={Colors.dark.textMuted} />
+          <Feather name="star" size={32} color={colors.textMuted} />
           <Text style={styles.noReviewsText}>No reviews yet</Text>
           <Text style={styles.noReviewsSubText}>
             Reviews appear after a buyer completes a purchase
@@ -211,13 +216,13 @@ export default function SellerScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.navBar, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <Text style={styles.navTitle}>Seller Profile</Text>
         <View style={{ width: 36 }} />
@@ -239,10 +244,10 @@ export default function SellerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -251,7 +256,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   navBar: {
     flexDirection: "row",
@@ -270,7 +275,7 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   sellerHeader: {
     padding: 16,
@@ -290,11 +295,11 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   nameSection: {
     flex: 1,
@@ -308,20 +313,20 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   verifiedBadge: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   joinDate: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   locationRow: {
     flexDirection: "row",
@@ -331,15 +336,15 @@ const styles = StyleSheet.create({
   locationText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   statsRow: {
     flexDirection: "row",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   stat: {
     flex: 1,
@@ -349,21 +354,21 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   statLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   statDivider: {
     width: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: c.border,
   },
   listingsTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   row: {
     paddingHorizontal: 16,
@@ -377,7 +382,7 @@ const styles = StyleSheet.create({
   reviewsTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
     marginBottom: 4,
   },
   noReviews: {
@@ -388,25 +393,25 @@ const styles = StyleSheet.create({
   noReviewsText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   noReviewsSubText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "center",
     maxWidth: 260,
   },
 });
 
-const reviewStyles = StyleSheet.create({
+const createReviewStyles = (c: ColorPalette) => StyleSheet.create({
   card: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 14,
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   reviewHeader: {
     flexDirection: "row",
@@ -427,26 +432,26 @@ const reviewStyles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   reviewerName: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   reviewDate: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   reviewComment: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     lineHeight: 20,
   },
 });

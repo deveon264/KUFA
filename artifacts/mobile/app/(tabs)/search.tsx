@@ -19,7 +19,8 @@ import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 import type { GetListingsParams } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
 import { SkeletonGrid } from "@/components/SkeletonCard";
@@ -30,6 +31,8 @@ import { useAuth } from "@/context/AuthContext";
 type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
 export default function SearchScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -198,14 +201,14 @@ export default function SearchScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.headerGradient, { paddingTop: insets.top + webTopInset + 12 }]}
       >
         <View style={styles.headerTop}>
           <Pressable onPress={() => router.back()}>
-            <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+            <Feather name="arrow-left" size={24} color={colors.white} />
           </Pressable>
           <Text style={styles.headerTitle}>Search</Text>
           <View style={{ width: 24 }} />
@@ -243,14 +246,14 @@ export default function SearchScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
         ListFooterComponent={
-          loading ? <ActivityIndicator style={{ padding: 20 }} color={Colors.dark.primary} /> : null
+          loading ? <ActivityIndicator style={{ padding: 20 }} color={colors.primary} /> : null
         }
         ListEmptyComponent={
           loading ? (
             <SkeletonGrid count={6} />
           ) : (
             <View style={styles.emptyContainer}>
-              <Feather name="search" size={48} color={Colors.dark.textMuted} />
+              <Feather name="search" size={48} color={colors.textMuted} />
               <Text style={styles.emptyText}>No results found</Text>
               <Text style={styles.emptySubtext}>Try different search terms or filters</Text>
             </View>
@@ -264,7 +267,7 @@ export default function SearchScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filters</Text>
               <Pressable onPress={() => setShowFilters(false)}>
-                <Feather name="x" size={24} color={Colors.dark.text} />
+                <Feather name="x" size={24} color={colors.text} />
               </Pressable>
             </View>
 
@@ -297,7 +300,7 @@ export default function SearchScreen() {
                     value={minPrice}
                     onChangeText={setMinPrice}
                     placeholder="Min"
-                    placeholderTextColor={Colors.dark.textMuted}
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -308,7 +311,7 @@ export default function SearchScreen() {
                     value={maxPrice}
                     onChangeText={setMaxPrice}
                     placeholder="Max"
-                    placeholderTextColor={Colors.dark.textMuted}
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -328,7 +331,7 @@ export default function SearchScreen() {
                 <Feather
                   name="map-pin"
                   size={16}
-                  color={nearbyMode ? Colors.dark.background : Colors.dark.primary}
+                  color={nearbyMode ? colors.background : colors.primary}
                 />
                 <Text
                   style={[
@@ -438,10 +441,10 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   headerGradient: {
     paddingHorizontal: 16,
@@ -456,14 +459,14 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   headerContent: {
     gap: 12,
   },
   header: {
     paddingBottom: 12,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   row: {
     paddingHorizontal: 12,
@@ -479,16 +482,16 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: "#EDF7F7",
-    borderColor: Colors.dark.accent,
+    borderColor: c.accent,
     borderWidth: 1.5,
   },
   chipText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   chipTextActive: {
-    color: Colors.dark.text,
+    color: c.text,
     fontFamily: "Inter_600SemiBold",
   },
   activeFilters: {
@@ -501,12 +504,12 @@ const styles = StyleSheet.create({
   activeFilterText: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
+    color: c.white,
   },
   clearFiltersLink: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
+    color: c.white,
   },
   emptyContainer: {
     alignItems: "center",
@@ -516,12 +519,12 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   emptySubtext: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   modalOverlay: {
     flex: 1,
@@ -529,7 +532,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: Colors.dark.white,
+    backgroundColor: c.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "80%",
@@ -540,12 +543,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: c.border,
   },
   modalTitle: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   filterScroll: {
     padding: 16,
@@ -553,7 +556,7 @@ const styles = StyleSheet.create({
   filterLabel: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     marginBottom: 8,
     marginTop: 16,
   },
@@ -578,10 +581,10 @@ const styles = StyleSheet.create({
   },
   priceInputWrap: {
     flex: 1,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     paddingHorizontal: 12,
     height: 44,
     justifyContent: "center",
@@ -589,11 +592,11 @@ const styles = StyleSheet.create({
   priceInput: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   priceDash: {
     fontSize: 16,
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   locationToggle: {
     flexDirection: "row",
@@ -601,21 +604,21 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   locationToggleActive: {
-    backgroundColor: Colors.dark.primary,
-    borderColor: Colors.dark.primary,
+    backgroundColor: c.primary,
+    borderColor: c.primary,
   },
   locationToggleText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   locationToggleTextActive: {
-    color: Colors.dark.background,
+    color: c.background,
   },
   radiusSection: {
     marginTop: 10,
@@ -624,38 +627,38 @@ const styles = StyleSheet.create({
   radiusLabel: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   filterActions: {
     flexDirection: "row",
     padding: 16,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: c.border,
   },
   clearButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     alignItems: "center",
   },
   clearButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   applyButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     alignItems: "center",
   },
   applyButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: c.background,
   },
 });

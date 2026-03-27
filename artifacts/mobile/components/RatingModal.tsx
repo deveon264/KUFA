@@ -12,7 +12,8 @@ import {
   Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 
@@ -25,6 +26,8 @@ interface RatingModalProps {
 }
 
 export function RatingModal({ visible, onClose, onSubmitted, conversationId, sellerName }: RatingModalProps) {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { token } = useAuth();
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
@@ -75,7 +78,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
           <View style={styles.header}>
             <Text style={styles.title}>Rate {sellerName}</Text>
             <Pressable onPress={onClose} hitSlop={8}>
-              <Feather name="x" size={22} color={Colors.dark.text} />
+              <Feather name="x" size={22} color={colors.text} />
             </Pressable>
           </View>
 
@@ -110,7 +113,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
               value={comment}
               onChangeText={setComment}
               placeholder="Share your experience with this seller..."
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -125,7 +128,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
             disabled={rating === 0 || loading}
           >
             {loading ? (
-              <ActivityIndicator color={Colors.dark.white} size="small" />
+              <ActivityIndicator color={colors.white} size="small" />
             ) : (
               <Text style={styles.submitBtnText}>Submit Review</Text>
             )}
@@ -136,7 +139,7 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
@@ -146,7 +149,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.4)",
   },
   sheet: {
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 24,
@@ -157,7 +160,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: c.border,
     alignSelf: "center",
     marginBottom: 20,
   },
@@ -170,12 +173,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   subtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     marginBottom: 24,
   },
   starsRow: {
@@ -198,29 +201,29 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     marginBottom: 8,
   },
   commentInput: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     padding: 12,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     minHeight: 90,
   },
   charCount: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "right",
     marginTop: 4,
   },
   submitBtn: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: "center",
@@ -231,6 +234,6 @@ const styles = StyleSheet.create({
   submitBtnText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
 });

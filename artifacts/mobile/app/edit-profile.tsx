@@ -18,11 +18,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import { useUpdateMyProfile } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function EditProfileScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, token, refreshProfile } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -84,18 +87,18 @@ export default function EditProfileScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <Pressable onPress={handleSave} disabled={saving}>
           {saving ? (
-            <ActivityIndicator size="small" color={Colors.dark.white} />
+            <ActivityIndicator size="small" color={colors.white} />
           ) : (
             <Text style={styles.saveText}>Save</Text>
           )}
@@ -113,17 +116,17 @@ export default function EditProfileScreen() {
               <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
               <View style={styles.avatarPlaceholder}>
-                <Feather name="user" size={40} color={Colors.dark.textMuted} />
+                <Feather name="user" size={40} color={colors.textMuted} />
               </View>
             )}
             {profilePhoto && (
               <Pressable style={styles.deleteIcon} onPress={removePhoto}>
-                <Feather name="x" size={18} color={Colors.dark.white} />
+                <Feather name="x" size={18} color={colors.white} />
               </Pressable>
             )}
           </View>
           <Pressable onPress={pickPhoto} style={styles.changePhotoRow}>
-            <Feather name="camera" size={14} color={Colors.dark.primary} />
+            <Feather name="camera" size={14} color={colors.primary} />
             <Text style={styles.changePhotoText}>Change Photo</Text>
           </Pressable>
         </View>
@@ -135,7 +138,7 @@ export default function EditProfileScreen() {
             value={name}
             onChangeText={setName}
             placeholder="Your full name"
-            placeholderTextColor={Colors.dark.textMuted}
+            placeholderTextColor={colors.textMuted}
           />
         </View>
 
@@ -146,7 +149,7 @@ export default function EditProfileScreen() {
             value={phone}
             onChangeText={setPhone}
             placeholder="+264 XX XXX XXXX"
-            placeholderTextColor={Colors.dark.textMuted}
+            placeholderTextColor={colors.textMuted}
             keyboardType="phone-pad"
           />
         </View>
@@ -157,7 +160,7 @@ export default function EditProfileScreen() {
             <Text style={city ? styles.inputText : styles.placeholderText}>
               {city || "Select your city"}
             </Text>
-            <Feather name={showCities ? "chevron-up" : "chevron-down"} size={18} color={Colors.dark.textMuted} />
+            <Feather name={showCities ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
           </Pressable>
           {showCities && (
             <ScrollView
@@ -191,10 +194,10 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   header: {
     flexDirection: "row",
@@ -206,12 +209,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   saveText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   scroll: {
     flex: 1,
@@ -236,11 +239,11 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   deleteIcon: {
     position: "absolute",
@@ -262,7 +265,7 @@ const styles = StyleSheet.create({
   changePhotoText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   fieldGroup: {
     marginBottom: 20,
@@ -270,18 +273,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     marginBottom: 8,
   },
   input: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     padding: 14,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -289,36 +292,36 @@ const styles = StyleSheet.create({
   inputText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   placeholderText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   cityList: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     maxHeight: 200,
   },
   cityItem: {
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: c.border,
   },
   cityItemActive: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: c.primaryMuted,
   },
   cityItemText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   cityItemTextActive: {
-    color: Colors.dark.primary,
+    color: c.primary,
     fontFamily: "Inter_500Medium",
   },
 });

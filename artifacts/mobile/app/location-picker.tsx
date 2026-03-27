@@ -16,12 +16,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import MapViewWrapper from "@/components/MapViewWrapper";
 
 type Region = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 
 export default function LocationPickerScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ callback?: string }>();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -249,7 +252,7 @@ export default function LocationPickerScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Getting your location...</Text>
       </View>
     );
@@ -258,35 +261,35 @@ export default function LocationPickerScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Pick Location</Text>
         <View style={{ width: 36 }} />
       </LinearGradient>
 
       <View style={styles.searchBar}>
-        <Feather name="search" size={18} color={Colors.dark.textMuted} />
+        <Feather name="search" size={18} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search for a place..."
-          placeholderTextColor={Colors.dark.textMuted}
+          placeholderTextColor={colors.textMuted}
           value={searchText}
           onChangeText={setSearchText}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
         />
         {searching && (
-          <ActivityIndicator size="small" color={Colors.dark.primary} />
+          <ActivityIndicator size="small" color={colors.primary} />
         )}
         {!searching && searchText.length > 0 && (
           <Pressable onPress={() => { setSearchText(""); setSearchResults([]); }}>
-            <Feather name="x" size={18} color={Colors.dark.textMuted} />
+            <Feather name="x" size={18} color={colors.textMuted} />
           </Pressable>
         )}
       </View>
@@ -301,7 +304,7 @@ export default function LocationPickerScreen() {
                 onPress={() => selectSearchResult(result.lat, result.lng, result.name)}
               >
                 <View style={styles.searchResultIcon}>
-                  <Feather name="map-pin" size={16} color={Colors.dark.primary} />
+                  <Feather name="map-pin" size={16} color={colors.primary} />
                 </View>
                 <Text style={styles.searchResultText} numberOfLines={2}>
                   {result.name}
@@ -328,7 +331,7 @@ export default function LocationPickerScreen() {
         />
 
         <Pressable style={styles.myLocationButton} onPress={handleMyLocation}>
-          <Feather name="crosshair" size={22} color={Colors.dark.primary} />
+          <Feather name="crosshair" size={22} color={colors.primary} />
         </Pressable>
       </View>
 
@@ -336,7 +339,7 @@ export default function LocationPickerScreen() {
         {selectedLocation && (
           <View style={styles.locationInfo}>
             <View style={styles.locationIconWrap}>
-              <Feather name="map-pin" size={20} color={Colors.dark.primary} />
+              <Feather name="map-pin" size={20} color={colors.primary} />
             </View>
             <View style={styles.locationDetails}>
               <Text style={styles.locationNameText} numberOfLines={2}>
@@ -356,7 +359,7 @@ export default function LocationPickerScreen() {
           onPress={handleConfirm}
           disabled={!selectedLocation}
         >
-          <Feather name="check" size={20} color={Colors.dark.background} />
+          <Feather name="check" size={20} color={colors.background} />
           <Text style={styles.confirmText}>Share This Location</Text>
         </Pressable>
       </View>
@@ -364,10 +367,10 @@ export default function LocationPickerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -377,7 +380,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   header: {
     flexDirection: "row",
@@ -396,7 +399,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   searchBar: {
     flexDirection: "row",
@@ -404,20 +407,20 @@ const styles = StyleSheet.create({
     margin: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     gap: 10,
   },
   searchResultsContainer: {
     maxHeight: 200,
     marginHorizontal: 12,
     marginTop: -4,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     overflow: "hidden",
   },
   searchResults: {
@@ -429,7 +432,7 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: c.border,
   },
   searchResultIcon: {
     width: 32,
@@ -443,14 +446,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     lineHeight: 18,
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   mapContainer: {
     flex: 1,
@@ -466,11 +469,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
@@ -479,9 +482,9 @@ const styles = StyleSheet.create({
   },
   bottomPanel: {
     padding: 16,
-    backgroundColor: Colors.dark.tabBar,
+    backgroundColor: c.tabBar,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: c.border,
     gap: 12,
   },
   locationInfo: {
@@ -504,17 +507,17 @@ const styles = StyleSheet.create({
   locationNameText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
   },
   locationCoords: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   hint: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "center",
   },
   confirmButton: {
@@ -524,7 +527,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
   },
   confirmDisabled: {
     opacity: 0.5,
@@ -532,6 +535,6 @@ const styles = StyleSheet.create({
   confirmText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: c.background,
   },
 });

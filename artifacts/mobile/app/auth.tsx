@@ -16,7 +16,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
 import { API_BASE } from "@/constants/api";
@@ -24,6 +25,8 @@ import { API_BASE } from "@/constants/api";
 type Mode = "login" | "register" | "forgot" | "reset";
 
 export default function AuthScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const params = useLocalSearchParams<{ mode?: string }>();
   const insets = useSafeAreaInsets();
   const { login, register } = useAuth();
@@ -149,7 +152,7 @@ export default function AuthScreen() {
         style={[styles.closeButton, { top: insets.top + webTopInset + 8 }]}
         onPress={() => router.back()}
       >
-        <Feather name="x" size={24} color={Colors.dark.text} />
+        <Feather name="x" size={24} color={colors.text} />
       </Pressable>
 
       <KeyboardAwareScrollView
@@ -177,7 +180,7 @@ export default function AuthScreen() {
 
         {error ? (
           <View style={styles.errorContainer}>
-            <Feather name="alert-circle" size={16} color={Colors.dark.error} />
+            <Feather name="alert-circle" size={16} color={colors.error} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : null}
@@ -188,13 +191,13 @@ export default function AuthScreen() {
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Full Name</Text>
                 <View style={styles.inputContainer}>
-                  <Feather name="user" size={18} color={Colors.dark.textMuted} />
+                  <Feather name="user" size={18} color={colors.textMuted} />
                   <TextInput
                     style={styles.input}
                     value={name}
                     onChangeText={setName}
                     placeholder="Your name"
-                    placeholderTextColor={Colors.dark.textMuted}
+                    placeholderTextColor={colors.textMuted}
                     autoCapitalize="words"
                   />
                 </View>
@@ -204,13 +207,13 @@ export default function AuthScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Email</Text>
               <View style={styles.inputContainer}>
-                <Feather name="mail" size={18} color={Colors.dark.textMuted} />
+                <Feather name="mail" size={18} color={colors.textMuted} />
                 <TextInput
                   style={styles.input}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
-                  placeholderTextColor={Colors.dark.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -221,20 +224,20 @@ export default function AuthScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Password</Text>
               <View style={styles.inputContainer}>
-                <Feather name="lock" size={18} color={Colors.dark.textMuted} />
+                <Feather name="lock" size={18} color={colors.textMuted} />
                 <TextInput
                   style={styles.input}
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Min. 6 characters"
-                  placeholderTextColor={Colors.dark.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   secureTextEntry={!showPassword}
                 />
                 <Pressable onPress={() => setShowPassword(!showPassword)}>
                   <Feather
                     name={showPassword ? "eye-off" : "eye"}
                     size={18}
-                    color={Colors.dark.textMuted}
+                    color={colors.textMuted}
                   />
                 </Pressable>
               </View>
@@ -251,13 +254,13 @@ export default function AuthScreen() {
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Phone Number</Text>
                   <View style={styles.inputContainer}>
-                    <Feather name="phone" size={18} color={Colors.dark.textMuted} />
+                    <Feather name="phone" size={18} color={colors.textMuted} />
                     <TextInput
                       style={styles.input}
                       value={phone}
                       onChangeText={setPhone}
                       placeholder="+264 81 234 5678"
-                      placeholderTextColor={Colors.dark.textMuted}
+                      placeholderTextColor={colors.textMuted}
                       keyboardType="phone-pad"
                     />
                   </View>
@@ -266,13 +269,13 @@ export default function AuthScreen() {
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>City (Optional)</Text>
                   <View style={styles.inputContainer}>
-                    <Feather name="map-pin" size={18} color={Colors.dark.textMuted} />
+                    <Feather name="map-pin" size={18} color={colors.textMuted} />
                     <TextInput
                       style={styles.input}
                       value={city}
                       onChangeText={setCity}
                       placeholder="e.g. Windhoek"
-                      placeholderTextColor={Colors.dark.textMuted}
+                      placeholderTextColor={colors.textMuted}
                     />
                   </View>
                 </View>
@@ -285,7 +288,7 @@ export default function AuthScreen() {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color={Colors.dark.background} />
+                <ActivityIndicator color={colors.background} />
               ) : (
                 <Text style={styles.submitText}>
                   {mode === "login" ? "Sign In" : "Create Account"}
@@ -313,13 +316,13 @@ export default function AuthScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Email Address</Text>
               <View style={styles.inputContainer}>
-                <Feather name="mail" size={18} color={Colors.dark.textMuted} />
+                <Feather name="mail" size={18} color={colors.textMuted} />
                 <TextInput
                   style={styles.input}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
-                  placeholderTextColor={Colors.dark.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -333,7 +336,7 @@ export default function AuthScreen() {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color={Colors.dark.background} />
+                <ActivityIndicator color={colors.background} />
               ) : (
                 <Text style={styles.submitText}>Get Reset Code</Text>
               )}
@@ -351,7 +354,7 @@ export default function AuthScreen() {
           <View style={styles.form}>
             {resetCode ? (
               <View style={styles.codeDisplayBox}>
-                <Feather name="key" size={18} color={Colors.dark.accent} />
+                <Feather name="key" size={18} color={colors.accent} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.codeDisplayLabel}>Your reset code</Text>
                   <Text style={styles.codeDisplayValue}>{resetCode}</Text>
@@ -363,13 +366,13 @@ export default function AuthScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Reset Code</Text>
               <View style={styles.inputContainer}>
-                <Feather name="hash" size={18} color={Colors.dark.textMuted} />
+                <Feather name="hash" size={18} color={colors.textMuted} />
                 <TextInput
                   style={styles.input}
                   value={resetCodeInput}
                   onChangeText={setResetCodeInput}
                   placeholder="6-digit code"
-                  placeholderTextColor={Colors.dark.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   keyboardType="number-pad"
                   maxLength={6}
                 />
@@ -379,20 +382,20 @@ export default function AuthScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>New Password</Text>
               <View style={styles.inputContainer}>
-                <Feather name="lock" size={18} color={Colors.dark.textMuted} />
+                <Feather name="lock" size={18} color={colors.textMuted} />
                 <TextInput
                   style={styles.input}
                   value={newPassword}
                   onChangeText={setNewPassword}
                   placeholder="Min. 6 characters"
-                  placeholderTextColor={Colors.dark.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   secureTextEntry={!showNewPassword}
                 />
                 <Pressable onPress={() => setShowNewPassword(!showNewPassword)}>
                   <Feather
                     name={showNewPassword ? "eye-off" : "eye"}
                     size={18}
-                    color={Colors.dark.textMuted}
+                    color={colors.textMuted}
                   />
                 </Pressable>
               </View>
@@ -404,7 +407,7 @@ export default function AuthScreen() {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color={Colors.dark.background} />
+                <ActivityIndicator color={colors.background} />
               ) : (
                 <Text style={styles.submitText}>Reset Password</Text>
               )}
@@ -422,10 +425,10 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   closeButton: {
     position: "absolute",
@@ -457,13 +460,13 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: 28,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.primary,
+    color: c.primary,
     letterSpacing: 2,
   },
   subtitle: {
     fontSize: 16,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   errorContainer: {
     flexDirection: "row",
@@ -477,7 +480,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.error,
+    color: c.error,
     flex: 1,
   },
   form: {
@@ -489,7 +492,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   inputContainer: {
     flexDirection: "row",
@@ -506,7 +509,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     height: "100%",
   },
   forgotLink: {
@@ -516,12 +519,12 @@ const styles = StyleSheet.create({
   forgotLinkText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   forgotDesc: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     lineHeight: 20,
     marginBottom: 4,
   },
@@ -529,31 +532,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.accent,
+    borderColor: c.accent,
   },
   codeDisplayLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   codeDisplayValue: {
     fontSize: 28,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.accent,
+    color: c.accent,
     letterSpacing: 4,
     marginVertical: 2,
   },
   codeDisplayNote: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   submitButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: "center",
@@ -565,17 +568,17 @@ const styles = StyleSheet.create({
   submitText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: c.background,
   },
   switchText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     textAlign: "center",
     marginTop: 8,
   },
   switchLink: {
-    color: Colors.dark.primary,
+    color: c.primary,
     fontFamily: "Inter_600SemiBold",
   },
 });

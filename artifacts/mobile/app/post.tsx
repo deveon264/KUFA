@@ -19,11 +19,14 @@ import * as ImagePicker from "expo-image-picker";
 import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage, getGetListingsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function PostScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const queryClient = useQueryClient();
@@ -139,13 +142,13 @@ export default function PostScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()}>
-          <Feather name="x" size={24} color={Colors.dark.white} />
+          <Feather name="x" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Post a Listing</Text>
         <View style={{ width: 24 }} />
@@ -161,14 +164,14 @@ export default function PostScreen() {
           <Text style={styles.label}>Photos (up to 5)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imageRow}>
             <Pressable style={styles.addImageButton} onPress={pickImages}>
-              <Feather name="camera" size={24} color={Colors.dark.primary} />
+              <Feather name="camera" size={24} color={colors.primary} />
               <Text style={styles.addImageText}>Add Photos</Text>
             </Pressable>
             {images.map((uri, index) => (
               <View key={index} style={styles.imageThumb}>
                 <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
                 <Pressable style={styles.removeImage} onPress={() => removeImage(index)}>
-                  <Feather name="x" size={14} color={Colors.dark.white} />
+                  <Feather name="x" size={14} color={colors.white} />
                 </Pressable>
               </View>
             ))}
@@ -183,7 +186,7 @@ export default function PostScreen() {
               value={title}
               onChangeText={setTitle}
               placeholder="What are you selling?"
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
             />
           </View>
 
@@ -194,7 +197,7 @@ export default function PostScreen() {
               value={description}
               onChangeText={setDescription}
               placeholder="Describe your item..."
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
@@ -208,7 +211,7 @@ export default function PostScreen() {
               value={price}
               onChangeText={setPrice}
               placeholder="0.00"
-              placeholderTextColor={Colors.dark.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
             />
             {showPriceType && (
@@ -305,7 +308,7 @@ export default function PostScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color={Colors.dark.background} />
+            <ActivityIndicator color={colors.background} />
           ) : (
             <Text style={styles.postButtonText}>Post Listing</Text>
           )}
@@ -315,10 +318,10 @@ export default function PostScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   header: {
     flexDirection: "row",
@@ -327,12 +330,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 0,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
   },
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   scroll: {
     flex: 1,
@@ -349,7 +352,7 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: Colors.dark.primary,
+    borderColor: c.primary,
     borderStyle: "dashed",
     alignItems: "center",
     justifyContent: "center",
@@ -358,7 +361,7 @@ const styles = StyleSheet.create({
   addImageText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   imageThumb: {
     width: 100,
@@ -391,7 +394,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   input: {
     backgroundColor: "#F8F8F8",
@@ -400,19 +403,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     borderWidth: 1,
     borderColor: "#EBEBEB",
   },
   inputText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   placeholderText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   textArea: {
     minHeight: 100,
@@ -437,51 +440,51 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: "#EDF7F7",
-    borderColor: Colors.dark.accent,
+    borderColor: c.accent,
     borderWidth: 1.5,
   },
   chipText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   chipTextActive: {
-    color: Colors.dark.text,
+    color: c.text,
     fontFamily: "Inter_600SemiBold",
   },
   cityList: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     overflow: "hidden",
   },
   cityItem: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: c.border,
   },
   cityItemActive: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: c.primaryMuted,
   },
   cityText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   cityTextActive: {
-    color: Colors.dark.primary,
+    color: c.primary,
     fontFamily: "Inter_600SemiBold",
   },
   bottomBar: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
-    backgroundColor: Colors.dark.tabBar,
+    borderTopColor: c.border,
+    backgroundColor: c.tabBar,
   },
   postButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
@@ -492,6 +495,6 @@ const styles = StyleSheet.create({
   postButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
 });

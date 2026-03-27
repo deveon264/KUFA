@@ -41,7 +41,13 @@ artifacts-monorepo/
 **KUFA** is a Namibian buy/sell/services marketplace mobile app modeled after OLX and Facebook Marketplace.
 
 ### Theme & Branding
-- Dark green gradient: background `#0A1A14`, primary `#4ADE80`, surface `#122A1F`
+- Teal/peach-orange gradient header: `["#4A9FA0", "#E8A76F"]`
+- **Light mode**: bg `#FFFFFF`, card `#F7F7F7`, primary `#E8A76F`, accent `#4A9FA0`, text `#2D2D2D`
+- **Dark mode**: bg `#1A1D2E`, card `#252840`, primary `#E8A76F`, accent `#4A9FA0`, text `#F0F0F0`, tabBar `#1A1D2E`
+- Theme toggle: Profile screen → Dark Mode toggle, persisted via AsyncStorage
+- **Theme pattern**: `useColors()` hook + `createStyles(c: ColorPalette)` function + `React.useMemo(() => createStyles(colors), [colors])`
+- **Key files**: `constants/colors.ts` (palettes), `context/ThemeContext.tsx` (provider+hooks), `app/_layout.tsx` (ThemeProvider wrapper)
+- Sub-components that reference colors must call `useColors()` themselves (not inherit from parent scope)
 - Logo at `artifacts/mobile/assets/images/icon.png`
 - Namibian Dollar (N$) currency formatting
 

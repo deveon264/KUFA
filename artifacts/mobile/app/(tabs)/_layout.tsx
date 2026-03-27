@@ -5,12 +5,13 @@ import { Platform, StyleSheet, View, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
 
 function MessageIcon({ color, size }: { color: string; size: number }) {
   const { token } = useAuth();
+  const colors = useColors();
   const [unreadCount, setUnreadCount] = useState(0);
 
   useFocusEffect(
@@ -42,7 +43,7 @@ function MessageIcon({ color, size }: { color: string; size: number }) {
     <View>
       <Feather name="message-circle" size={size || 22} color={color} />
       {unreadCount > 0 && (
-        <View style={badgeStyles.badge}>
+        <View style={[badgeStyles.badge, { borderColor: colors.tabBar }]}>
           <Text style={badgeStyles.badgeText}>
             {unreadCount > 99 ? "99+" : unreadCount}
           </Text>
@@ -65,10 +66,9 @@ const badgeStyles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: Colors.dark.white,
   },
   badgeText: {
-    color: Colors.dark.white,
+    color: "#FFFFFF",
     fontSize: 10,
     fontFamily: "Inter_700Bold",
     lineHeight: 12,
@@ -78,16 +78,17 @@ const badgeStyles = StyleSheet.create({
 export default function TabLayout() {
   const isWeb = Platform.OS === "web";
   const insets = useSafeAreaInsets();
+  const colors = useColors();
   const bottomPadding = isWeb ? 10 : Math.max(insets.bottom, 4);
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors.dark.accent,
-        tabBarInactiveTintColor: Colors.dark.textMuted,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: Colors.dark.tabBar,
+          backgroundColor: colors.tabBar,
           borderTopColor: "transparent",
           borderTopWidth: 0,
           height: 56 + bottomPadding,
@@ -112,7 +113,7 @@ export default function TabLayout() {
           marginBottom: 0,
         },
         tabBarBackground: () => (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.dark.tabBar }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.tabBar }]} />
         ),
       }}
     >
@@ -156,19 +157,19 @@ export default function TabLayout() {
                 width: 54,
                 height: 54,
                 borderRadius: 27,
-                backgroundColor: Colors.dark.primary,
+                backgroundColor: colors.primary,
                 alignItems: "center",
                 justifyContent: "center",
-                shadowColor: Colors.dark.primary,
+                shadowColor: colors.primary,
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.35,
                 shadowRadius: 8,
                 elevation: 6,
               }}>
-                <Feather name="plus-circle" size={30} color={Colors.dark.white} />
+                <Feather name="plus-circle" size={30} color={colors.white} />
               </View>
-              <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.dark.primary, marginTop: 4 }}>
-                List
+              <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.primary, marginTop: 4 }}>
+                Sell
               </Text>
             </View>
           ),

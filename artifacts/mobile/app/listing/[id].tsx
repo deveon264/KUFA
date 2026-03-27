@@ -21,7 +21,8 @@ import * as Haptics from "expo-haptics";
 import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
 import { API_BASE } from "@/constants/api";
@@ -29,6 +30,8 @@ import { API_BASE } from "@/constants/api";
 const { width } = Dimensions.get("window");
 
 export default function ListingDetailScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
@@ -236,7 +239,7 @@ export default function ListingDetailScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.dark.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -244,7 +247,7 @@ export default function ListingDetailScreen() {
   if (!listing) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Feather name="alert-circle" size={48} color={Colors.dark.textMuted} />
+        <Feather name="alert-circle" size={48} color={colors.textMuted} />
         <Text style={styles.errorText}>Listing not found</Text>
       </View>
     );
@@ -302,7 +305,7 @@ export default function ListingDetailScreen() {
               ))
             ) : (
               <View style={[styles.sliderImage, styles.placeholderImage]}>
-                <Feather name="image" size={64} color={Colors.dark.textMuted} />
+                <Feather name="image" size={64} color={colors.textMuted} />
               </View>
             )}
           </ScrollView>
@@ -325,13 +328,13 @@ export default function ListingDetailScreen() {
               <Text style={styles.price}>{formatPrice(listing.price)}</Text>
               {listing.isFeatured && (
                 <View style={styles.featuredBadge}>
-                  <Feather name="star" size={12} color={Colors.dark.background} />
+                  <Feather name="star" size={12} color={colors.background} />
                   <Text style={styles.featuredText}>Featured</Text>
                 </View>
               )}
             </View>
             <Pressable style={styles.shareButton} onPress={handleShare}>
-              <Feather name="share-2" size={20} color={Colors.dark.text} />
+              <Feather name="share-2" size={20} color={colors.text} />
             </Pressable>
           </View>
 
@@ -339,11 +342,11 @@ export default function ListingDetailScreen() {
 
           <View style={styles.metaRow}>
             <View style={styles.metaItem}>
-              <Feather name="map-pin" size={14} color={Colors.dark.textMuted} />
+              <Feather name="map-pin" size={14} color={colors.textMuted} />
               <Text style={styles.metaText}>{listing.city}</Text>
             </View>
             <View style={styles.metaItem}>
-              <Feather name="clock" size={14} color={Colors.dark.textMuted} />
+              <Feather name="clock" size={14} color={colors.textMuted} />
               <Text style={styles.metaText}>{formatDate(listing.createdAt)}</Text>
             </View>
           </View>
@@ -381,25 +384,25 @@ export default function ListingDetailScreen() {
                 <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
               ) : (
                 <View style={styles.sellerAvatarPlaceholder}>
-                  <Feather name="user" size={24} color={Colors.dark.textMuted} />
+                  <Feather name="user" size={24} color={colors.textMuted} />
                 </View>
               )}
               <View style={styles.sellerInfo}>
                 {listing.seller.isVerified && (
                   <View style={styles.verifiedRow}>
-                    <Feather name="check-circle" size={14} color={Colors.dark.accent} />
+                    <Feather name="check-circle" size={14} color={colors.accent} />
                     <Text style={styles.verifiedText}>Verified Seller</Text>
                   </View>
                 )}
                 <Text style={styles.sellerName}>{listing.seller.name}</Text>
                 {listing.seller.rating != null && (
                   <View style={styles.ratingRow}>
-                    <Feather name="star" size={12} color={Colors.dark.warning} />
+                    <Feather name="star" size={12} color={colors.warning} />
                     <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)} Rating</Text>
                   </View>
                 )}
               </View>
-              <Feather name="chevron-right" size={20} color={Colors.dark.textMuted} />
+              <Feather name="chevron-right" size={20} color={colors.textMuted} />
             </Pressable>
           </View>
         </View>
@@ -409,21 +412,21 @@ export default function ListingDetailScreen() {
         style={[styles.backButton, { top: insets.top + webTopInset + 8 }]}
         onPress={() => router.back()}
       >
-        <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+        <Feather name="arrow-left" size={22} color={colors.white} />
       </Pressable>
 
       <Pressable
         style={[
           styles.saveButton,
           { top: insets.top + webTopInset + 8 },
-          saved && { backgroundColor: Colors.dark.error },
+          saved && { backgroundColor: colors.error },
         ]}
         onPress={toggleSave}
       >
         <Feather
           name="heart"
           size={22}
-          color={Colors.dark.white}
+          color={colors.white}
         />
       </Pressable>
 
@@ -439,7 +442,7 @@ export default function ListingDetailScreen() {
                 })
               }
             >
-              <Feather name="edit-2" size={16} color={Colors.dark.background} />
+              <Feather name="edit-2" size={16} color={colors.background} />
               <Text style={styles.messageButtonText}>Edit</Text>
             </Pressable>
             <Pressable
@@ -448,13 +451,13 @@ export default function ListingDetailScreen() {
               disabled={markingSold}
             >
               {markingSold ? (
-                <ActivityIndicator size="small" color={Colors.dark.white} />
+                <ActivityIndicator size="small" color={colors.white} />
               ) : (
                 <>
                   <Feather
                     name={(listing as any).isSold ? "refresh-ccw" : "check-circle"}
                     size={16}
-                    color={Colors.dark.white}
+                    color={colors.white}
                   />
                   <Text style={styles.soldToggleText}>
                     {(listing as any).isSold ? "Unmark" : "Sold"}
@@ -468,10 +471,10 @@ export default function ListingDetailScreen() {
               disabled={deleting}
             >
               {deleting ? (
-                <ActivityIndicator size="small" color={Colors.dark.white} />
+                <ActivityIndicator size="small" color={colors.white} />
               ) : (
                 <>
-                  <Feather name="trash-2" size={16} color={Colors.dark.white} />
+                  <Feather name="trash-2" size={16} color={colors.white} />
                   <Text style={styles.deleteButtonText}>Delete</Text>
                 </>
               )}
@@ -484,12 +487,12 @@ export default function ListingDetailScreen() {
           >
             {(listing as any).isSold ? (
               <>
-                <Feather name="tag" size={18} color={Colors.dark.white} />
+                <Feather name="tag" size={18} color={colors.white} />
                 <Text style={styles.messageButtonText}>This item is sold</Text>
               </>
             ) : (
               <>
-                <Feather name="send" size={18} color={Colors.dark.background} />
+                <Feather name="send" size={18} color={colors.background} />
                 <Text style={styles.messageButtonText}>Message Seller</Text>
               </>
             )}
@@ -508,7 +511,7 @@ export default function ListingDetailScreen() {
             style={[styles.viewerClose, { top: insets.top + 12 }]}
             onPress={() => setImageViewerVisible(false)}
           >
-            <Feather name="x" size={26} color={Colors.dark.white} />
+            <Feather name="x" size={26} color={colors.white} />
           </Pressable>
 
           <ScrollView
@@ -553,10 +556,10 @@ export default function ListingDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -566,7 +569,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   imageSlider: {
     width,
@@ -619,7 +622,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.4)",
   },
   dotActive: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     width: 20,
   },
   content: {
@@ -641,22 +644,22 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   price: {
     fontSize: 28,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   featuredBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
@@ -664,12 +667,12 @@ const styles = StyleSheet.create({
   featuredText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   title: {
     fontSize: 22,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
     lineHeight: 30,
   },
   metaRow: {
@@ -684,7 +687,7 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   infoCards: {
     flexDirection: "row",
@@ -692,22 +695,22 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     flex: 1,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     padding: 12,
     borderRadius: 12,
     gap: 4,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   infoLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   infoValue: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   descriptionSection: {
     gap: 8,
@@ -715,12 +718,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   description: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     lineHeight: 24,
   },
   sellerSection: {
@@ -730,11 +733,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: 14,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 14,
     gap: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   sellerAvatar: {
     width: 48,
@@ -745,11 +748,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Colors.dark.surfaceLight,
+    backgroundColor: c.surfaceLight,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   sellerInfo: {
     flex: 1,
@@ -758,7 +761,7 @@ const styles = StyleSheet.create({
   sellerName: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   verifiedRow: {
     flexDirection: "row",
@@ -768,7 +771,7 @@ const styles = StyleSheet.create({
   verifiedText: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   ratingRow: {
     flexDirection: "row",
@@ -778,7 +781,7 @@ const styles = StyleSheet.create({
   ratingText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   bottomBar: {
     position: "absolute",
@@ -790,9 +793,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 16,
     gap: 10,
-    backgroundColor: Colors.dark.tabBar,
+    backgroundColor: c.tabBar,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: c.border,
   },
   messageButton: {
     flex: 1,
@@ -802,15 +805,15 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
   },
   messageButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: c.background,
   },
   messageButtonSold: {
-    backgroundColor: Colors.dark.textMuted,
+    backgroundColor: c.textMuted,
   },
   editButton: {
     flex: 1,
@@ -820,7 +823,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
   },
   soldToggleButton: {
     flexDirection: "row",
@@ -833,12 +836,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#22C55E",
   },
   soldToggleButtonActive: {
-    backgroundColor: Colors.dark.textMuted,
+    backgroundColor: c.textMuted,
   },
   soldToggleText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   deleteButton: {
     flexDirection: "row",
@@ -853,7 +856,7 @@ const styles = StyleSheet.create({
   deleteButtonText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   viewerOverlay: {
     flex: 1,
@@ -890,7 +893,7 @@ const styles = StyleSheet.create({
   viewerCounterText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
+    color: c.white,
     backgroundColor: "rgba(0,0,0,0.5)",
     paddingHorizontal: 16,
     paddingVertical: 6,

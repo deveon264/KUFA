@@ -18,7 +18,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useGetListings } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
 
@@ -44,6 +45,8 @@ type ListingItem = {
 };
 
 export default function MyListingsScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, token } = useAuth();
   const queryClient = useQueryClient();
@@ -164,7 +167,7 @@ export default function MyListingsScreen() {
             />
           ) : (
             <View style={styles.imagePlaceholder}>
-              <Feather name="image" size={24} color={Colors.dark.textMuted} />
+              <Feather name="image" size={24} color={colors.textMuted} />
             </View>
           )}
           {item.isSold && (
@@ -174,7 +177,7 @@ export default function MyListingsScreen() {
           )}
           {item.isFeatured && !item.isSold && (
             <View style={styles.featuredBadge}>
-              <Feather name="star" size={9} color={Colors.dark.white} />
+              <Feather name="star" size={9} color={colors.white} />
             </View>
           )}
         </View>
@@ -184,7 +187,7 @@ export default function MyListingsScreen() {
             <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
             <Text style={styles.cardPrice}>{formatPrice(item.price, item.priceType)}</Text>
             <View style={styles.cardMeta}>
-              <Feather name="map-pin" size={11} color={Colors.dark.textMuted} />
+              <Feather name="map-pin" size={11} color={colors.textMuted} />
               <Text style={styles.cardMetaText}>{item.city}</Text>
               <Text style={styles.cardMetaDot}>·</Text>
               <Text style={styles.cardMetaText}>{item.categoryName}</Text>
@@ -193,7 +196,7 @@ export default function MyListingsScreen() {
 
           <View style={styles.actions}>
             {isLoading ? (
-              <ActivityIndicator size="small" color={Colors.dark.accent} />
+              <ActivityIndicator size="small" color={colors.accent} />
             ) : (
               <>
                 <Pressable
@@ -201,8 +204,8 @@ export default function MyListingsScreen() {
                   onPress={() => router.push({ pathname: "/edit-listing", params: { id: item.id.toString() } })}
                   hitSlop={8}
                 >
-                  <Feather name="edit-2" size={16} color={Colors.dark.accent} />
-                  <Text style={[styles.actionText, { color: Colors.dark.accent }]}>Edit</Text>
+                  <Feather name="edit-2" size={16} color={colors.accent} />
+                  <Text style={[styles.actionText, { color: colors.accent }]}>Edit</Text>
                 </Pressable>
 
                 <Pressable
@@ -213,9 +216,9 @@ export default function MyListingsScreen() {
                   <Feather
                     name={item.isSold ? "refresh-ccw" : "check-circle"}
                     size={16}
-                    color={item.isSold ? Colors.dark.textMuted : "#22C55E"}
+                    color={item.isSold ? colors.textMuted : "#22C55E"}
                   />
-                  <Text style={[styles.actionText, { color: item.isSold ? Colors.dark.textMuted : "#22C55E" }]}>
+                  <Text style={[styles.actionText, { color: item.isSold ? colors.textMuted : "#22C55E" }]}>
                     {item.isSold ? "Unmark" : "Sold"}
                   </Text>
                 </Pressable>
@@ -225,8 +228,8 @@ export default function MyListingsScreen() {
                   onPress={() => handleDelete(item)}
                   hitSlop={8}
                 >
-                  <Feather name="trash-2" size={16} color={Colors.dark.error} />
-                  <Text style={[styles.actionText, { color: Colors.dark.error }]}>Delete</Text>
+                  <Feather name="trash-2" size={16} color={colors.error} />
+                  <Text style={[styles.actionText, { color: colors.error }]}>Delete</Text>
                 </Pressable>
               </>
             )}
@@ -242,27 +245,27 @@ export default function MyListingsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} hitSlop={8}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>My Listings</Text>
         <Pressable onPress={() => router.push("/post")} hitSlop={8}>
-          <Feather name="plus" size={24} color={Colors.dark.white} />
+          <Feather name="plus" size={24} color={colors.white} />
         </Pressable>
       </LinearGradient>
 
       {isLoading && !rawData ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.dark.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : listings.length === 0 ? (
         <View style={styles.center}>
-          <Feather name="package" size={48} color={Colors.dark.textMuted} />
+          <Feather name="package" size={48} color={colors.textMuted} />
           <Text style={styles.emptyTitle}>No listings yet</Text>
           <Text style={styles.emptySubtitle}>Tap + to post your first listing</Text>
           <Pressable style={styles.postButton} onPress={() => router.push("/post")}>
@@ -281,8 +284,8 @@ export default function MyListingsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={Colors.dark.primary}
-              colors={[Colors.dark.primary]}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ListHeaderComponent={() => (
@@ -293,7 +296,7 @@ export default function MyListingsScreen() {
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: Colors.dark.accent }]}>{activeCount}</Text>
+                <Text style={[styles.statValue, { color: colors.accent }]}>{activeCount}</Text>
                 <Text style={styles.statLabel}>Active</Text>
               </View>
               <View style={styles.statDivider} />
@@ -311,10 +314,10 @@ export default function MyListingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   header: {
     flexDirection: "row",
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   center: {
     flex: 1,
@@ -338,17 +341,17 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
     marginTop: 8,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "center",
   },
   postButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 12,
@@ -357,12 +360,12 @@ const styles = StyleSheet.create({
   postButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.background,
+    color: c.background,
   },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     borderRadius: 14,
     padding: 16,
     marginBottom: 16,
@@ -376,12 +379,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   statLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 2,
   },
   statDivider: {
@@ -391,7 +394,7 @@ const styles = StyleSheet.create({
   },
   card: {
     flexDirection: "row",
-    backgroundColor: Colors.dark.card,
+    backgroundColor: c.card,
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
@@ -403,7 +406,7 @@ const styles = StyleSheet.create({
   imageWrap: {
     width: 110,
     height: 110,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     position: "relative",
   },
   image: {
@@ -415,7 +418,7 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
   },
   soldBadge: {
     position: "absolute",
@@ -430,10 +433,10 @@ const styles = StyleSheet.create({
   soldBadgeText: {
     fontSize: 14,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
     letterSpacing: 2,
     borderWidth: 1.5,
-    borderColor: Colors.dark.white,
+    borderColor: c.white,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 3,
@@ -443,7 +446,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 6,
     left: 6,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -461,13 +464,13 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
     lineHeight: 19,
   },
   cardPrice: {
     fontSize: 15,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   cardMeta: {
     flexDirection: "row",
@@ -478,11 +481,11 @@ const styles = StyleSheet.create({
   cardMetaText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   cardMetaDot: {
     fontSize: 11,
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   actions: {
     flexDirection: "row",

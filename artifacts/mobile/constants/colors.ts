@@ -1,26 +1,80 @@
-export default {
-  dark: {
-    background: "#FFFFFF",
-    surface: "#F9F9F9",
-    surfaceLight: "#F5F5F5",
-    card: "#F7F7F7",
-    border: "#E8E8E8",
-    borderLight: "#D3D3D3",
-    primary: "#E8A76F",
-    primaryDark: "#D69655",
-    primaryMuted: "#F4BC9C",
-    accent: "#4A9FA0",
-    text: "#2D2D2D",
-    textSecondary: "#5A5A5A",
-    textMuted: "#909090",
-    error: "#EF4444",
-    warning: "#F59E0B",
-    white: "#FFFFFF",
-    black: "#000000",
-    overlay: "rgba(0,0,0,0.6)",
-    gradient: ["#4A9FA0", "#E8A76F"] as const,
-    gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
-    tabBar: "#FFFFFF",
-    statusBar: "#4A9FA0",
-  },
+export type ColorPalette = {
+  background: string;
+  surface: string;
+  surfaceLight: string;
+  card: string;
+  border: string;
+  borderLight: string;
+  primary: string;
+  primaryDark: string;
+  primaryMuted: string;
+  accent: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  error: string;
+  warning: string;
+  white: string;
+  black: string;
+  overlay: string;
+  gradient: readonly [string, string];
+  gradientAccent: readonly [string, string];
+  tabBar: string;
+  statusBar: string;
 };
+
+export const lightColors: ColorPalette = {
+  background: "#FFFFFF",
+  surface: "#F9F9F9",
+  surfaceLight: "#F5F5F5",
+  card: "#F7F7F7",
+  border: "#E8E8E8",
+  borderLight: "#D3D3D3",
+  primary: "#E8A76F",
+  primaryDark: "#D69655",
+  primaryMuted: "#F4BC9C",
+  accent: "#4A9FA0",
+  text: "#2D2D2D",
+  textSecondary: "#5A5A5A",
+  textMuted: "#909090",
+  error: "#EF4444",
+  warning: "#F59E0B",
+  white: "#FFFFFF",
+  black: "#000000",
+  overlay: "rgba(0,0,0,0.6)",
+  gradient: ["#4A9FA0", "#E8A76F"] as const,
+  gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
+  tabBar: "#FFFFFF",
+  statusBar: "#4A9FA0",
+};
+
+export const darkColors: ColorPalette = {
+  background: "#1A1D2E",
+  surface: "#222536",
+  surfaceLight: "#1E2130",
+  card: "#252840",
+  border: "#333650",
+  borderLight: "#404560",
+  primary: "#E8A76F",
+  primaryDark: "#D69655",
+  primaryMuted: "#7A5A3E",
+  accent: "#4A9FA0",
+  text: "#F0F0F0",
+  textSecondary: "#A0A0B0",
+  textMuted: "#707080",
+  error: "#EF4444",
+  warning: "#F59E0B",
+  white: "#FFFFFF",
+  black: "#000000",
+  overlay: "rgba(0,0,0,0.75)",
+  gradient: ["#4A9FA0", "#E8A76F"] as const,
+  gradientAccent: ["#4A9FA0", "#E8A76F"] as const,
+  tabBar: "#1A1D2E",
+  statusBar: "#4A9FA0",
+};
+
+const Colors = {
+  dark: lightColors,
+};
+
+export default Colors;

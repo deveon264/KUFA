@@ -18,7 +18,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
@@ -36,6 +37,8 @@ interface UserLocation {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -177,14 +180,14 @@ export default function HomeScreen() {
 
       {locationLoading && !userLocation && (
         <View style={styles.locationPrompt}>
-          <ActivityIndicator size="small" color={Colors.dark.accent} />
+          <ActivityIndicator size="small" color={colors.accent} />
           <Text style={styles.locationText}>Finding nearby items...</Text>
         </View>
       )}
 
       {!userLocation && !locationLoading && (
         <Pressable style={styles.locationPrompt} onPress={requestLocation}>
-          <Feather name="map-pin" size={16} color={Colors.dark.accent} />
+          <Feather name="map-pin" size={16} color={colors.accent} />
           <Text style={styles.locationText}>Enable location for nearby items</Text>
         </Pressable>
       )}
@@ -192,7 +195,7 @@ export default function HomeScreen() {
       {userLocation && (
         <View style={styles.locationActiveRow}>
           <View style={styles.locationActiveLeft}>
-            <Feather name="map-pin" size={14} color={Colors.dark.accent} />
+            <Feather name="map-pin" size={14} color={colors.accent} />
             <Text style={styles.locationActiveText}>
               {locationSource === "city" && user?.city ? `Near ${user.city}` : "Sorting by distance"}
             </Text>
@@ -230,12 +233,12 @@ export default function HomeScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={styles.sectionTitle}>{sectionTitle}</Text>
           {isFetching && !refreshing && (
-            <ActivityIndicator size="small" color={Colors.dark.primary} />
+            <ActivityIndicator size="small" color={colors.primary} />
           )}
         </View>
         {selectedCategory && (
           <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
-            <Feather name="x-circle" size={14} color={Colors.dark.textMuted} />
+            <Feather name="x-circle" size={14} color={colors.textMuted} />
             <Text style={styles.clearCategoryText}>Clear filter</Text>
           </Pressable>
         )}
@@ -249,7 +252,7 @@ export default function HomeScreen() {
     return (
       <View style={styles.container}>
         <LinearGradient
-          colors={Colors.dark.gradient}
+          colors={colors.gradient as unknown as string[]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
@@ -264,7 +267,7 @@ export default function HomeScreen() {
               <Text style={styles.appName}>KUFA</Text>
             </View>
             <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
-              <Feather name="bell" size={22} color={Colors.dark.white} />
+              <Feather name="bell" size={22} color={colors.white} />
             </Pressable>
           </View>
         </LinearGradient>
@@ -276,7 +279,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
@@ -291,7 +294,7 @@ export default function HomeScreen() {
             <Text style={styles.appName}>KUFA</Text>
           </View>
           <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
-            <Feather name="bell" size={22} color={Colors.dark.white} />
+            <Feather name="bell" size={22} color={colors.white} />
             {unreadCount > 0 && (
               <View style={styles.bellBadge}>
                 <Text style={styles.bellBadgeText}>
@@ -328,13 +331,13 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.primary}
-            colors={[Colors.dark.primary]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Feather name="package" size={48} color={Colors.dark.textMuted} />
+            <Feather name="package" size={48} color={colors.textMuted} />
             <Text style={styles.emptyText}>
               {selectedCategory ? `No ${selectedCategory.name} listings` : "No listings yet"}
             </Text>
@@ -348,10 +351,10 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     flex: 1,
@@ -394,12 +397,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 3,
     borderWidth: 1.5,
-    borderColor: Colors.dark.white,
+    borderColor: c.white,
   },
   bellBadgeText: {
     fontSize: 9,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   logo: {
     width: 36,
@@ -409,7 +412,7 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
     letterSpacing: 8,
   },
   section: {
@@ -433,13 +436,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
     letterSpacing: 0.2,
   },
   seeAll: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   row: {
     paddingHorizontal: 12,
@@ -452,13 +455,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     padding: 14,
-    backgroundColor: "#EDF7F7",
+    backgroundColor: c.card,
     borderRadius: 14,
   },
   locationText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   locationActiveRow: {
     flexDirection: "row",
@@ -468,7 +471,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: "#EDF7F7",
+    backgroundColor: c.card,
     borderRadius: 12,
   },
   locationActiveLeft: {
@@ -479,12 +482,12 @@ const styles = StyleSheet.create({
   locationActiveText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   locationClear: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   clearCategoryBtn: {
     flexDirection: "row",
@@ -493,12 +496,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 14,
-    backgroundColor: "#F5F5F5",
+    backgroundColor: c.surface,
   },
   clearCategoryText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   emptyContainer: {
     alignItems: "center",
@@ -508,11 +511,11 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   emptySubtext: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
 });

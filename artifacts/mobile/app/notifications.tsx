@@ -14,7 +14,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 
@@ -36,8 +37,8 @@ const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#EEF9F2" },
 };
 
-function getTypeConfig(type: string) {
-  return TYPE_CONFIG[type] ?? { icon: "bell", color: Colors.dark.primary, bg: Colors.dark.surface };
+function getTypeConfig(type: string, colors: { primary: string; surface: string }) {
+  return TYPE_CONFIG[type] ?? { icon: "bell", color: colors.primary, bg: colors.surface };
 }
 
 function timeAgo(dateStr: string): string {
@@ -61,7 +62,9 @@ function NotificationRow({
   expanded: boolean;
   onPress: (id: number) => void;
 }) {
-  const cfg = getTypeConfig(item.type);
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const cfg = getTypeConfig(item.type, colors);
 
   return (
     <Pressable
@@ -97,6 +100,8 @@ function NotificationRow({
 }
 
 export default function NotificationsScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -181,13 +186,13 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.navBar, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <Text style={styles.navTitle}>Notifications</Text>
         <Pressable
@@ -196,7 +201,7 @@ export default function NotificationsScreen() {
           disabled={unreadCount === 0 || markingAll}
         >
           {markingAll ? (
-            <ActivityIndicator size="small" color={Colors.dark.white} />
+            <ActivityIndicator size="small" color={colors.white} />
           ) : (
             <Text style={[styles.markAllText, unreadCount === 0 && { opacity: 0.4 }]}>
               Mark all read
@@ -207,7 +212,7 @@ export default function NotificationsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.dark.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList
@@ -223,15 +228,15 @@ export default function NotificationsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={Colors.dark.primary}
-              colors={[Colors.dark.primary]}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={styles.emptyIconWrap}>
-                <Feather name="bell-off" size={40} color={Colors.dark.textMuted} />
+                <Feather name="bell-off" size={40} color={colors.textMuted} />
               </View>
               <Text style={styles.emptyTitle}>No notifications yet</Text>
               <Text style={styles.emptySubtitle}>
@@ -245,10 +250,10 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     flex: 1,
@@ -272,7 +277,7 @@ const styles = StyleSheet.create({
   navTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   markAllBtn: {
     paddingHorizontal: 4,
@@ -283,14 +288,14 @@ const styles = StyleSheet.create({
   markAllText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.white,
+    color: c.white,
   },
   listContent: {
     paddingTop: 8,
   },
   separator: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: c.border,
     marginLeft: 72,
   },
   row: {
@@ -324,36 +329,36 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     flex: 1,
   },
   rowTitleUnread: {
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   rowTime: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     flexShrink: 0,
   },
   rowBody: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     lineHeight: 19,
   },
   tapHint: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 4,
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     marginTop: 6,
     flexShrink: 0,
   },
@@ -367,7 +372,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
@@ -375,12 +380,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     textAlign: "center",
     lineHeight: 21,
   },

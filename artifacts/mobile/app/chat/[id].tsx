@@ -33,7 +33,8 @@ import * as Location from "expo-location";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 
-import Colors from "@/constants/colors";
+import { useColors } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
 import { API_BASE } from "@/constants/api";
@@ -63,7 +64,7 @@ function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   if (!localUri) {
     return (
       <View style={[style, { alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.1)" }]}>
-        <ActivityIndicator size="small" color={Colors.dark.primary} />
+        <ActivityIndicator size="small" color={colors.primary} />
       </View>
     );
   }
@@ -93,6 +94,8 @@ interface ChatMessage {
 }
 
 export default function ChatScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { id, receiverId, listingId, otherUserName, listingTitle } =
     useLocalSearchParams<{
       id: string;
@@ -562,9 +565,9 @@ export default function ChatScreen() {
             {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
             <View style={styles.locationContainer}>
               <View style={[styles.locationIcon, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
-                <Feather name="map-pin" size={20} color={isMe ? Colors.dark.white : Colors.dark.primary} />
+                <Feather name="map-pin" size={20} color={isMe ? colors.white : colors.primary} />
               </View>
-              <Text style={[styles.locationName, isMe && { color: Colors.dark.background }]}>
+              <Text style={[styles.locationName, isMe && { color: colors.background }]}>
                 {item.locationName || "Shared Location"}
               </Text>
               <Text style={[styles.locationTap, isMe && { color: "rgba(10,26,20,0.5)" }]}>
@@ -594,7 +597,7 @@ export default function ChatScreen() {
             <View style={styles.videoContainer}>
               <ChatVideoPlayer uri={item.imageUrl} style={styles.messageVideo} />
               <View style={styles.videoOverlayLabel}>
-                <Feather name="video" size={12} color={Colors.dark.white} />
+                <Feather name="video" size={12} color={colors.white} />
               </View>
             </View>
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
@@ -619,10 +622,10 @@ export default function ChatScreen() {
             {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
             <View style={styles.fileMessageRow}>
               <View style={[styles.fileIconWrap, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
-                <Feather name="file-text" size={20} color={isMe ? Colors.dark.white : Colors.dark.primary} />
+                <Feather name="file-text" size={20} color={isMe ? colors.white : colors.primary} />
               </View>
               <View style={styles.fileNameWrap}>
-                <Text style={[styles.fileNameText, isMe && { color: Colors.dark.background }]} numberOfLines={2}>
+                <Text style={[styles.fileNameText, isMe && { color: colors.background }]} numberOfLines={2}>
                   {fileName}
                 </Text>
                 <Text style={[styles.fileTapText, isMe && { color: "rgba(10,26,20,0.5)" }]}>
@@ -687,13 +690,13 @@ export default function ChatScreen() {
       keyboardVerticalOffset={0}
     >
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Feather name="arrow-left" size={22} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <View style={styles.headerInfo}>
           <Text style={styles.headerName} numberOfLines={1}>
@@ -718,7 +721,7 @@ export default function ChatScreen() {
             style={[styles.rateBtn, alreadyReviewed && styles.rateBtnDone]}
             onPress={() => canReview && setShowRatingModal(true)}
           >
-            <Feather name="star" size={14} color={Colors.dark.white} />
+            <Feather name="star" size={14} color={colors.white} />
             <Text style={styles.rateBtnText}>{alreadyReviewed ? "Rated ✓" : "Rate"}</Text>
           </Pressable>
         )}
@@ -739,7 +742,7 @@ export default function ChatScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.dark.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <FlatList
@@ -757,7 +760,7 @@ export default function ChatScreen() {
           }}
           ListEmptyComponent={
             <View style={styles.emptyChat}>
-              <Feather name="message-circle" size={36} color={Colors.dark.textMuted} />
+              <Feather name="message-circle" size={36} color={colors.textMuted} />
               <Text style={styles.emptyChatText}>Start the conversation</Text>
             </View>
           }
@@ -774,7 +777,7 @@ export default function ChatScreen() {
           </Pressable>
           <Pressable style={styles.attachOption} onPress={handlePickImage}>
             <View style={[styles.attachIconWrap, { backgroundColor: "rgba(74,222,128,0.15)" }]}>
-              <Feather name="image" size={20} color={Colors.dark.primary} />
+              <Feather name="image" size={20} color={colors.primary} />
             </View>
             <Text style={styles.attachLabel}>Gallery</Text>
           </Pressable>
@@ -807,7 +810,7 @@ export default function ChatScreen() {
             </View>
           </View>
           <Pressable onPress={() => setReplyingTo(null)} style={styles.replyBarClose}>
-            <Feather name="x" size={18} color={Colors.dark.textMuted} />
+            <Feather name="x" size={18} color={colors.textMuted} />
           </Pressable>
         </View>
       )}
@@ -817,7 +820,7 @@ export default function ChatScreen() {
           style={styles.attachButton}
           onPress={() => setShowAttachMenu(!showAttachMenu)}
         >
-          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={Colors.dark.primary} />
+          <Feather name={showAttachMenu ? "x" : "plus"} size={22} color={colors.primary} />
         </Pressable>
         <View style={styles.inputContainer}>
           <TextInput
@@ -826,7 +829,7 @@ export default function ChatScreen() {
             value={newMessage}
             onChangeText={setNewMessage}
             placeholder="Type a message..."
-            placeholderTextColor={Colors.dark.textMuted}
+            placeholderTextColor={colors.textMuted}
             multiline
             onFocus={() => setShowAttachMenu(false)}
           />
@@ -836,7 +839,7 @@ export default function ChatScreen() {
           onPress={() => sendMessage()}
           disabled={!newMessage.trim() || sending}
         >
-          <Feather name="send" size={18} color={Colors.dark.background} />
+          <Feather name="send" size={18} color={colors.background} />
         </Pressable>
       </View>
 
@@ -870,7 +873,7 @@ export default function ChatScreen() {
                 style={styles.confirmSend}
                 onPress={confirmSendVideo}
               >
-                <Feather name="send" size={16} color={Colors.dark.white} />
+                <Feather name="send" size={16} color={colors.white} />
                 <Text style={styles.confirmSendText}>Send</Text>
               </Pressable>
             </View>
@@ -905,7 +908,7 @@ export default function ChatScreen() {
                 style={styles.confirmSend}
                 onPress={confirmSendImage}
               >
-                <Feather name="send" size={16} color={Colors.dark.white} />
+                <Feather name="send" size={16} color={colors.white} />
                 <Text style={styles.confirmSendText}>Send</Text>
               </Pressable>
             </View>
@@ -916,10 +919,10 @@ export default function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     flex: 1,
@@ -956,7 +959,7 @@ const styles = StyleSheet.create({
   rateBtnText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   headerInfo: {
     flex: 1,
@@ -965,7 +968,7 @@ const styles = StyleSheet.create({
   headerName: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   headerListing: {
     fontSize: 12,
@@ -991,7 +994,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   myMessage: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     borderBottomRightRadius: 4,
   },
   theirMessage: {
@@ -1001,16 +1004,16 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
     lineHeight: 22,
   },
   myMessageText: {
-    color: Colors.dark.white,
+    color: c.white,
   },
   messageTime: {
     fontSize: 10,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 4,
     alignSelf: "flex-end",
   },
@@ -1059,13 +1062,13 @@ const styles = StyleSheet.create({
   locationName: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
     textAlign: "center",
   },
   locationTap: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   fileMessageRow: {
     flexDirection: "row",
@@ -1088,12 +1091,12 @@ const styles = StyleSheet.create({
   fileNameText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
   },
   fileTapText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: 1,
   },
   emptyChat: {
@@ -1105,11 +1108,11 @@ const styles = StyleSheet.create({
   emptyChatText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   replyPreviewInBubble: {
     borderLeftWidth: 3,
-    borderLeftColor: Colors.dark.accent,
+    borderLeftColor: c.accent,
     paddingLeft: 8,
     paddingVertical: 4,
     marginBottom: 6,
@@ -1121,28 +1124,28 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.15)",
   },
   replyPreviewInTheirBubble: {
-    borderLeftColor: Colors.dark.accent,
+    borderLeftColor: c.accent,
     backgroundColor: "rgba(0,0,0,0.05)",
   },
   replyPreviewSender: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
+    color: c.accent,
     marginBottom: 1,
   },
   replyPreviewText: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   replyBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: c.border,
   },
   replyBarContent: {
     flex: 1,
@@ -1154,7 +1157,7 @@ const styles = StyleSheet.create({
     width: 3,
     height: 32,
     borderRadius: 2,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
   },
   replyBarTextWrap: {
     flex: 1,
@@ -1163,12 +1166,12 @@ const styles = StyleSheet.create({
   replyBarSender: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   replyBarText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   replyBarClose: {
     width: 32,
@@ -1181,9 +1184,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 24,
-    backgroundColor: Colors.dark.tabBar,
+    backgroundColor: c.tabBar,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: c.border,
     justifyContent: "center",
   },
   attachOption: {
@@ -1200,15 +1203,15 @@ const styles = StyleSheet.create({
   attachLabel: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   inputBar: {
     flexDirection: "row",
     padding: 12,
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
-    backgroundColor: Colors.dark.tabBar,
+    borderTopColor: c.border,
+    backgroundColor: c.tabBar,
     alignItems: "flex-end",
   },
   attachButton: {
@@ -1217,28 +1220,28 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
   },
   inputContainer: {
     flex: 1,
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     maxHeight: 120,
   },
   input: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.text,
+    color: c.text,
   },
   sendButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1253,7 +1256,7 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   confirmCard: {
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
     borderRadius: 20,
     padding: 20,
     width: "100%",
@@ -1264,7 +1267,7 @@ const styles = StyleSheet.create({
   confirmTitle: {
     fontSize: 18,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   confirmImage: {
     width: "100%",
@@ -1279,7 +1282,7 @@ const styles = StyleSheet.create({
   },
   videoLimitNote: {
     fontSize: 12,
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
     marginTop: -4,
     marginBottom: 4,
   },
@@ -1293,20 +1296,20 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
     alignItems: "center",
   },
   confirmCancelText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   confirmSend: {
     flex: 1,
     flexDirection: "row",
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
@@ -1314,6 +1317,6 @@ const styles = StyleSheet.create({
   confirmSendText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
 });

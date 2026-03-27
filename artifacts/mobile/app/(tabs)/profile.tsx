@@ -14,13 +14,16 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
-import Colors from "@/constants/colors";
+import { useColors, useTheme } from "@/context/ThemeContext";
+import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 
 export default function ProfileScreen() {
+  const colors = useColors();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const { isDark, toggleTheme } = useTheme();
   const { user, token, logout, refreshProfile } = useAuth();
-  const [darkMode, setDarkMode] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -30,10 +33,6 @@ export default function ProfileScreen() {
       if (token) refreshProfile();
     }, [token, refreshProfile])
   );
-
-  const toggleDarkMode = () => {
-    setDarkMode(!darkMode);
-  };
 
   const handleLogout = () => {
     if (Platform.OS === "web") {
@@ -51,12 +50,12 @@ export default function ProfileScreen() {
       <View style={[styles.container, styles.center]}>
         <View style={styles.authPrompt}>
           <LinearGradient
-            colors={Colors.dark.gradient}
+            colors={colors.gradient as unknown as string[]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.authIconWrap}
           >
-            <Feather name="user" size={40} color={Colors.dark.white} />
+            <Feather name="user" size={40} color={colors.white} />
           </LinearGradient>
           <Text style={styles.authTitle}>Welcome to KUFA</Text>
           <Text style={styles.authSubtitle}>Sign in to post listings, save items, and message sellers</Text>
@@ -82,13 +81,13 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       {/* Gradient Header */}
       <LinearGradient
-        colors={Colors.dark.gradient}
+        colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.headerBar, { paddingTop: insets.top + webTopInset + 12 }]}
       >
         <Pressable onPress={() => router.back()}>
-          <Feather name="arrow-left" size={24} color={Colors.dark.white} />
+          <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Profile</Text>
         <View style={{ width: 24 }} />
@@ -102,12 +101,12 @@ export default function ProfileScreen() {
             <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
-              colors={Colors.dark.gradient}
+              colors={colors.gradient as unknown as string[]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.avatarPlaceholder}
             >
-              <Feather name="user" size={36} color={Colors.dark.white} />
+              <Feather name="user" size={36} color={colors.white} />
             </LinearGradient>
           )}
           <View style={styles.profileInfo}>
@@ -115,7 +114,7 @@ export default function ProfileScreen() {
               <Text style={styles.name}>{user.name}</Text>
               {user.isVerified && (
                 <View style={styles.verifiedBadge}>
-                  <Feather name="check" size={12} color={Colors.dark.white} />
+                  <Feather name="check" size={12} color={colors.white} />
                 </View>
               )}
             </View>
@@ -147,23 +146,23 @@ export default function ProfileScreen() {
       {/* Menu Section */}
       <View style={styles.menuSection}>
         {/* Dark Mode Toggle */}
-        <Pressable style={styles.menuItem} onPress={toggleDarkMode}>
+        <Pressable style={styles.menuItem} onPress={toggleTheme}>
           <View style={styles.menuLeft}>
-            <Feather name={darkMode ? "moon" : "sun"} size={20} color={Colors.dark.primary} />
+            <Feather name={isDark ? "moon" : "sun"} size={20} color={colors.primary} />
             <Text style={styles.menuText}>Dark Mode</Text>
           </View>
           <Pressable 
-            style={[styles.toggle, darkMode && styles.toggleActive]}
-            onPress={toggleDarkMode}
+            style={[styles.toggle, isDark && styles.toggleActive]}
+            onPress={toggleTheme}
           >
-            <View style={[styles.toggleCircle, darkMode && styles.toggleCircleActive]} />
+            <View style={[styles.toggleCircle, isDark && styles.toggleCircleActive]} />
           </Pressable>
         </Pressable>
 
         {/* My Listings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>
-            <Feather name="shopping-bag" size={20} color={Colors.dark.accent} />
+            <Feather name="shopping-bag" size={20} color={colors.accent} />
             <Text style={styles.menuText}>My Listings</Text>
           </View>
           <View style={styles.badge}>
@@ -174,7 +173,7 @@ export default function ProfileScreen() {
         {/* Saved */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/(tabs)/saved")}>
           <View style={styles.menuLeft}>
-            <Feather name="heart" size={20} color={Colors.dark.accent} />
+            <Feather name="heart" size={20} color={colors.accent} />
             <Text style={styles.menuText}>Saved</Text>
           </View>
           <View style={styles.badge}>
@@ -185,7 +184,7 @@ export default function ProfileScreen() {
         {/* Verify Account */}
         <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")}>
           <View style={styles.menuLeft}>
-            <Feather name="shield" size={20} color={Colors.dark.accent} />
+            <Feather name="shield" size={20} color={colors.accent} />
             <Text style={styles.menuText}>Verify Account</Text>
           </View>
           {!user.isVerified && (
@@ -198,10 +197,10 @@ export default function ProfileScreen() {
         {/* Settings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/settings")}>
           <View style={styles.menuLeft}>
-            <Feather name="settings" size={20} color={Colors.dark.accent} />
+            <Feather name="settings" size={20} color={colors.accent} />
             <Text style={styles.menuText}>Settings</Text>
           </View>
-          <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+          <Feather name="chevron-right" size={18} color={colors.textMuted} />
         </Pressable>
       </View>
 
@@ -209,14 +208,14 @@ export default function ProfileScreen() {
       <View style={styles.menuSection}>
         <Pressable style={styles.menuItem} onPress={() => Alert.alert("Help & Support", "Need help? Email us at support@kufa.com.na")}>
           <View style={styles.menuLeft}>
-            <Feather name="help-circle" size={20} color={Colors.dark.accent} />
+            <Feather name="help-circle" size={20} color={colors.accent} />
             <Text style={styles.menuText}>Help & Support</Text>
           </View>
         </Pressable>
 
         <Pressable style={[styles.menuItem, styles.menuItem_last]} onPress={() => Alert.alert("About KUFA", "KUFA is Namibia's leading peer-to-peer marketplace for buying, selling, and trading goods and services locally.")}>
           <View style={styles.menuLeft}>
-            <Feather name="info" size={20} color={Colors.dark.accent} />
+            <Feather name="info" size={20} color={colors.accent} />
             <Text style={styles.menuText}>About KUFA</Text>
           </View>
         </Pressable>
@@ -224,7 +223,7 @@ export default function ProfileScreen() {
 
       {/* Logout Button */}
       <Pressable style={styles.logoutButton} onPress={handleLogout}>
-        <Feather name="log-out" size={20} color={Colors.dark.error} />
+        <Feather name="log-out" size={20} color={colors.error} />
         <Text style={styles.logoutText}>Logout</Text>
       </Pressable>
       </ScrollView>
@@ -232,10 +231,10 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: c.background,
   },
   center: {
     alignItems: "center",
@@ -257,17 +256,17 @@ const styles = StyleSheet.create({
   authTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   authSubtitle: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
     textAlign: "center",
     lineHeight: 22,
   },
   signInButton: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     paddingHorizontal: 52,
     paddingVertical: 15,
     borderRadius: 14,
@@ -276,15 +275,15 @@ const styles = StyleSheet.create({
   signInButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   registerText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textSecondary,
+    color: c.textSecondary,
   },
   registerLink: {
-    color: Colors.dark.primary,
+    color: c.primary,
     fontFamily: "Inter_600SemiBold",
   },
   profileHeader: {
@@ -320,21 +319,21 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.white,
+    color: c.white,
   },
   editButton: {
-    backgroundColor: Colors.dark.surface,
+    backgroundColor: c.surface,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 14,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: c.border,
   },
   editButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   badge: {
     backgroundColor: "#E8F5F5",
@@ -345,7 +344,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.accent,
+    color: c.accent,
   },
   toggle: {
     width: 50,
@@ -356,13 +355,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   toggleActive: {
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
   },
   toggleCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: Colors.dark.white,
+    backgroundColor: c.white,
     alignSelf: "flex-start",
   },
   toggleCircleActive: {
@@ -379,13 +378,13 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 22,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   verifiedBadge: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Colors.dark.primary,
+    backgroundColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
     padding: 2,
@@ -393,14 +392,14 @@ const styles = StyleSheet.create({
   joinDate: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   statsContainer: {
     marginHorizontal: 16,
   },
   statsRow: {
     flexDirection: "row",
-    backgroundColor: Colors.dark.white,
+    backgroundColor: c.white,
     borderRadius: 16,
     padding: 16,
     marginTop: 4,
@@ -413,21 +412,21 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
-    color: Colors.dark.text,
+    color: c.text,
   },
   statLabel: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: Colors.dark.textMuted,
+    color: c.textMuted,
   },
   statDivider: {
     width: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: c.border,
   },
   menuSection: {
     marginTop: 16,
     marginHorizontal: 16,
-    backgroundColor: Colors.dark.white,
+    backgroundColor: c.white,
     borderRadius: 16,
     overflow: "hidden",
   },
@@ -451,10 +450,10 @@ const styles = StyleSheet.create({
   menuText: {
     fontSize: 15,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.text,
+    color: c.text,
   },
   verifyNotice: {
-    backgroundColor: Colors.dark.primaryMuted,
+    backgroundColor: c.primaryMuted,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -463,7 +462,7 @@ const styles = StyleSheet.create({
   verifyNoticeText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
-    color: Colors.dark.primary,
+    color: c.primary,
   },
   notVerifiedBadge: {
     backgroundColor: "#FFE8E8",
@@ -474,7 +473,7 @@ const styles = StyleSheet.create({
   notVerifiedText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.error,
+    color: c.error,
   },
   logoutButton: {
     flexDirection: "row",
@@ -486,11 +485,11 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.error,
+    borderColor: c.error,
   },
   logoutText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: Colors.dark.error,
+    color: c.error,
   },
 });
