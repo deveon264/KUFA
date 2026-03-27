@@ -261,7 +261,7 @@ const createStyles = (c: ColorPalette, isDark = false) =>
       width: 34,
       height: 34,
       borderRadius: 17,
-      backgroundColor: c.card,
+      backgroundColor: "rgba(0,0,0,0.3)",
       alignItems: "center",
       justifyContent: "center",
       zIndex: 10,
