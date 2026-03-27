@@ -57,7 +57,7 @@ export const lightColors: ColorPalette = {
 };
 
 export const darkColors: ColorPalette = {
-  background: "#1A1D2E",
+  background: "#1A1E1D",
   surface: "#222536",
   surfaceLight: "#1E2130",
   card: "#252840",
