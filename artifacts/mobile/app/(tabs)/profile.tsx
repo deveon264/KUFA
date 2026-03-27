@@ -322,18 +322,17 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.white,
   },
   editButton: {
-    backgroundColor: c.surface,
+    backgroundColor: "#F4AB74",
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 14,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: c.border,
+    borderWidth: 0,
   },
   editButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: c.text,
+    color: "#171C1B",
   },
   badge: {
     backgroundColor: c.accentMuted,
