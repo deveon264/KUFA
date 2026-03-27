@@ -166,6 +166,14 @@ export default function EditProfileScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={true}
             >
+              <Pressable
+                style={[styles.cityItem, !city && styles.cityItemActive]}
+                onPress={() => { setCity(""); setShowCities(false); }}
+              >
+                <Text style={[styles.cityItemText, !city && styles.cityItemTextActive, { fontStyle: "italic" }]}>
+                  No city selected
+                </Text>
+              </Pressable>
               {NAMIBIAN_CITIES.map((c) => (
                 <Pressable
                   key={c}

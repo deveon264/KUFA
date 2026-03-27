@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
-import { eq, count } from "drizzle-orm";
+import { usersTable, listingsTable, savedListingsTable, passwordResetCodesTable } from "@workspace/db/schema";
+import { eq, count, and, gt } from "drizzle-orm";
 import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 function isAccountPermanentlyDeleted(deletedAt: Date | null): boolean {
@@ -151,7 +151,7 @@ router.post("/auth/logout", authMiddleware, (_req: AuthRequest, res) => {
   res.json({ message: "Logged out successfully" });
 });
 
-router.post("/auth/reset-password", async (req, res) => {
+router.post("/auth/forgot-password", async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) {
@@ -159,7 +159,89 @@ router.post("/auth/reset-password", async (req, res) => {
       return;
     }
 
-    res.json({ message: "If an account exists with that email, a reset link has been sent." });
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name })
+      .from(usersTable)
+      .where(and(eq(usersTable.email, email.trim().toLowerCase()), eq(usersTable.isAdmin, false)))
+      .limit(1);
+
+    if (!user) {
+      res.json({ message: "If an account exists with that email, a reset code has been sent." });
+      return;
+    }
+
+    await db
+      .update(passwordResetCodesTable)
+      .set({ used: true })
+      .where(eq(passwordResetCodesTable.userId, user.id));
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await db.insert(passwordResetCodesTable).values({ userId: user.id, code, expiresAt });
+
+    console.log(`[PasswordReset] Code for ${email}: ${code}`);
+
+    res.json({ code, message: "A reset code has been generated." });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    res.status(500).json({ error: "Failed to generate reset code" });
+  }
+});
+
+router.post("/auth/reset-password", async (req, res) => {
+  try {
+    const { email, code, newPassword } = req.body;
+    if (!email || !code || !newPassword) {
+      res.status(400).json({ error: "Email, code, and new password are required" });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({ error: "Password must be at least 6 characters" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.trim().toLowerCase()))
+      .limit(1);
+
+    if (!user) {
+      res.status(400).json({ error: "Invalid reset code" });
+      return;
+    }
+
+    const [resetCode] = await db
+      .select()
+      .from(passwordResetCodesTable)
+      .where(
+        and(
+          eq(passwordResetCodesTable.userId, user.id),
+          eq(passwordResetCodesTable.code, code.trim()),
+          eq(passwordResetCodesTable.used, false),
+          gt(passwordResetCodesTable.expiresAt, new Date()),
+        )
+      )
+      .limit(1);
+
+    if (!resetCode) {
+      res.status(400).json({ error: "Invalid or expired reset code" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await db.update(usersTable).set({ passwordHash: newHash }).where(eq(usersTable.id, user.id));
+    await db.update(passwordResetCodesTable).set({ used: true }).where(eq(passwordResetCodesTable.id, resetCode.id));
+
+    await createNotification(
+      user.id,
+      "system",
+      "Password reset successful",
+      "Your KUFA account password has been reset. If you did not request this, please contact support immediately.",
+    );
+
+    res.json({ message: "Password reset successfully" });
   } catch (error) {
     console.error("Reset password error:", error);
     res.status(500).json({ error: "Password reset failed" });

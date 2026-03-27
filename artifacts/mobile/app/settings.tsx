@@ -255,6 +255,20 @@ export default function SettingsScreen() {
             </View>
             <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
           </Pressable>
+
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => router.push({ pathname: "/auth", params: { mode: "forgot" } })}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="key" size={20} color={Colors.dark.accent} />
+              <View style={styles.menuTextWrap}>
+                <Text style={styles.menuText}>Forgot Password?</Text>
+                <Text style={styles.menuSubtext}>Reset your password using your email</Text>
+              </View>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.dark.textMuted} />
+          </Pressable>
         </View>
 
         <View style={styles.section}>
