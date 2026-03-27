@@ -5,6 +5,7 @@ import {
   View,
   Pressable,
   ScrollView,
+  RefreshControl,
   Platform,
   Alert,
 } from "react-native";
@@ -25,8 +26,18 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
 
+  const [refreshing, setRefreshing] = useState(false);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refreshProfile();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,7 +104,17 @@ export default function ProfileScreen() {
         <View style={{ width: 24 }} />
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 80 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
       {/* Avatar & User Info */}
       <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
