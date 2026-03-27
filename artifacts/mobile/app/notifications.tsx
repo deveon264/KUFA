@@ -109,6 +109,21 @@ export default function NotificationsScreen() {
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
+  const sortNotifications = (items: AppNotification[]): AppNotification[] => {
+    const pinOrder = (n: AppNotification): number => {
+      if (n.title.startsWith("Welcome to KUFA")) return 0;
+      if (n.title.startsWith("Safety tip")) return 1;
+      if (n.title.startsWith("How ratings work")) return 2;
+      return 3;
+    };
+    return [...items].sort((a, b) => {
+      const pa = pinOrder(a);
+      const pb = pinOrder(b);
+      if (pa !== pb) return pa - pb;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  };
+
   const fetchNotifications = useCallback(async () => {
     if (!token) return;
     try {
@@ -117,7 +132,7 @@ export default function NotificationsScreen() {
       });
       if (res.ok) {
         const data = await res.json();
-        setNotifications(data.notifications || []);
+        setNotifications(sortNotifications(data.notifications || []));
       }
     } catch {}
   }, [token]);
