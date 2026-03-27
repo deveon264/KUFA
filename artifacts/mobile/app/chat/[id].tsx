@@ -572,11 +572,11 @@ export default function ChatScreen() {
               <Text style={[styles.locationName, isMe && { color: colors.background }]}>
                 {item.locationName || "Shared Location"}
               </Text>
-              <Text style={[styles.locationTap, isMe && { color: "rgba(10,26,20,0.5)" }]}>
+              <Text style={[styles.locationTap, isMe && { color: "rgba(10,26,20,0.5)" }, !isMe && styles.theirMessageMeta]}>
                 Tap to open in Maps
               </Text>
             </View>
-            <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -630,12 +630,12 @@ export default function ChatScreen() {
                 <Text style={[styles.fileNameText, isMe && { color: colors.background }]} numberOfLines={2}>
                   {fileName}
                 </Text>
-                <Text style={[styles.fileTapText, isMe && { color: "rgba(10,26,20,0.5)" }]}>
+                <Text style={[styles.fileTapText, isMe && { color: "rgba(10,26,20,0.5)" }, !isMe && styles.theirMessageMeta]}>
                   Tap to open
                 </Text>
               </View>
             </View>
-            <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -677,7 +677,7 @@ export default function ChatScreen() {
         >
           {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
           <Text style={[styles.messageText, isMe && styles.myMessageText]}>{item.text}</Text>
-          <Text style={[styles.messageTime, isMe && styles.myMessageTime]}>
+          <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
             {formatTime(item.createdAt)}
           </Text>
         </Pressable>
@@ -1034,6 +1034,9 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   myMessageTime: {
     color: "rgba(10,26,20,0.6)",
+  },
+  theirMessageMeta: {
+    color: isDark ? "#6D573D" : c.textMuted,
   },
   messageImage: {
     width: 200,
