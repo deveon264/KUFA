@@ -332,7 +332,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   editButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: "#171C1B",
+    color: isDark ? "#171C1B" : "#242928",
   },
   badge: {
     backgroundColor: c.accentMuted,
