@@ -3,7 +3,7 @@ import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
-import { eq, count } from "drizzle-orm";
+import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 function isUserDeleted(deletedAt: Date | null): boolean {
@@ -20,7 +20,7 @@ router.get("/users/me", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
-    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(eq(listingsTable.userId, user.id));
+    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
     const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
 
     res.json({
@@ -53,7 +53,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
     if (profilePhoto !== undefined) updateData.profilePhoto = profilePhoto;
 
     const [user] = await db.update(usersTable).set(updateData).where(eq(usersTable.id, req.userId!)).returning();
-    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(eq(listingsTable.userId, user.id));
+    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
     const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
 
     res.json({
@@ -84,7 +84,7 @@ router.get("/users/:id", async (req, res) => {
       return;
     }
 
-    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(eq(listingsTable.userId, user.id));
+    const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
 
     res.json({
       id: user.id,

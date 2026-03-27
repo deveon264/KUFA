@@ -118,7 +118,7 @@ router.post("/auth/login", async (req, res) => {
     const [listingsCountResult] = await db
       .select({ value: count() })
       .from(listingsTable)
-      .where(eq(listingsTable.userId, user.id));
+      .where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
     const [savedCountResult] = await db
       .select({ value: count() })
       .from(savedListingsTable)
