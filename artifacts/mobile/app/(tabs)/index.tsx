@@ -24,6 +24,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { ListingCard } from "@/components/ListingCard";
+import { getCityCoordinates } from "@/constants/city-coordinates";
 
 const { width } = Dimensions.get("window");
 
@@ -34,9 +35,10 @@ interface UserLocation {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locationSource, setLocationSource] = useState<"city" | "gps" | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -77,6 +79,16 @@ export default function HomeScreen() {
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
     try {
+      if (user?.city) {
+        const cityCoords = getCityCoordinates(user.city);
+        if (cityCoords) {
+          setUserLocation({ lat: cityCoords.lat, lng: cityCoords.lng });
+          setLocationSource("city");
+          setLocationLoading(false);
+          return;
+        }
+      }
+
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === "granted") {
         const loc = await Location.getCurrentPositionAsync({});
@@ -84,13 +96,14 @@ export default function HomeScreen() {
           lat: loc.coords.latitude,
           lng: loc.coords.longitude,
         });
+        setLocationSource("gps");
       }
     } catch (e) {
       console.error("Location error:", e);
     } finally {
       setLocationLoading(false);
     }
-  }, []);
+  }, [user?.city]);
 
   
 
@@ -179,9 +192,11 @@ export default function HomeScreen() {
         <View style={styles.locationActiveRow}>
           <View style={styles.locationActiveLeft}>
             <Feather name="map-pin" size={14} color={Colors.dark.accent} />
-            <Text style={styles.locationActiveText}>Sorting by distance</Text>
+            <Text style={styles.locationActiveText}>
+              {locationSource === "city" && user?.city ? `Near ${user.city}` : "Sorting by distance"}
+            </Text>
           </View>
-          <Pressable onPress={() => setUserLocation(null)}>
+          <Pressable onPress={() => { setUserLocation(null); setLocationSource(null); }}>
             <Text style={styles.locationClear}>Clear</Text>
           </Pressable>
         </View>
