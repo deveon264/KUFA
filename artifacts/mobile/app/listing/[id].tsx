@@ -533,7 +533,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   placeholderImage: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242827" : c.surface,
   },
   backButton: {
     position: "absolute",
