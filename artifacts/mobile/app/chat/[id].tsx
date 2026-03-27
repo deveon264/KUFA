@@ -1013,7 +1013,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   theirMessage: {
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#242928" : c.surface,
     borderBottomLeftRadius: 4,
   },
   messageText: {
