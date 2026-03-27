@@ -516,6 +516,10 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     overflow: "hidden" as const,
+    borderBottomWidth: 3,
+    borderBottomColor: isDark ? "#2a3230" : "rgba(0,0,0,0.15)",
+    borderTopWidth: 1,
+    borderTopColor: isDark ? "#4a5550" : "rgba(255,255,255,0.35)",
   },
   emptyContainer: {
     alignItems: "center",
