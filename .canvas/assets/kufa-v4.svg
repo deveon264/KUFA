@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F49B4D"/>
+      <stop offset="100%" stop-color="#E07A30"/>
+    </linearGradient>
+    <linearGradient id="kGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6DB5C7"/>
+      <stop offset="100%" stop-color="#4A8C8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg4)"/>
+  <!-- Two interlocking hexagonal shapes representing exchange -->
+  <path d="M180 180 L220 150 L260 180 L260 240 L220 270 L180 240 Z" fill="white" opacity="0.2" stroke="white" stroke-width="3"/>
+  <path d="M252 242 L292 212 L332 242 L332 302 L292 332 L252 302 Z" fill="white" opacity="0.2" stroke="white" stroke-width="3"/>
+  <!-- Bold K letterform using gradient -->
+  <rect x="144" y="136" width="52" height="240" rx="14" fill="white"/>
+  <!-- K arms -->
+  <path d="M196 256 L340 148 Q352 138 364 148 L380 164 Q390 176 378 188 L234 276 Z" fill="white"/>
+  <path d="M196 256 L380 344 Q392 356 382 368 L364 384 Q350 394 340 382 L196 272 Z" fill="white"/>
+  <!-- Teal market arrow -->
+  <path d="M330 290 L380 290 L380 250 L416 280 L380 310 L380 270 L330 270 Z" fill="url(#kGrad)" opacity="0.9"/>
+</svg>
