@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -40,7 +40,7 @@ export default function EditListingScreen() {
   const listingId = parseInt(id || "0");
 
   const { data: listing, isLoading: loadingListing } = useGetListingById(listingId, {
-    query: { enabled: listingId > 0 },
+    query: { enabled: listingId > 0, refetchOnMount: "always" },
   });
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
@@ -60,7 +60,7 @@ export default function EditListingScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [initialized, setInitialized] = useState(false);
+  const initializedRef = useRef<number | null>(null);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
@@ -71,8 +71,10 @@ export default function EditListingScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
+  const initialized = initializedRef.current === listingId;
+
   useEffect(() => {
-    if (listing && !initialized && user) {
+    if (listing && user && initializedRef.current !== listingId) {
       if (user.id !== listing.seller?.id) {
         Alert.alert("Unauthorized", "You can only edit your own listings", [
           { text: "OK", onPress: () => router.back() },
@@ -89,9 +91,10 @@ export default function EditListingScreen() {
       setCity(listing.city);
       setPriceType((listing as any).priceType || null);
       setExistingImages(listing.images ?? []);
-      setInitialized(true);
+      setNewImages([]);
+      initializedRef.current = listingId;
     }
-  }, [listing, initialized, user]);
+  }, [listing, user, listingId]);
 
   const pickImages = async () => {
     const total = existingImages.length + newImages.length;
