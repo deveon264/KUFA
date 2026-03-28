@@ -223,11 +223,14 @@ export default function MessagesScreen() {
   );
 
   const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = async () => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchConversations();
-    setRefreshing(false);
-  };
+    try {
+      await fetchConversations();
+    } finally {
+      setTimeout(() => setRefreshing(false), 300);
+    }
+  }, [fetchConversations]);
 
   const archiveChat = useCallback(async (convId: number) => {
     try {
