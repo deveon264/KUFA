@@ -1,7 +1,8 @@
 import React, { useRef, useEffect, useMemo } from "react";
 import { StyleSheet, Text, View, Pressable, ScrollView } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useColors } from "@/context/ThemeContext";
+import { CATEGORY_ICONS } from "@/constants/categories";
 import type { ColorPalette } from "@/constants/colors";
 
 interface Category {
@@ -16,19 +17,6 @@ interface CategoryGridProps {
   onSelect: (category: Category) => void;
   selectedId?: number;
 }
-
-const ICON_MAP: Record<string, keyof typeof Feather.glyphMap> = {
-  monitor: "monitor",
-  truck: "truck",
-  home: "home",
-  grid: "grid",
-  smartphone: "smartphone",
-  "shopping-bag": "shopping-bag",
-  coffee: "coffee",
-  tool: "tool",
-  briefcase: "briefcase",
-  package: "package",
-};
 
 const ITEM_WIDTH = 72;
 const ITEM_GAP = 10;
@@ -63,7 +51,8 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
     >
       {categories.map((cat) => {
         const isSelected = selectedId === cat.id;
-        const iconName = ICON_MAP[cat.icon] || "package";
+        const iconInfo = CATEGORY_ICONS[cat.name] || { name: cat.icon || "package", set: "feather" as const };
+        const iconColor = isSelected ? colors.white : colors.accent;
         return (
           <Pressable
             key={cat.id}
@@ -71,11 +60,19 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
             onPress={() => onSelect(cat)}
           >
             <View style={[styles.iconContainer, isSelected && styles.iconSelected]}>
-              <Feather
-                name={iconName}
-                size={22}
-                color={isSelected ? colors.white : colors.accent}
-              />
+              {iconInfo.set === "mci" ? (
+                <MaterialCommunityIcons
+                  name={iconInfo.name as any}
+                  size={24}
+                  color={iconColor}
+                />
+              ) : (
+                <Feather
+                  name={iconInfo.name as any}
+                  size={22}
+                  color={iconColor}
+                />
+              )}
             </View>
             <Text style={[styles.label, isSelected && styles.labelSelected]} numberOfLines={1}>
               {cat.name}

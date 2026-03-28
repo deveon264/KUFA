@@ -1,14 +1,14 @@
-export const CATEGORY_ICONS: Record<string, string> = {
-  Electronics: "monitor",
-  Vehicles: "truck",
-  Property: "home",
-  Furniture: "grid",
-  Phones: "smartphone",
-  Clothing: "shopping-bag",
-  "Home Appliances": "coffee",
-  Services: "tool",
-  Jobs: "briefcase",
-  Other: "package",
+export const CATEGORY_ICONS: Record<string, { name: string; set: "feather" | "mci" }> = {
+  Electronics: { name: "monitor", set: "feather" },
+  Vehicles: { name: "car-side", set: "mci" },
+  Property: { name: "home", set: "feather" },
+  Furniture: { name: "sofa-outline", set: "mci" },
+  Phones: { name: "smartphone", set: "feather" },
+  Clothing: { name: "shopping-bag", set: "feather" },
+  "Home Appliances": { name: "microwave", set: "mci" },
+  Services: { name: "tool", set: "feather" },
+  Jobs: { name: "briefcase", set: "feather" },
+  Other: { name: "package", set: "feather" },
 };
 
 export const CONDITION_LABELS: Record<string, string> = {
