@@ -1061,7 +1061,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   theirMessage: {
-    backgroundColor: isDark ? "#71B4C3" : c.surface,
+    backgroundColor: "#71B4C3",
     borderBottomLeftRadius: 4,
   },
   messageText: {
@@ -1084,7 +1084,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     color: "rgba(10,26,20,0.6)",
   },
   theirMessageMeta: {
-    color: isDark ? "#6D573D" : c.textMuted,
+    color: "#6D573D",
   },
   messageImage: {
     width: 200,
