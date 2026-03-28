@@ -248,53 +248,54 @@ export default function ListingDetailScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.imageSlider}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(e) => {
+            const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+            setCurrentImage(idx);
+          }}
+        >
+          {images.length > 0 ? (
+            images.map((img, i) => (
+              <Pressable
+                key={img}
+                style={{ width, height: width * 0.8 }}
+                onPress={() => {
+                  setViewerImageIndex(i);
+                  setImageViewerVisible(true);
+                }}
+              >
+                <Image source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
+              </Pressable>
+            ))
+          ) : (
+            <View style={[styles.sliderImage, styles.placeholderImage]}>
+              <Feather name="image" size={64} color={colors.textMuted} />
+            </View>
+          )}
+        </ScrollView>
+
+        {images.length > 1 && (
+          <View style={styles.pagination}>
+            {images.map((_, i) => (
+              <View
+                key={i}
+                style={[styles.dot, currentImage === i && styles.dotActive]}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
+        style={styles.contentScroll}
       >
-        <View style={styles.imageSlider}>
-          <ScrollView
-            ref={scrollRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(e) => {
-              const idx = Math.round(e.nativeEvent.contentOffset.x / width);
-              setCurrentImage(idx);
-            }}
-          >
-            {images.length > 0 ? (
-              images.map((img, i) => (
-                <Pressable
-                  key={img}
-                  style={{ width, height: width * 0.8 }}
-                  onPress={() => {
-                    setViewerImageIndex(i);
-                    setImageViewerVisible(true);
-                  }}
-                >
-                  <Image source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
-                </Pressable>
-              ))
-            ) : (
-              <View style={[styles.sliderImage, styles.placeholderImage]}>
-                <Feather name="image" size={64} color={colors.textMuted} />
-              </View>
-            )}
-          </ScrollView>
-
-          {images.length > 1 && (
-            <View style={styles.pagination}>
-              {images.map((_, i) => (
-                <View
-                  key={i}
-                  style={[styles.dot, currentImage === i && styles.dotActive]}
-                />
-              ))}
-            </View>
-          )}
-        </View>
-
         <View style={styles.content}>
           <View style={styles.priceRow}>
             <View style={styles.priceLeft}>
@@ -525,6 +526,9 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     height: width * 0.8,
     backgroundColor: c.surface,
     overflow: "hidden",
+  },
+  contentScroll: {
+    flex: 1,
   },
   sliderImage: {
     width,
