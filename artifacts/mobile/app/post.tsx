@@ -140,6 +140,47 @@ export default function PostScreen() {
     }
   };
 
+  if (!token) {
+    return (
+      <View style={styles.container}>
+        <LinearGradient
+          colors={colors.gradient as unknown as string[]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+        >
+          <Pressable onPress={() => router.back()}>
+            <Feather name="x" size={24} color={colors.white} />
+          </Pressable>
+          <Text style={styles.headerTitle}>Post a Listing</Text>
+          <View style={{ width: 24 }} />
+        </LinearGradient>
+        <View style={styles.authPrompt}>
+          <View style={styles.authIconWrap}>
+            <Feather name="lock" size={48} color={colors.primary} />
+          </View>
+          <Text style={styles.authTitle}>Account Required</Text>
+          <Text style={styles.authSubtitle}>
+            You need to sign in or create an account before you can post a listing.
+          </Text>
+          <Pressable
+            style={styles.authButton}
+            onPress={() => router.push("/auth")}
+          >
+            <LinearGradient
+              colors={colors.gradient as unknown as string[]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.authButtonGradient}
+            >
+              <Text style={styles.authButtonText}>Sign In / Register</Text>
+            </LinearGradient>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -496,6 +537,51 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     opacity: 0.7,
   },
   postButtonText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: c.white,
+  },
+  authPrompt: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+    gap: 16,
+  },
+  authIconWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: isDark ? "rgba(244,155,77,0.15)" : "rgba(244,155,77,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  authTitle: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    color: c.text,
+    textAlign: "center",
+  },
+  authSubtitle: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    textAlign: "center",
+    lineHeight: 22,
+    marginBottom: 8,
+  },
+  authButton: {
+    width: "100%",
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  authButtonGradient: {
+    paddingVertical: 16,
+    alignItems: "center",
+    borderRadius: 14,
+  },
+  authButtonText: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
     color: c.white,
