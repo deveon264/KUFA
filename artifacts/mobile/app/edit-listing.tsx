@@ -9,7 +9,6 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Animated,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -61,8 +60,6 @@ export default function EditListingScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const scaleAnims = useRef<Animated.Value[]>([]).current;
   const initializedRef = useRef<number | null>(null);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
@@ -118,73 +115,23 @@ export default function EditListingScreen() {
 
   const removeExistingImage = (index: number) => {
     setExistingImages((prev) => prev.filter((_, i) => i !== index));
-    setDragIndex(null);
   };
 
   const removeNewImage = (index: number) => {
     setNewImages((prev) => prev.filter((_, i) => i !== index));
-    setDragIndex(null);
   };
 
-  const getScaleAnim = (index: number) => {
-    if (!scaleAnims[index]) {
-      scaleAnims[index] = new Animated.Value(1);
-    }
-    return scaleAnims[index];
-  };
-
-  const handleLongPress = (index: number) => {
-    if (allDisplayImages.length <= 1) return;
-    setDragIndex(index);
-    Animated.spring(getScaleAnim(index), {
-      toValue: 1.15,
-      useNativeDriver: true,
-      friction: 6,
-    }).start();
-  };
-
-  const handleDrop = (targetIndex: number) => {
-    if (dragIndex === null || dragIndex === targetIndex) {
-      if (dragIndex !== null) {
-        Animated.spring(getScaleAnim(dragIndex), {
-          toValue: 1,
-          useNativeDriver: true,
-          friction: 6,
-        }).start();
-      }
-      setDragIndex(null);
-      return;
-    }
-    Animated.spring(getScaleAnim(dragIndex), {
-      toValue: 1,
-      useNativeDriver: true,
-      friction: 6,
-    }).start();
+  const swapImages = (fromIndex: number, toIndex: number) => {
     const all = [
       ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
       ...newImages.map((uri) => ({ uri, type: "new" as const })),
     ];
-    if (targetIndex < 0 || targetIndex >= all.length) {
-      setDragIndex(null);
-      return;
-    }
-    const moved = all[dragIndex];
-    all.splice(dragIndex, 1);
-    all.splice(targetIndex, 0, moved);
+    if (toIndex < 0 || toIndex >= all.length) return;
+    const item = all[fromIndex];
+    all.splice(fromIndex, 1);
+    all.splice(toIndex, 0, item);
     setExistingImages(all.filter((i) => i.type === "existing").map((i) => i.uri));
     setNewImages(all.filter((i) => i.type === "new").map((i) => i.uri));
-    setDragIndex(null);
-  };
-
-  const cancelDrag = () => {
-    if (dragIndex !== null) {
-      Animated.spring(getScaleAnim(dragIndex), {
-        toValue: 1,
-        useNativeDriver: true,
-        friction: 6,
-      }).start();
-    }
-    setDragIndex(null);
   };
 
   const resizeImage = async (uri: string): Promise<string> => {
@@ -306,69 +253,59 @@ export default function EditListingScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.imageSection} onPress={dragIndex !== null ? cancelDrag : undefined}>
+        <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>
-          {allDisplayImages.length > 1 && (
-            <Text style={styles.reorderHint}>
-              {dragIndex !== null ? "Tap an image to place it there" : "Long press an image to reorder"}
-            </Text>
-          )}
           <View style={styles.imageGrid}>
-            <Pressable style={styles.addImageButton} onPress={pickImages}>
-              <Feather name="camera" size={24} color={colors.primary} />
-              <Text style={styles.addImageText}>Add Photos</Text>
-            </Pressable>
-            {allDisplayImages.map((img, index) => {
-              const isDragging = dragIndex === index;
-              const isDropTarget = dragIndex !== null && dragIndex !== index;
-              return (
-                <Pressable
-                  key={`${img.type}-${index}`}
-                  onLongPress={() => handleLongPress(index)}
-                  onPress={() => {
-                    if (dragIndex !== null) {
-                      handleDrop(index);
-                    }
-                  }}
-                  delayLongPress={300}
-                >
-                  <Animated.View style={[
-                    styles.imageThumb,
-                    isDragging && styles.imageThumbDragging,
-                    isDropTarget && styles.imageThumbDropTarget,
-                    { transform: [{ scale: getScaleAnim(index) }] },
-                  ]}>
-                    <Image source={{ uri: img.uri }} style={[styles.thumbImage, isDragging && { opacity: 0.85 }]} contentFit="cover" transition={200} />
-                    <View style={[styles.positionBadge, index === 0 && styles.positionBadgeFirst]}>
-                      <Text style={styles.positionBadgeText}>{index + 1}</Text>
-                    </View>
-                    {!isDragging && (
-                      <Pressable
-                        style={styles.removeImage}
-                        onPress={() => {
-                          if (img.type === "existing") {
-                            const existingIdx = existingImages.indexOf(img.uri);
-                            if (existingIdx >= 0) removeExistingImage(existingIdx);
-                          } else {
-                            const newIdx = newImages.indexOf(img.uri);
-                            if (newIdx >= 0) removeNewImage(newIdx);
-                          }
-                        }}
-                      >
-                        <Feather name="x" size={14} color={colors.white} />
-                      </Pressable>
-                    )}
-                    {isDragging && (
-                      <View style={styles.dragOverlay}>
-                        <Feather name="move" size={20} color={colors.white} />
-                      </View>
-                    )}
-                  </Animated.View>
-                </Pressable>
-              );
-            })}
+            <View>
+              <Pressable style={styles.addImageButton} onPress={pickImages}>
+                <Feather name="camera" size={24} color={colors.primary} />
+                <Text style={styles.addImageText}>Add Photos</Text>
+              </Pressable>
+            </View>
+            {allDisplayImages.map((img, index) => (
+              <View key={`${img.type}-${index}`} style={styles.imageSlot}>
+                <View style={styles.imageThumb}>
+                  <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" transition={200} />
+                  <View style={[styles.positionBadge, index === 0 && styles.positionBadgeFirst]}>
+                    <Text style={styles.positionBadgeText}>{index + 1}</Text>
+                  </View>
+                  <Pressable
+                    style={styles.removeImage}
+                    onPress={() => {
+                      if (img.type === "existing") {
+                        const existingIdx = existingImages.indexOf(img.uri);
+                        if (existingIdx >= 0) removeExistingImage(existingIdx);
+                      } else {
+                        const newIdx = newImages.indexOf(img.uri);
+                        if (newIdx >= 0) removeNewImage(newIdx);
+                      }
+                    }}
+                  >
+                    <Feather name="x" size={14} color={colors.white} />
+                  </Pressable>
+                </View>
+                {allDisplayImages.length > 1 && (
+                  <View style={styles.moveButtons}>
+                    <Pressable
+                      style={[styles.moveBtn, index === 0 && styles.moveBtnDisabled]}
+                      onPress={() => index > 0 && swapImages(index, index - 1)}
+                      disabled={index === 0}
+                    >
+                      <Feather name="chevron-left" size={16} color={index === 0 ? colors.textMuted : colors.accent} />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.moveBtn, index === allDisplayImages.length - 1 && styles.moveBtnDisabled]}
+                      onPress={() => index < allDisplayImages.length - 1 && swapImages(index, index + 1)}
+                      disabled={index === allDisplayImages.length - 1}
+                    >
+                      <Feather name="chevron-right" size={16} color={index === allDisplayImages.length - 1 ? colors.textMuted : colors.accent} />
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            ))}
           </View>
-        </Pressable>
+        </View>
 
         <View style={styles.formSection}>
           <View style={styles.inputGroup}>
@@ -566,6 +503,11 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 10,
+    alignItems: "flex-start",
+  },
+  imageSlot: {
+    alignItems: "center",
+    gap: 4,
   },
   addImageButton: {
     width: 100,
@@ -590,22 +532,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     overflow: "hidden",
     backgroundColor: c.border,
   },
-  imageThumbDragging: {
-    borderWidth: 2,
-    borderColor: c.accent,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-    zIndex: 10,
-  },
-  imageThumbDropTarget: {
-    borderWidth: 2,
-    borderColor: c.accent,
-    borderStyle: "dashed" as const,
-    opacity: 0.7,
-  },
   thumbImage: {
     width: "100%",
     height: "100%",
@@ -620,17 +546,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     alignItems: "center",
     justifyContent: "center",
-  },
-  dragOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(74,159,160,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
   },
   positionBadge: {
     position: "absolute",
@@ -652,11 +567,20 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_700Bold",
   },
-  reorderHint: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: c.textMuted,
-    marginTop: -2,
+  moveButtons: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  moveBtn: {
+    width: 28,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: isDark ? "rgba(74,159,160,0.15)" : "rgba(74,159,160,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  moveBtnDisabled: {
+    opacity: 0.35,
   },
   formSection: {
     padding: 16,
