@@ -1,6 +1,6 @@
 export const CATEGORY_ICONS: Record<string, { name: string; set: "feather" | "mci" }> = {
   Electronics: { name: "monitor", set: "feather" },
-  Vehicles: { name: "car-hatchback", set: "mci" },
+  Vehicles: { name: "car-outline", set: "mci" },
   Property: { name: "home", set: "feather" },
   Furniture: { name: "sofa-outline", set: "mci" },
   Phones: { name: "smartphone", set: "feather" },
