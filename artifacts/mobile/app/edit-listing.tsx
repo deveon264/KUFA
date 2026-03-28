@@ -236,14 +236,14 @@ export default function EditListingScreen() {
       >
         <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imageRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 100 }} contentContainerStyle={styles.imageRow}>
             <Pressable style={styles.addImageButton} onPress={pickImages}>
               <Feather name="camera" size={24} color={colors.primary} />
               <Text style={styles.addImageText}>Add Photos</Text>
             </Pressable>
             {allDisplayImages.map((img, index) => (
               <View key={`${img.type}-${index}`} style={styles.imageThumb}>
-                <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" />
+                <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" transition={200} />
                 <Pressable
                   style={styles.removeImage}
                   onPress={() => {
@@ -457,6 +457,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   },
   imageRow: {
     gap: 10,
+    alignItems: "center" as const,
   },
   addImageButton: {
     width: 100,
@@ -479,6 +480,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     height: 100,
     borderRadius: 12,
     overflow: "hidden",
+    backgroundColor: c.border,
   },
   thumbImage: {
     width: "100%",
