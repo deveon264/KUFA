@@ -38,7 +38,7 @@ export default function PostScreen() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [condition, setCondition] = useState<CreateListingRequestCondition>(CreateListingRequestCondition.good);
+  const [condition, setCondition] = useState<CreateListingRequestCondition | "">(CreateListingRequestCondition.good);
   const [city, setCity] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [priceType, setPriceType] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export default function PostScreen() {
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
-  const showCondition = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+  const conditionRequired = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -108,7 +108,7 @@ export default function PostScreen() {
       Alert.alert("Missing Fields", "Please fill in all required fields");
       return;
     }
-    if (showCondition && !condition) {
+    if (conditionRequired && !condition) {
       Alert.alert("Missing Fields", "Please select a condition for this listing");
       return;
     }
@@ -128,7 +128,7 @@ export default function PostScreen() {
           description,
           price: parseFloat(price),
           categoryId,
-          ...(showCondition ? { condition } : {}),
+          ...(condition ? { condition } : {}),
           city,
           images: uploadedUrls,
           priceType: showPriceType ? priceType : null,
@@ -300,13 +300,19 @@ export default function PostScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition *</Text>
+            <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
             <View style={styles.chipRow}>
               {Object.entries(CONDITION_LABELS).map(([key, label]) => (
                 <Pressable
                   key={key}
                   style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => setCondition(key as CreateListingRequestCondition)}
+                  onPress={() => {
+                    if (!conditionRequired && condition === key) {
+                      setCondition("");
+                    } else {
+                      setCondition(key as CreateListingRequestCondition);
+                    }
+                  }}
                 >
                   <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
                     {label}
