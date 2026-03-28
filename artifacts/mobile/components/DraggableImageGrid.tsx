@@ -9,7 +9,8 @@ import {
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  withTiming,
+  Easing,
   runOnJS,
 } from "react-native-reanimated";
 import { useColors } from "@/context/ThemeContext";
@@ -17,7 +18,8 @@ import type { ColorPalette } from "@/constants/colors";
 
 const ITEM_SIZE = 100;
 const GAP = 10;
-const SPRING_CONFIG = { damping: 20, stiffness: 200 };
+const SETTLE_DURATION = 200;
+const SETTLE_CONFIG = { duration: SETTLE_DURATION, easing: Easing.out(Easing.cubic) };
 
 interface DisplayImage {
   uri: string;
@@ -124,8 +126,8 @@ function DraggableSlotItem({
       };
     }
     return {
-      left: withSpring(targetX, SPRING_CONFIG),
-      top: withSpring(targetY, SPRING_CONFIG),
+      left: withTiming(targetX, SETTLE_CONFIG),
+      top: withTiming(targetY, SETTLE_CONFIG),
       transform: [{ scale: 1 }],
       zIndex: 1,
     };
@@ -295,11 +297,11 @@ export default function DraggableImageGrid({
     if (finalSlotPos) {
       const deltaX = finalSlotPos.x - origin.x;
       const deltaY = finalSlotPos.y - origin.y;
-      dragX.value = withSpring(deltaX, SPRING_CONFIG);
-      dragY.value = withSpring(deltaY, SPRING_CONFIG);
+      dragX.value = withTiming(deltaX, SETTLE_CONFIG);
+      dragY.value = withTiming(deltaY, SETTLE_CONFIG);
     }
 
-    setTimeout(commitReorder, 250);
+    setTimeout(commitReorder, SETTLE_DURATION + 50);
   }, [commitReorder, dragX, dragY]);
 
   const gestures = useMemo(
