@@ -64,9 +64,11 @@ export default function EditListingScreen() {
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
+  const FOOD_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
   const showCondition = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
+  const showFoodPrice = categoryId !== null && FOOD_PRICE_CATEGORIES.includes(selectedCategoryName);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -182,7 +184,7 @@ export default function EditListingScreen() {
           condition: showCondition ? condition : CreateListingRequestCondition.good,
           city,
           images: allImages,
-          priceType: showPriceType ? priceType : null,
+          priceType: (showPriceType || showFoodPrice) ? priceType : null,
         } as any,
       });
 
@@ -306,6 +308,26 @@ export default function EditListingScreen() {
                   { key: "per_day", label: "Per Day" },
                   { key: "per_week", label: "Per Week" },
                   { key: "per_month", label: "Per Month" },
+                ].map((pt) => (
+                  <Pressable
+                    key={pt.key}
+                    style={[styles.chip, priceType === pt.key && styles.chipActive]}
+                    onPress={() => setPriceType(priceType === pt.key ? null : pt.key)}
+                  >
+                    <Text style={[styles.chipText, priceType === pt.key && styles.chipTextActive]}>
+                      {pt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {showFoodPrice && (
+              <View style={styles.priceTypeRow}>
+                {[
+                  { key: "per_kg", label: "Per KG" },
+                  { key: "per_gram", label: "Per Gram" },
+                  { key: "per_portion", label: "Per Portion" },
+                  { key: "per_plate", label: "Per Plate" },
                 ].map((pt) => (
                   <Pressable
                     key={pt.key}

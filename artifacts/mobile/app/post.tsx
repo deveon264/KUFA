@@ -287,6 +287,8 @@ export default function PostScreen() {
                 {[
                   { key: "per_kg", label: "Per KG" },
                   { key: "per_gram", label: "Per Gram" },
+                  { key: "per_portion", label: "Per Portion" },
+                  { key: "per_plate", label: "Per Plate" },
                 ].map((pt) => (
                   <Pressable
                     key={pt.key}

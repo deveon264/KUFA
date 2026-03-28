@@ -17,6 +17,8 @@ const PRICE_TYPE_LABELS: Record<string, string> = {
   per_month: "/mo",
   per_kg: "/kg",
   per_gram: "/g",
+  per_portion: "/portion",
+  per_plate: "/plate",
 };
 
 interface ListingCardProps {

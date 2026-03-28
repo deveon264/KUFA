@@ -232,6 +232,10 @@ export default function ListingDetailScreen() {
     per_day: "/day",
     per_week: "/wk",
     per_month: "/mo",
+    per_kg: "/kg",
+    per_gram: "/g",
+    per_portion: "/portion",
+    per_plate: "/plate",
   };
   const formatPrice = (price: number) => {
     const suffix = (listing as any).priceType ? PRICE_TYPE_LABELS[(listing as any).priceType] || "" : "";
