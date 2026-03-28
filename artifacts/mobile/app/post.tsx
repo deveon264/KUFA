@@ -108,6 +108,10 @@ export default function PostScreen() {
       Alert.alert("Missing Fields", "Please fill in all required fields");
       return;
     }
+    if (showCondition && !condition) {
+      Alert.alert("Missing Fields", "Please select a condition for this listing");
+      return;
+    }
 
     setLoading(true);
     try {
@@ -124,7 +128,7 @@ export default function PostScreen() {
           description,
           price: parseFloat(price),
           categoryId,
-          condition,
+          ...(showCondition ? { condition } : {}),
           city,
           images: uploadedUrls,
           priceType: showPriceType ? priceType : null,
