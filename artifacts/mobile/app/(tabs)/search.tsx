@@ -521,7 +521,11 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
       borderBottomColor: "#2a3230",
       borderTopWidth: 1,
       borderTopColor: "#4a5550",
-    } : {}),
+    } : {
+      backgroundColor: "rgba(255,255,255,0.2)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.5)",
+    }),
   },
   emptyContainer: {
     alignItems: "center",
