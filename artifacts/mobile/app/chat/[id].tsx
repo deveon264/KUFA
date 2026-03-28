@@ -599,10 +599,10 @@ export default function ChatScreen() {
               <View style={[styles.locationIcon, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
                 <Feather name="map-pin" size={20} color={isMe ? colors.white : colors.primary} />
               </View>
-              <Text style={[styles.locationName, isMe && { color: colors.background }]}>
+              <Text style={styles.locationName}>
                 {item.locationName || "Shared Location"}
               </Text>
-              <Text style={[styles.locationTap, isMe && { color: "rgba(10,26,20,0.5)" }, !isMe && styles.theirMessageMeta]}>
+              <Text style={styles.locationTap}>
                 Tap to open in Maps
               </Text>
             </View>
@@ -653,10 +653,10 @@ export default function ChatScreen() {
                 <Feather name="file-text" size={20} color={isMe ? colors.white : colors.primary} />
               </View>
               <View style={styles.fileNameWrap}>
-                <Text style={[styles.fileNameText, isMe && { color: colors.background }]} numberOfLines={2}>
+                <Text style={styles.fileNameText} numberOfLines={2}>
                   {fileName}
                 </Text>
-                <Text style={[styles.fileTapText, isMe && { color: "rgba(10,26,20,0.5)" }, !isMe && styles.theirMessageMeta]}>
+                <Text style={styles.fileTapText}>
                   Tap to open
                 </Text>
               </View>
@@ -1067,7 +1067,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   messageText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: c.text,
+    color: c.white,
     lineHeight: 22,
   },
   myMessageText: {
@@ -1076,15 +1076,15 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   messageTime: {
     fontSize: 10,
     fontFamily: "Inter_400Regular",
-    color: c.textMuted,
+    color: "#635341",
     marginTop: 4,
     alignSelf: "flex-end",
   },
   myMessageTime: {
-    color: "rgba(10,26,20,0.6)",
+    color: "#635341",
   },
   theirMessageMeta: {
-    color: "#6D573D",
+    color: "#635341",
   },
   messageImage: {
     width: 200,
@@ -1128,13 +1128,13 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   locationName: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
-    color: c.text,
+    color: c.white,
     textAlign: "center",
   },
   locationTap: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: c.textMuted,
+    color: "#635341",
   },
   fileMessageRow: {
     flexDirection: "row",
@@ -1157,12 +1157,12 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   fileNameText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: c.text,
+    color: c.white,
   },
   fileTapText: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: c.textMuted,
+    color: "#635341",
     marginTop: 1,
   },
   emptyChat: {
