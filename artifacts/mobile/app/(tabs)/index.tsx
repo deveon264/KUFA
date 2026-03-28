@@ -50,7 +50,19 @@ export default function HomeScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: rawCategories } = useGetCategories();
-  const categories = rawCategories ?? [];
+  const CATEGORY_ORDER = [
+    "Electronics", "Vehicles", "Property", "Jobs", "Phones",
+    "Food", "Drinks", "Furniture", "Clothing", "Home Appliances",
+    "Services", "Other",
+  ];
+  const categories = useMemo(() => {
+    const cats = rawCategories ?? [];
+    return [...cats].sort((a, b) => {
+      const ai = CATEGORY_ORDER.indexOf(a.name);
+      const bi = CATEGORY_ORDER.indexOf(b.name);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    });
+  }, [rawCategories]);
 
   const listingsParams = useMemo(() => {
     const params: Record<string, any> = { limit: 20, sort: "newest" };
