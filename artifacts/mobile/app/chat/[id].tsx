@@ -779,42 +779,44 @@ export default function ChatScreen() {
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderMessage}
-          inverted
-          contentContainerStyle={styles.messageList}
-          showsVerticalScrollIndicator={false}
-          onScroll={(e) => {
-            const offsetY = e.nativeEvent.contentOffset.y;
-            setShowScrollDown(offsetY > 300);
-          }}
-          scrollEventThrottle={16}
-          onScrollToIndexFailed={(info) => {
-            setTimeout(() => {
-              flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
-            }, 200);
-          }}
-          ListEmptyComponent={
-            <View style={styles.emptyChat}>
-              <Feather name="message-circle" size={36} color={colors.textMuted} />
-              <Text style={styles.emptyChatText}>Start the conversation</Text>
-            </View>
-          }
-        />
-        {showScrollDown && (
-          <Pressable
-            style={styles.scrollDownBtn}
-            onPress={() => {
-              flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-              setShowScrollDown(false);
+        <View style={{ flex: 1 }}>
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderMessage}
+            inverted
+            contentContainerStyle={styles.messageList}
+            showsVerticalScrollIndicator={false}
+            onScroll={(e) => {
+              const offsetY = e.nativeEvent.contentOffset.y;
+              setShowScrollDown(offsetY > 300);
             }}
-          >
-            <Feather name="chevron-down" size={20} color="#FFFFFF" />
-          </Pressable>
-        )}
+            scrollEventThrottle={16}
+            onScrollToIndexFailed={(info) => {
+              setTimeout(() => {
+                flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
+              }, 200);
+            }}
+            ListEmptyComponent={
+              <View style={styles.emptyChat}>
+                <Feather name="message-circle" size={36} color={colors.textMuted} />
+                <Text style={styles.emptyChatText}>Start the conversation</Text>
+              </View>
+            }
+          />
+          {showScrollDown && (
+            <Pressable
+              style={styles.scrollDownBtn}
+              onPress={() => {
+                flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+                setShowScrollDown(false);
+              }}
+            >
+              <Feather name="chevron-down" size={20} color="#FFFFFF" />
+            </Pressable>
+          )}
+        </View>
       )}
 
       {showAttachMenu && (
