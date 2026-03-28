@@ -10,6 +10,7 @@ import {
   ScrollView,
   Platform,
   TextInput,
+  RefreshControl,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -118,7 +119,8 @@ export default function SearchScreen() {
     return p;
   }, [search, selectedCategory, selectedCity, selectedCondition, minPrice, maxPrice, sortBy, page, nearbyMode, userLat, userLng, radius]);
 
-  const { data, isLoading: loading } = useGetListings(queryParams);
+  const { data, isLoading: loading, refetch } = useGetListings(queryParams);
+  const [refreshing, setRefreshing] = useState(false);
 
   const rawListings = data?.listings ?? [];
 
@@ -247,6 +249,18 @@ export default function SearchScreen() {
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              setPage(1);
+              await refetch();
+              setRefreshing(false);
+            }}
+            tintColor={colors.primary}
+          />
+        }
         ListFooterComponent={
           loading ? <ActivityIndicator style={{ padding: 20 }} color={colors.primary} /> : null
         }
