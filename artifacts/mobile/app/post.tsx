@@ -47,9 +47,11 @@ export default function PostScreen() {
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
+  const WEIGHT_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
   const conditionRequired = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
+  const showWeightPrice = categoryId !== null && WEIGHT_PRICE_CATEGORIES.includes(selectedCategoryName);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -131,7 +133,7 @@ export default function PostScreen() {
           ...(condition ? { condition } : {}),
           city,
           images: uploadedUrls,
-          priceType: showPriceType ? priceType : null,
+          priceType: (showPriceType || showWeightPrice) ? priceType : null,
         } as any,
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
@@ -267,6 +269,24 @@ export default function PostScreen() {
                   { key: "per_day", label: "Per Day" },
                   { key: "per_week", label: "Per Week" },
                   { key: "per_month", label: "Per Month" },
+                ].map((pt) => (
+                  <Pressable
+                    key={pt.key}
+                    style={[styles.chip, priceType === pt.key && styles.chipActive]}
+                    onPress={() => setPriceType(priceType === pt.key ? null : pt.key)}
+                  >
+                    <Text style={[styles.chipText, priceType === pt.key && styles.chipTextActive]}>
+                      {pt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {showWeightPrice && (
+              <View style={styles.priceTypeRow}>
+                {[
+                  { key: "per_kg", label: "Per KG" },
+                  { key: "per_gram", label: "Per Gram" },
                 ].map((pt) => (
                   <Pressable
                     key={pt.key}
