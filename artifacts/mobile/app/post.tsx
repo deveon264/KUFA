@@ -523,7 +523,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   cityList: {
-    backgroundColor: c.surface,
+    backgroundColor: isDark ? "#cecfcf" : c.surface,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: c.border,
@@ -545,7 +545,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   cityText: {
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: c.text,
+    color: isDark ? "#1A1F1E" : c.text,
   },
   cityTextActive: {
     color: c.primary,
