@@ -22,6 +22,8 @@ export const CONDITION_LABELS: Record<string, string> = {
   poor: "Poor",
   fresh: "Fresh",
   frozen: "Frozen",
+  warm: "Warm",
+  cold: "Cold",
 };
 
 export const NAMIBIAN_CITIES = [
