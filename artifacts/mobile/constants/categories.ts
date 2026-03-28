@@ -1,10 +1,10 @@
 export const CATEGORY_ICONS: Record<string, { name: string; set: "feather" | "mci" }> = {
   Electronics: { name: "monitor", set: "feather" },
-  Vehicles: { name: "car-side", set: "mci" },
+  Vehicles: { name: "car-hatchback", set: "mci" },
   Property: { name: "home", set: "feather" },
   Furniture: { name: "sofa-outline", set: "mci" },
   Phones: { name: "smartphone", set: "feather" },
-  Clothing: { name: "shopping-bag", set: "feather" },
+  Clothing: { name: "tshirt-crew-outline", set: "mci" },
   "Home Appliances": { name: "microwave", set: "mci" },
   Services: { name: "tool", set: "feather" },
   Jobs: { name: "briefcase", set: "feather" },
