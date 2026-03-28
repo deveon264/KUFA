@@ -363,7 +363,7 @@ export default function DraggableImageGrid({
           if (!slotPos) return null;
 
           return (
-            <GestureDetector key={`img-${dataIndex}`} gesture={gestures[dataIndex]}>
+            <GestureDetector key={img.uri} gesture={gestures[dataIndex]}>
               <View style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0 }}>
                 <DraggableSlotItem
                   img={img}
