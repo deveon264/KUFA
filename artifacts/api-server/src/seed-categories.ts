@@ -9,7 +9,7 @@ const DEFAULT_CATEGORIES = [
   { name: "Furniture", icon: "grid" },
   { name: "Phones & Tablets", icon: "smartphone" },
   { name: "Fashion", icon: "shopping-bag" },
-  { name: "Food & Dining", icon: "coffee" },
+  { name: "Food", icon: "food-outline" },
   { name: "Services", icon: "tool" },
   { name: "Jobs", icon: "briefcase" },
   { name: "Other", icon: "package" },
