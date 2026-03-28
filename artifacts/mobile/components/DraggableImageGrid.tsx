@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useRef, useState, useMemo } from "react";
 import { View, StyleSheet, Pressable, Text, LayoutChangeEvent } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -10,18 +10,14 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withRepeat,
-  withSequence,
   withTiming,
   runOnJS,
-  cancelAnimation,
 } from "react-native-reanimated";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 
 const ITEM_SIZE = 100;
 const GAP = 10;
-const SLOT_SIZE = ITEM_SIZE + GAP;
 
 interface DisplayImage {
   uri: string;
@@ -36,154 +32,134 @@ interface Props {
   isDark: boolean;
 }
 
-interface SlotLayout {
+interface SlotPos {
   x: number;
   y: number;
-  width: number;
-  height: number;
 }
 
-function DraggableItem({
+function getSlotPositions(count: number, containerWidth: number): SlotPos[] {
+  const cols = Math.max(Math.floor(containerWidth / (ITEM_SIZE + GAP)), 1);
+  const positions: SlotPos[] = [];
+  for (let i = 0; i < count; i++) {
+    const slot = i + 1;
+    const col = slot % cols;
+    const row = Math.floor(slot / cols);
+    positions.push({
+      x: col * (ITEM_SIZE + GAP),
+      y: row * (ITEM_SIZE + GAP),
+    });
+  }
+  return positions;
+}
+
+function getGridHeight(count: number, containerWidth: number): number {
+  if (count === 0) return ITEM_SIZE;
+  const cols = Math.max(Math.floor(containerWidth / (ITEM_SIZE + GAP)), 1);
+  const totalSlots = count + 1;
+  const rows = Math.ceil(totalSlots / cols);
+  return rows * (ITEM_SIZE + GAP) - GAP;
+}
+
+function findClosestSlot(
+  absX: number,
+  absY: number,
+  containerX: number,
+  containerY: number,
+  slots: SlotPos[]
+): number {
+  const relX = absX - containerX;
+  const relY = absY - containerY;
+  let closest = 0;
+  let minDist = Infinity;
+  for (let i = 0; i < slots.length; i++) {
+    const cx = slots[i].x + ITEM_SIZE / 2;
+    const cy = slots[i].y + ITEM_SIZE / 2;
+    const dist = Math.sqrt((relX - cx) ** 2 + (relY - cy) ** 2);
+    if (dist < minDist) {
+      minDist = dist;
+      closest = i;
+    }
+  }
+  return closest;
+}
+
+function DraggableSlotItem({
   img,
-  index,
-  totalCount,
-  onReorder,
+  dataIndex,
+  slotIndex,
+  isActive,
+  isDragging,
+  dragTx,
+  dragTy,
+  targetX,
+  targetY,
   onRemove,
-  slotLayouts,
-  containerLayout,
   colors,
   isDark,
 }: {
   img: DisplayImage;
-  index: number;
-  totalCount: number;
-  onReorder: (from: number, to: number) => void;
+  dataIndex: number;
+  slotIndex: number;
+  isActive: boolean;
+  isDragging: boolean;
+  dragTx: Animated.SharedValue<number>;
+  dragTy: Animated.SharedValue<number>;
+  targetX: number;
+  targetY: number;
   onRemove: (index: number, type: "existing" | "new") => void;
-  slotLayouts: React.MutableRefObject<SlotLayout[]>;
-  containerLayout: React.MutableRefObject<{ x: number; y: number }>;
   colors: ColorPalette;
   isDark: boolean;
 }) {
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const scale = useSharedValue(1);
-  const zIdx = useSharedValue(1);
-  const wobble = useSharedValue(0);
-  const dragFromIndex = useRef(index);
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
-  dragFromIndex.current = index;
-
-  const handleDragEnd = useCallback(
-    (absX: number, absY: number, fromIdx: number) => {
-      const slots = slotLayouts.current;
-      const container = containerLayout.current;
-      if (!slots.length) return;
-
-      const relX = absX - container.x;
-      const relY = absY - container.y;
-
-      let closestIdx = fromIdx;
-      let closestDist = Infinity;
-
-      for (let i = 0; i < slots.length; i++) {
-        const slot = slots[i];
-        const cx = slot.x + slot.width / 2;
-        const cy = slot.y + slot.height / 2;
-        const dist = Math.sqrt((relX - cx) ** 2 + (relY - cy) ** 2);
-        if (dist < closestDist) {
-          closestDist = dist;
-          closestIdx = i;
-        }
-      }
-
-      if (closestIdx !== fromIdx) {
-        onReorder(fromIdx, closestIdx);
-      }
-    },
-    [onReorder, slotLayouts, containerLayout]
-  );
-
-  const resetAnimations = useCallback(() => {
-    translateX.value = withSpring(0, { damping: 15 });
-    translateY.value = withSpring(0, { damping: 15 });
-    scale.value = withSpring(1, { damping: 12 });
-    cancelAnimation(wobble);
-    wobble.value = withTiming(0, { duration: 100 });
-    zIdx.value = 1;
-  }, [translateX, translateY, scale, wobble, zIdx]);
-
-  const gesture = Gesture.Pan()
-    .activateAfterLongPress(300)
-    .onStart(() => {
-      zIdx.value = 100;
-      scale.value = withSpring(1.1, { damping: 12 });
-      wobble.value = withRepeat(
-        withSequence(
-          withTiming(-2, { duration: 80 }),
-          withTiming(2, { duration: 80 })
-        ),
-        -1,
-        true
-      );
-    })
-    .onUpdate((e) => {
-      translateX.value = e.translationX;
-      translateY.value = e.translationY;
-    })
-    .onEnd((e) => {
-      runOnJS(handleDragEnd)(e.absoluteX, e.absoluteY, dragFromIndex.current);
-      runOnJS(resetAnimations)();
-    })
-    .onFinalize(() => {
-      runOnJS(resetAnimations)();
-    });
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
-      { rotate: `${wobble.value}deg` },
-    ],
-    zIndex: zIdx.value,
-  }));
-
-  const styles = React.useMemo(() => makeItemStyles(colors, isDark), [colors, isDark]);
-
-  const handleLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const { x, y, width, height } = e.nativeEvent.layout;
-      if (!slotLayouts.current[index]) {
-        slotLayouts.current[index] = { x, y, width, height };
-      } else {
-        slotLayouts.current[index] = { x, y, width, height };
-      }
-    },
-    [index, slotLayouts]
-  );
+  const animStyle = useAnimatedStyle(() => {
+    if (isActive) {
+      return {
+        left: targetX,
+        top: targetY,
+        transform: [
+          { translateX: dragTx.value },
+          { translateY: dragTy.value },
+          { scale: 1.08 },
+        ],
+        zIndex: 100,
+      };
+    }
+    return {
+      left: withSpring(targetX, { damping: 20, stiffness: 180 }),
+      top: withSpring(targetY, { damping: 20, stiffness: 180 }),
+      transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
+      zIndex: 1,
+    };
+  }, [isActive, targetX, targetY]);
 
   return (
-    <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.imageSlot, animatedStyle]} onLayout={handleLayout}>
-        <View style={styles.imageThumb}>
-          <Image
-            source={{ uri: img.uri }}
-            style={styles.thumbImage}
-            contentFit="cover"
-            transition={200}
-          />
-          <View style={[styles.positionBadge, index === 0 && styles.positionBadgeFirst]}>
-            <Text style={styles.positionBadgeText}>{index + 1}</Text>
-          </View>
+    <Animated.View style={[styles.imageSlot, { position: "absolute" }, animStyle]}>
+      <View style={styles.imageThumb}>
+        <Image
+          source={{ uri: img.uri }}
+          style={styles.thumbImage}
+          contentFit="cover"
+          transition={200}
+        />
+        <View
+          style={[
+            styles.positionBadge,
+            slotIndex === 0 && styles.positionBadgeFirst,
+          ]}
+        >
+          <Text style={styles.positionBadgeText}>{slotIndex + 1}</Text>
+        </View>
+        {!isActive && (
           <Pressable
             style={styles.removeImage}
-            onPress={() => onRemove(index, img.type)}
+            onPress={() => onRemove(dataIndex, img.type)}
           >
             <Feather name="x" size={14} color="#fff" />
           </Pressable>
-        </View>
-      </Animated.View>
-    </GestureDetector>
+        )}
+      </View>
+    </Animated.View>
   );
 }
 
@@ -195,51 +171,184 @@ export default function DraggableImageGrid({
   isDark,
 }: Props) {
   const colors = useColors();
-  const styles = React.useMemo(() => makeItemStyles(colors, isDark), [colors, isDark]);
-  const slotLayouts = useRef<SlotLayout[]>([]);
-  const containerLayout = useRef({ x: 0, y: 0 });
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+
+  const [containerWidth, setContainerWidth] = useState(330);
   const containerRef = useRef<View>(null);
+  const containerPosRef = useRef({ x: 0, y: 0 });
+
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const [liveOrder, setLiveOrder] = useState<number[] | null>(null);
+
+  const dragTx = useSharedValue(0);
+  const dragTy = useSharedValue(0);
+  const isDragging = useRef(false);
+
+  const baseSlots = useMemo(
+    () => getSlotPositions(images.length, containerWidth),
+    [images.length, containerWidth]
+  );
+
+  const gridHeight = useMemo(
+    () => getGridHeight(images.length, containerWidth),
+    [images.length, containerWidth]
+  );
+
+  const currentOrder = liveOrder ?? images.map((_, i) => i);
+  const liveOrderRef = useRef(currentOrder);
+  liveOrderRef.current = currentOrder;
+  const activeIdxRef = useRef(activeIdx);
+  activeIdxRef.current = activeIdx;
+
+  const handleContainerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      setContainerWidth(e.nativeEvent.layout.width);
+    },
+    []
+  );
 
   const measureContainer = useCallback(() => {
     if (containerRef.current) {
       (containerRef.current as any).measureInWindow(
         (x: number, y: number) => {
-          containerLayout.current = { x, y };
+          containerPosRef.current = { x, y };
         }
       );
     }
   }, []);
 
-  const handleContainerLayout = useCallback(() => {
-    slotLayouts.current = [];
-    setTimeout(measureContainer, 50);
-  }, [measureContainer]);
+  const onDragStart = useCallback(
+    (dataIndex: number) => {
+      measureContainer();
+      isDragging.current = true;
+      const order = images.map((_, i) => i);
+      liveOrderRef.current = order;
+      setActiveIdx(dataIndex);
+      setLiveOrder(order);
+    },
+    [images, measureContainer]
+  );
+
+  const slotsRef = useRef(baseSlots);
+  slotsRef.current = baseSlots;
+
+  const onDragMove = useCallback(
+    (absX: number, absY: number) => {
+      if (!isDragging.current) return;
+      const slots = slotsRef.current;
+      const aIdx = activeIdxRef.current;
+      if (aIdx < 0 || !slots.length) return;
+
+      const targetSlot = findClosestSlot(
+        absX,
+        absY,
+        containerPosRef.current.x,
+        containerPosRef.current.y,
+        slots
+      );
+
+      const prev = liveOrderRef.current;
+      const currentSlot = prev.indexOf(aIdx);
+      if (currentSlot !== targetSlot) {
+        const newOrder = [...prev];
+        newOrder.splice(currentSlot, 1);
+        newOrder.splice(targetSlot, 0, aIdx);
+        liveOrderRef.current = newOrder;
+        setLiveOrder(newOrder);
+      }
+    },
+    []
+  );
+
+  const onDragEnd = useCallback(() => {
+    if (!isDragging.current) return;
+    isDragging.current = false;
+    const finalOrder = liveOrderRef.current;
+    const fromDataIdx = activeIdxRef.current;
+
+    setActiveIdx(-1);
+    setLiveOrder(null);
+
+    if (finalOrder && fromDataIdx >= 0) {
+      const toSlot = finalOrder.indexOf(fromDataIdx);
+      if (fromDataIdx !== toSlot) {
+        onReorder(fromDataIdx, toSlot);
+      }
+    }
+  }, [onReorder]);
+
+  const gestures = useMemo(
+    () =>
+      images.map((_, dataIndex) =>
+        Gesture.Pan()
+          .activateAfterLongPress(300)
+          .onStart(() => {
+            dragTx.value = 0;
+            dragTy.value = 0;
+            runOnJS(onDragStart)(dataIndex);
+          })
+          .onUpdate((e) => {
+            dragTx.value = e.translationX;
+            dragTy.value = e.translationY;
+            runOnJS(onDragMove)(e.absoluteX, e.absoluteY);
+          })
+          .onEnd(() => {
+            dragTx.value = withTiming(0, { duration: 200 });
+            dragTy.value = withTiming(0, { duration: 200 });
+            runOnJS(onDragEnd)();
+          })
+          .onFinalize(() => {
+            dragTx.value = withTiming(0, { duration: 200 });
+            dragTy.value = withTiming(0, { duration: 200 });
+            runOnJS(onDragEnd)();
+          })
+      ),
+    [images.length, onDragStart, onDragMove, onDragEnd, dragTx, dragTy]
+  );
 
   return (
     <View>
       <View
         ref={containerRef}
-        style={styles.grid}
+        style={[styles.grid, { height: gridHeight }]}
         onLayout={handleContainerLayout}
       >
-        <Pressable style={styles.addButton} onPress={onAddPhotos}>
+        <Pressable
+          style={[styles.addButton, { position: "absolute", left: 0, top: 0 }]}
+          onPress={onAddPhotos}
+        >
           <Feather name="camera" size={24} color={colors.primary} />
           <Text style={styles.addText}>Add Photos</Text>
         </Pressable>
-        {images.map((img, index) => (
-          <DraggableItem
-            key={`${img.type}-${index}`}
-            img={img}
-            index={index}
-            totalCount={images.length}
-            onReorder={onReorder}
-            onRemove={onRemove}
-            slotLayouts={slotLayouts}
-            containerLayout={containerLayout}
-            colors={colors}
-            isDark={isDark}
-          />
-        ))}
+
+        {currentOrder.map((dataIndex, slotIndex) => {
+          const img = images[dataIndex];
+          if (!img) return null;
+          const isActive = dataIndex === activeIdx;
+          const slotPos = baseSlots[slotIndex];
+          if (!slotPos) return null;
+
+          return (
+            <GestureDetector key={`img-${dataIndex}`} gesture={gestures[dataIndex]}>
+              <View style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0 }}>
+                <DraggableSlotItem
+                  img={img}
+                  dataIndex={dataIndex}
+                  slotIndex={slotIndex}
+                  isActive={isActive}
+                  isDragging={activeIdx >= 0}
+                  dragTx={dragTx}
+                  dragTy={dragTy}
+                  targetX={slotPos.x}
+                  targetY={slotPos.y}
+                  onRemove={onRemove}
+                  colors={colors}
+                  isDark={isDark}
+                />
+              </View>
+            </GestureDetector>
+          );
+        })}
       </View>
       {images.length > 1 && (
         <Text style={styles.hint}>Hold and drag to reorder</Text>
@@ -248,13 +357,10 @@ export default function DraggableImageGrid({
   );
 }
 
-const makeItemStyles = (c: ColorPalette, isDark: boolean) =>
+const makeStyles = (c: ColorPalette, isDark: boolean) =>
   StyleSheet.create({
     grid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: GAP,
-      alignItems: "flex-start",
+      position: "relative",
     },
     addButton: {
       width: ITEM_SIZE,
