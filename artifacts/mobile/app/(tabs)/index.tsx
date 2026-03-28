@@ -271,7 +271,29 @@ export default function HomeScreen() {
               <Feather name="bell" size={22} color={colors.white} />
             </Pressable>
           </View>
+          <View style={{ marginTop: 12, paddingBottom: 16 }}>
+            <SearchBar
+              value=""
+              onChangeText={() => {}}
+              onSubmit={() => {}}
+              onFilterPress={() => {}}
+              placeholder="What are you looking for?"
+            />
+          </View>
         </LinearGradient>
+        <View style={styles.headerContent}>
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
+            {categories.length > 0 ? (
+              <CategoryGrid categories={categories} onSelect={() => {}} />
+            ) : (
+              <View style={{ height: 80 }} />
+            )}
+          </View>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Latest Listings</Text>
+          </View>
+        </View>
         <SkeletonGrid count={6} />
       </View>
     );
