@@ -180,6 +180,7 @@ export default function DraggableImageGrid({
   const [activeIdx, setActiveIdx] = useState(-1);
   const [liveOrder, setLiveOrder] = useState<number[] | null>(null);
   const [originSlot, setOriginSlot] = useState<SlotPos>({ x: 0, y: 0 });
+  const prevImagesRef = useRef(images);
 
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -194,6 +195,13 @@ export default function DraggableImageGrid({
     () => getGridHeight(images.length, containerWidth),
     [images.length, containerWidth]
   );
+
+  if (prevImagesRef.current !== images) {
+    prevImagesRef.current = images;
+    if (liveOrder !== null && activeIdx < 0) {
+      setLiveOrder(null);
+    }
+  }
 
   const currentOrder = liveOrder ?? images.map((_, i) => i);
   const liveOrderRef = useRef(currentOrder);
@@ -273,13 +281,16 @@ export default function DraggableImageGrid({
     const fromDataIdx = activeIdxRef.current;
 
     setActiveIdx(-1);
-    setLiveOrder(null);
 
     if (finalOrder && fromDataIdx >= 0) {
       const toSlot = finalOrder.indexOf(fromDataIdx);
       if (fromDataIdx !== toSlot) {
         onReorder(fromDataIdx, toSlot);
+      } else {
+        setLiveOrder(null);
       }
+    } else {
+      setLiveOrder(null);
     }
   }, [onReorder]);
 
