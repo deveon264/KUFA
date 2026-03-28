@@ -23,6 +23,7 @@ import {
   CreateListingRequestCondition,
   uploadListingImage,
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
@@ -44,6 +45,7 @@ export default function EditListingScreen() {
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
   const updateMutation = useUpdateListing();
+  const queryClient = useQueryClient();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -180,6 +182,9 @@ export default function EditListingScreen() {
           priceType: showPriceType ? priceType : null,
         } as any,
       });
+
+      await queryClient.invalidateQueries({ queryKey: [`/api/listings/${listingId}`] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
 
       Alert.alert("Success", "Listing updated successfully", [
         { text: "OK", onPress: () => router.back() },
