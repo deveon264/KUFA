@@ -544,7 +544,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     borderBottomColor: c.border,
   },
   cityItemActive: {
-    backgroundColor: c.primaryMuted,
+    backgroundColor: c.accentMuted,
   },
   cityText: {
     fontSize: 14,
@@ -552,7 +552,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     color: c.text,
   },
   cityTextActive: {
-    color: c.primary,
+    color: c.accent,
     fontFamily: "Inter_600SemiBold",
   },
   bottomBar: {
