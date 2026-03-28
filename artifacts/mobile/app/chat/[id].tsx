@@ -122,6 +122,7 @@ export default function ChatScreen() {
   const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -786,6 +787,11 @@ export default function ChatScreen() {
           inverted
           contentContainerStyle={styles.messageList}
           showsVerticalScrollIndicator={false}
+          onScroll={(e) => {
+            const offsetY = e.nativeEvent.contentOffset.y;
+            setShowScrollDown(offsetY > 300);
+          }}
+          scrollEventThrottle={16}
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
               flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
@@ -798,6 +804,17 @@ export default function ChatScreen() {
             </View>
           }
         />
+        {showScrollDown && (
+          <Pressable
+            style={styles.scrollDownBtn}
+            onPress={() => {
+              flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              setShowScrollDown(false);
+            }}
+          >
+            <Feather name="chevron-down" size={20} color="#FFFFFF" />
+          </Pressable>
+        )}
       )}
 
       {showAttachMenu && (
@@ -1164,6 +1181,22 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: "#635341",
     marginTop: 1,
+  },
+  scrollDownBtn: {
+    position: "absolute",
+    bottom: 12,
+    right: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: c.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
   },
   emptyChat: {
     alignItems: "center",
