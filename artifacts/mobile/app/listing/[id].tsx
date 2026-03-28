@@ -248,7 +248,7 @@ export default function ListingDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.imageSlider}>
+      <View style={[styles.imageSlider, { height: width * 0.8 + insets.top + webTopInset }]}>
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -263,17 +263,17 @@ export default function ListingDetailScreen() {
             images.map((img, i) => (
               <Pressable
                 key={img}
-                style={{ width, height: width * 0.8 }}
+                style={{ width, height: width * 0.8 + insets.top + webTopInset }}
                 onPress={() => {
                   setViewerImageIndex(i);
                   setImageViewerVisible(true);
                 }}
               >
-                <Image source={{ uri: img }} style={styles.sliderImage} contentFit="cover" />
+                <Image source={{ uri: img }} style={[styles.sliderImage, { height: width * 0.8 + insets.top + webTopInset }]} contentFit="cover" />
               </Pressable>
             ))
           ) : (
-            <View style={[styles.sliderImage, styles.placeholderImage]}>
+            <View style={[styles.sliderImage, styles.placeholderImage, { height: width * 0.8 + insets.top + webTopInset }]}>
               <Feather name="image" size={64} color={colors.textMuted} />
             </View>
           )}
