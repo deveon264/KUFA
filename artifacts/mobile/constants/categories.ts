@@ -8,6 +8,7 @@ export const CATEGORY_ICONS: Record<string, { name: string; set: "feather" | "mc
   "Home Appliances": { name: "microwave", set: "mci" },
   Food: { name: "food-outline", set: "mci" },
   "Food & Dining": { name: "food-outline", set: "mci" },
+  Drinks: { name: "cup-outline", set: "mci" },
   Services: { name: "tool", set: "feather" },
   Jobs: { name: "briefcase", set: "feather" },
   Other: { name: "package", set: "feather" },
