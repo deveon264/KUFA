@@ -9,7 +9,6 @@ import {
   Platform,
   ActivityIndicator,
   Dimensions,
-  useColorScheme,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -19,7 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
@@ -39,8 +38,7 @@ interface UserLocation {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { isDark } = useTheme();
   const styles = createStyles(colors, isDark);
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
