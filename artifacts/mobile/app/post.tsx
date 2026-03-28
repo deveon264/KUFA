@@ -130,7 +130,7 @@ export default function PostScreen() {
           description,
           price: parseFloat(price),
           categoryId,
-          ...(condition ? { condition } : {}),
+          condition: condition || null,
           city,
           images: uploadedUrls,
           priceType: (showPriceType || showWeightPrice) ? priceType : null,

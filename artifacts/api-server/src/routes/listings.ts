@@ -308,7 +308,7 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone, priceType } = req.body;
 
-    if (!title || !description || price === undefined || !categoryId || !condition || !city || !images) {
+    if (!title || !description || price === undefined || !categoryId || !city || !images) {
       res.status(400).json({ error: "All required fields must be provided" });
       return;
     }
@@ -329,7 +329,7 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       description,
       price: parseFloat(price),
       categoryId: parseInt(categoryId),
-      condition,
+      condition: condition || null,
       city,
       lat: parsedLat,
       lng: parsedLng,
