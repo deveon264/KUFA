@@ -529,7 +529,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   clearCategoryText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: c.textMuted,
+    color: isDark ? "#FFFFFF" : c.textMuted,
   },
   emptyContainer: {
     alignItems: "center",
