@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   Dimensions,
+  useColorScheme,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -38,7 +39,9 @@ interface UserLocation {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  const styles = createStyles(colors);
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const styles = createStyles(colors, isDark);
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -350,7 +353,7 @@ export default function HomeScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -382,7 +385,13 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.15)",
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+    } : {
+      backgroundColor: "rgba(255,255,255,0.15)",
+    }),
   },
   bellBadge: {
     position: "absolute",
