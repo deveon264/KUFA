@@ -29,6 +29,7 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import DraggableImageGrid from "@/components/DraggableImageGrid";
 
 export default function EditListingScreen() {
   const colors = useColors();
@@ -121,17 +122,29 @@ export default function EditListingScreen() {
     setNewImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const swapImages = (fromIndex: number, toIndex: number) => {
+  const reorderImages = (fromIndex: number, toIndex: number) => {
     const all = [
       ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
       ...newImages.map((uri) => ({ uri, type: "new" as const })),
     ];
-    if (toIndex < 0 || toIndex >= all.length) return;
+    if (toIndex < 0 || toIndex >= all.length || fromIndex === toIndex) return;
     const item = all[fromIndex];
     all.splice(fromIndex, 1);
     all.splice(toIndex, 0, item);
     setExistingImages(all.filter((i) => i.type === "existing").map((i) => i.uri));
     setNewImages(all.filter((i) => i.type === "new").map((i) => i.uri));
+  };
+
+  const handleRemoveImage = (index: number, type: "existing" | "new") => {
+    if (type === "existing") {
+      const all = allDisplayImages;
+      const existingIdx = existingImages.indexOf(all[index].uri);
+      if (existingIdx >= 0) removeExistingImage(existingIdx);
+    } else {
+      const all = allDisplayImages;
+      const newIdx = newImages.indexOf(all[index].uri);
+      if (newIdx >= 0) removeNewImage(newIdx);
+    }
   };
 
   const resizeImage = async (uri: string): Promise<string> => {
@@ -255,56 +268,13 @@ export default function EditListingScreen() {
       >
         <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>
-          <View style={styles.imageGrid}>
-            <View>
-              <Pressable style={styles.addImageButton} onPress={pickImages}>
-                <Feather name="camera" size={24} color={colors.primary} />
-                <Text style={styles.addImageText}>Add Photos</Text>
-              </Pressable>
-            </View>
-            {allDisplayImages.map((img, index) => (
-              <View key={`${img.type}-${index}`} style={styles.imageSlot}>
-                <View style={styles.imageThumb}>
-                  <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" transition={200} />
-                  <View style={[styles.positionBadge, index === 0 && styles.positionBadgeFirst]}>
-                    <Text style={styles.positionBadgeText}>{index + 1}</Text>
-                  </View>
-                  <Pressable
-                    style={styles.removeImage}
-                    onPress={() => {
-                      if (img.type === "existing") {
-                        const existingIdx = existingImages.indexOf(img.uri);
-                        if (existingIdx >= 0) removeExistingImage(existingIdx);
-                      } else {
-                        const newIdx = newImages.indexOf(img.uri);
-                        if (newIdx >= 0) removeNewImage(newIdx);
-                      }
-                    }}
-                  >
-                    <Feather name="x" size={14} color={colors.white} />
-                  </Pressable>
-                </View>
-                {allDisplayImages.length > 1 && (
-                  <View style={styles.moveButtons}>
-                    <Pressable
-                      style={[styles.moveBtn, index === 0 && styles.moveBtnDisabled]}
-                      onPress={() => index > 0 && swapImages(index, index - 1)}
-                      disabled={index === 0}
-                    >
-                      <Feather name="chevron-left" size={16} color={index === 0 ? colors.textMuted : colors.accent} />
-                    </Pressable>
-                    <Pressable
-                      style={[styles.moveBtn, index === allDisplayImages.length - 1 && styles.moveBtnDisabled]}
-                      onPress={() => index < allDisplayImages.length - 1 && swapImages(index, index + 1)}
-                      disabled={index === allDisplayImages.length - 1}
-                    >
-                      <Feather name="chevron-right" size={16} color={index === allDisplayImages.length - 1 ? colors.textMuted : colors.accent} />
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
+          <DraggableImageGrid
+            images={allDisplayImages}
+            onReorder={reorderImages}
+            onRemove={handleRemoveImage}
+            onAddPhotos={pickImages}
+            isDark={isDark}
+          />
         </View>
 
         <View style={styles.formSection}>
@@ -498,89 +468,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   imageSection: {
     padding: 16,
     gap: 8,
-  },
-  imageGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    alignItems: "flex-start",
-  },
-  imageSlot: {
-    alignItems: "center",
-    gap: 4,
-  },
-  addImageButton: {
-    width: 100,
-    height: 100,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: c.primary,
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  addImageText: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    color: c.primary,
-  },
-  imageThumb: {
-    width: 100,
-    height: 100,
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: c.border,
-  },
-  thumbImage: {
-    width: "100%",
-    height: "100%",
-  },
-  removeImage: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  positionBadge: {
-    position: "absolute",
-    bottom: 4,
-    left: 4,
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    paddingHorizontal: 4,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  positionBadgeFirst: {
-    backgroundColor: c.accent,
-  },
-  positionBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-  },
-  moveButtons: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  moveBtn: {
-    width: 28,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: isDark ? "rgba(74,159,160,0.15)" : "rgba(74,159,160,0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  moveBtnDisabled: {
-    opacity: 0.35,
   },
   formSection: {
     padding: 16,
