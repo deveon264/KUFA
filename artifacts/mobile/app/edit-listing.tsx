@@ -24,14 +24,15 @@ import {
   uploadListingImage,
 } from "@workspace/api-client-react";
 
-import { useColors } from "@/context/ThemeContext";
+import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 
 export default function EditListingScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
@@ -392,7 +393,7 @@ export default function EditListingScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -470,7 +471,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
   label: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: c.textSecondary,
+    color: isDark ? "#cecfcf" : c.textSecondary,
   },
   input: {
     backgroundColor: c.inputBg,
