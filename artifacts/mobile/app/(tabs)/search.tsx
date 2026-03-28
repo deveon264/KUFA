@@ -515,10 +515,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     overflow: "hidden" as const,
-    ...(isDark ? {
-      borderWidth: 1,
-      borderColor: "#3a4340",
-    } : {
+    ...(isDark ? {} : {
       backgroundColor: "rgba(255,255,255,0.2)",
       borderWidth: 1,
       borderColor: "rgba(255,255,255,0.5)",
