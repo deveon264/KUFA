@@ -524,7 +524,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 14,
-    backgroundColor: c.surface,
+    backgroundColor: c.card,
   },
   clearCategoryText: {
     fontSize: 13,
