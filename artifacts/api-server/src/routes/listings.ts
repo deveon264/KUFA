@@ -390,7 +390,7 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     if (description) updateData.description = description;
     if (price !== undefined) updateData.price = parseFloat(price);
     if (categoryId) updateData.categoryId = parseInt(categoryId);
-    if (condition) updateData.condition = condition;
+    if (condition !== undefined) updateData.condition = condition || null;
     if (city) updateData.city = city;
     if (lat !== undefined) updateData.lat = lat ? parseFloat(lat) : null;
     if (lng !== undefined) updateData.lng = lng ? parseFloat(lng) : null;

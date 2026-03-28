@@ -10,7 +10,7 @@ export const listingsTable = pgTable("listings", {
   description: text("description").notNull(),
   price: real("price").notNull(),
   categoryId: integer("category_id").notNull().references(() => categoriesTable.id),
-  condition: text("condition").notNull(),
+  condition: text("condition"),
   city: text("city").notNull(),
   lat: real("lat"),
   lng: real("lng"),
