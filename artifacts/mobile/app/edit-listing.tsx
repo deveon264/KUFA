@@ -72,8 +72,8 @@ export default function EditListingScreen() {
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   useEffect(() => {
-    if (listing && !initialized) {
-      if (!user || user.id !== listing.seller?.id) {
+    if (listing && !initialized && user) {
+      if (user.id !== listing.seller?.id) {
         Alert.alert("Unauthorized", "You can only edit your own listings", [
           { text: "OK", onPress: () => router.back() },
         ]);
@@ -91,7 +91,7 @@ export default function EditListingScreen() {
       setExistingImages(listing.images ?? []);
       setInitialized(true);
     }
-  }, [listing, initialized]);
+  }, [listing, initialized, user]);
 
   const pickImages = async () => {
     const total = existingImages.length + newImages.length;
@@ -197,7 +197,7 @@ export default function EditListingScreen() {
     }
   };
 
-  if (loadingListing) {
+  if (loadingListing || !initialized) {
     return (
       <View style={[styles.container, styles.center]}>
         <ActivityIndicator size="large" color={colors.primary} />
