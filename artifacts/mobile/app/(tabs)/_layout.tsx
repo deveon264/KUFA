@@ -1,9 +1,8 @@
 import { Tabs, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import React, { useState, useCallback } from "react";
-import { Platform, StyleSheet, View, Text } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import { Platform, StyleSheet, View, Text, AppState } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
 
 import { useColors } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
@@ -14,30 +13,34 @@ function MessageIcon({ color, size }: { color: string; size: number }) {
   const colors = useColors();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!token) return;
+  useEffect(() => {
+    if (!token) return;
 
-      let cancelled = false;
-      const fetchUnread = async () => {
-        try {
-          const res = await fetch(`${API_BASE}/messages/unread-count`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (res.ok && !cancelled) {
-            const data = await res.json();
-            setUnreadCount(data.unreadCount || 0);
-          }
-        } catch {}
-      };
-      fetchUnread();
-      const interval = setInterval(fetchUnread, 15000);
-      return () => {
-        cancelled = true;
-        clearInterval(interval);
-      };
-    }, [token])
-  );
+    let cancelled = false;
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/messages/unread-count`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setUnreadCount(data.unreadCount || 0);
+        }
+      } catch {}
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 15000);
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") fetchUnread();
+    });
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [token]);
 
   return (
     <View>
