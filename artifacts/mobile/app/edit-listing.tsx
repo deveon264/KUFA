@@ -51,7 +51,7 @@ export default function EditListingScreen() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [condition, setCondition] = useState<CreateListingRequestCondition>(
+  const [condition, setCondition] = useState<CreateListingRequestCondition | "">(
     CreateListingRequestCondition.good
   );
   const [city, setCity] = useState("");
@@ -66,7 +66,7 @@ export default function EditListingScreen() {
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const FOOD_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
-  const showCondition = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+  const conditionRequired = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
   const showFoodPrice = categoryId !== null && FOOD_PRICE_CATEGORIES.includes(selectedCategoryName);
 
@@ -87,9 +87,7 @@ export default function EditListingScreen() {
       setDescription(listing.description);
       setPrice(listing.price.toString());
       setCategoryId(listing.categoryId);
-      if (listing.condition) {
-        setCondition(listing.condition as CreateListingRequestCondition);
-      }
+      setCondition(listing.condition ? listing.condition as CreateListingRequestCondition : "");
       setCity(listing.city);
       setPriceType((listing as any).priceType || null);
       setExistingImages(listing.images ?? []);
@@ -181,7 +179,7 @@ export default function EditListingScreen() {
           description,
           price: parseFloat(price),
           categoryId,
-          condition: showCondition ? condition : CreateListingRequestCondition.good,
+          condition: conditionRequired ? condition : (condition || null),
           city,
           images: allImages,
           priceType: (showPriceType || showFoodPrice) ? priceType : null,
@@ -361,13 +359,19 @@ export default function EditListingScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition *</Text>
+            <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
             <View style={styles.chipRow}>
               {Object.entries(CONDITION_LABELS).map(([key, label]) => (
                 <Pressable
                   key={key}
                   style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => setCondition(key as CreateListingRequestCondition)}
+                  onPress={() => {
+                    if (!conditionRequired && condition === key) {
+                      setCondition("");
+                    } else {
+                      setCondition(key as CreateListingRequestCondition);
+                    }
+                  }}
                 >
                   <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
                     {label}
