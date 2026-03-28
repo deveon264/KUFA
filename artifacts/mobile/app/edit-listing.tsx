@@ -60,6 +60,7 @@ export default function EditListingScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
+  const [reorderIndex, setReorderIndex] = useState<number | null>(null);
   const initializedRef = useRef<number | null>(null);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
@@ -115,10 +116,26 @@ export default function EditListingScreen() {
 
   const removeExistingImage = (index: number) => {
     setExistingImages((prev) => prev.filter((_, i) => i !== index));
+    setReorderIndex(null);
   };
 
   const removeNewImage = (index: number) => {
     setNewImages((prev) => prev.filter((_, i) => i !== index));
+    setReorderIndex(null);
+  };
+
+  const moveImage = (fromIndex: number, toIndex: number) => {
+    const all = [
+      ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
+      ...newImages.map((uri) => ({ uri, type: "new" as const })),
+    ];
+    if (toIndex < 0 || toIndex >= all.length) return;
+    const moved = all[fromIndex];
+    all.splice(fromIndex, 1);
+    all.splice(toIndex, 0, moved);
+    setExistingImages(all.filter((i) => i.type === "existing").map((i) => i.uri));
+    setNewImages(all.filter((i) => i.type === "new").map((i) => i.uri));
+    setReorderIndex(toIndex);
   };
 
   const resizeImage = async (uri: string): Promise<string> => {
@@ -160,17 +177,23 @@ export default function EditListingScreen() {
 
     setLoading(true);
     try {
-      const uploadedUrls: string[] = [];
+      const uploadedMap = new Map<string, string>();
       for (const uri of newImages) {
         const base64 = await convertToBase64(uri);
         const result = await uploadListingImage({
           imageBase64: base64,
           fileName: `listing_${Date.now()}.jpg`,
         });
-        uploadedUrls.push(result.url);
+        uploadedMap.set(uri, result.url);
       }
 
-      const allImages = [...existingImages, ...uploadedUrls];
+      const displayOrder = [
+        ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
+        ...newImages.map((uri) => ({ uri, type: "new" as const })),
+      ];
+      const allImages = displayOrder.map((img) =>
+        img.type === "new" ? (uploadedMap.get(img.uri) || img.uri) : img.uri
+      );
 
       await updateMutation.mutateAsync({
         id: listingId,
@@ -236,29 +259,80 @@ export default function EditListingScreen() {
       >
         <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>
+          {allDisplayImages.length > 1 && (
+            <Text style={styles.reorderHint}>Long press an image to reorder</Text>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 100 }} contentContainerStyle={styles.imageRow}>
             <Pressable style={styles.addImageButton} onPress={pickImages}>
               <Feather name="camera" size={24} color={colors.primary} />
               <Text style={styles.addImageText}>Add Photos</Text>
             </Pressable>
             {allDisplayImages.map((img, index) => (
-              <View key={`${img.type}-${index}`} style={styles.imageThumb}>
-                <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" transition={200} />
-                <Pressable
-                  style={styles.removeImage}
-                  onPress={() => {
-                    if (img.type === "existing") {
-                      const existingIdx = existingImages.indexOf(img.uri);
-                      if (existingIdx >= 0) removeExistingImage(existingIdx);
-                    } else {
-                      const newIdx = newImages.indexOf(img.uri);
-                      if (newIdx >= 0) removeNewImage(newIdx);
-                    }
-                  }}
-                >
-                  <Feather name="x" size={14} color={colors.white} />
-                </Pressable>
-              </View>
+              <Pressable
+                key={`${img.type}-${index}`}
+                onLongPress={() => {
+                  if (allDisplayImages.length > 1) {
+                    setReorderIndex(reorderIndex === index ? null : index);
+                  }
+                }}
+                onPress={() => {
+                  if (reorderIndex !== null && reorderIndex !== index) {
+                    moveImage(reorderIndex, index);
+                  }
+                }}
+                delayLongPress={400}
+              >
+                <View style={[
+                  styles.imageThumb,
+                  reorderIndex === index && styles.imageThumbSelected,
+                ]}>
+                  <Image source={{ uri: img.uri }} style={styles.thumbImage} contentFit="cover" transition={200} />
+                  <View style={styles.positionBadge}>
+                    <Text style={styles.positionBadgeText}>{index + 1}</Text>
+                  </View>
+                  {reorderIndex === index ? (
+                    <View style={styles.reorderControls}>
+                      {index > 0 && (
+                        <Pressable
+                          style={styles.reorderButton}
+                          onPress={() => moveImage(index, index - 1)}
+                        >
+                          <Feather name="chevron-left" size={18} color={colors.white} />
+                        </Pressable>
+                      )}
+                      <Pressable
+                        style={styles.reorderDoneButton}
+                        onPress={() => setReorderIndex(null)}
+                      >
+                        <Feather name="check" size={16} color={colors.white} />
+                      </Pressable>
+                      {index < allDisplayImages.length - 1 && (
+                        <Pressable
+                          style={styles.reorderButton}
+                          onPress={() => moveImage(index, index + 1)}
+                        >
+                          <Feather name="chevron-right" size={18} color={colors.white} />
+                        </Pressable>
+                      )}
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={styles.removeImage}
+                      onPress={() => {
+                        if (img.type === "existing") {
+                          const existingIdx = existingImages.indexOf(img.uri);
+                          if (existingIdx >= 0) removeExistingImage(existingIdx);
+                        } else {
+                          const newIdx = newImages.indexOf(img.uri);
+                          if (newIdx >= 0) removeNewImage(newIdx);
+                        }
+                      }}
+                    >
+                      <Feather name="x" size={14} color={colors.white} />
+                    </Pressable>
+                  )}
+                </View>
+              </Pressable>
             ))}
           </ScrollView>
         </View>
@@ -496,6 +570,60 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  imageThumbSelected: {
+    borderWidth: 2,
+    borderColor: c.accent,
+  },
+  positionBadge: {
+    position: "absolute",
+    bottom: 4,
+    left: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  positionBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
+  reorderControls: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 4,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  reorderButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: c.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reorderDoneButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#4CAF50",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reorderHint: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    marginTop: -4,
   },
   formSection: {
     padding: 16,
