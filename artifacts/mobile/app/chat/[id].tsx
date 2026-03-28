@@ -476,6 +476,25 @@ export default function ChatScreen() {
     return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   };
 
+  const formatDateSeparator = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today.getTime() - 86400000);
+    const msgDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+    if (msgDay.getTime() === today.getTime()) return "Today";
+    if (msgDay.getTime() === yesterday.getTime()) return "Yesterday";
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined });
+  };
+
+  const shouldShowDateSeparator = (index: number) => {
+    if (index >= messages.length - 1) return true;
+    const current = new Date(messages[index].createdAt);
+    const next = new Date(messages[index + 1].createdAt);
+    return current.toDateString() !== next.toDateString();
+  };
+
   const openMap = (lat: string, lng: string, name?: string | null) => {
     const label = name ? encodeURIComponent(name) : `${lat},${lng}`;
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
@@ -553,11 +572,22 @@ export default function ChatScreen() {
     </Pressable>
   );
 
-  const renderMessage = ({ item }: { item: ChatMessage }) => {
+  const renderMessage = ({ item, index }: { item: ChatMessage; index: number }) => {
     const isMe = item.senderId === user?.id;
+    const showDateSeparator = shouldShowDateSeparator(index);
+
+    const dateSeparator = showDateSeparator ? (
+      <View style={styles.dateSeparatorWrap}>
+        <View style={styles.dateSeparatorLine} />
+        <Text style={styles.dateSeparatorText}>{formatDateSeparator(item.createdAt)}</Text>
+        <View style={styles.dateSeparatorLine} />
+      </View>
+    ) : null;
+
+    let messageBubble: React.ReactNode;
 
     if (item.locationLat && item.locationLng) {
-      return (
+      messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
@@ -582,10 +612,8 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       );
-    }
-
-    if (item.imageUrl && isVideoUrl(item.imageUrl)) {
-      return (
+    } else if (item.imageUrl && isVideoUrl(item.imageUrl)) {
+      messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
@@ -608,13 +636,11 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       );
-    }
-
-    if (item.imageUrl && isFileUrl(item.imageUrl)) {
+    } else if (item.imageUrl && isFileUrl(item.imageUrl)) {
       const fileName = item.text.startsWith("📎 File: ")
         ? item.text.slice("📎 File: ".length)
         : item.text;
-      return (
+      messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
@@ -641,10 +667,8 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       );
-    }
-
-    if (item.imageUrl) {
-      return (
+    } else if (item.imageUrl) {
+      messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
@@ -667,21 +691,28 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       );
+    } else {
+      messageBubble = (
+        <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
+          <Pressable
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
+            onLongPress={() => handleLongPress(item)}
+          >
+            {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
+            <Text style={[styles.messageText, isMe && styles.myMessageText]}>{item.text}</Text>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
+              {formatTime(item.createdAt)}
+            </Text>
+          </Pressable>
+        </View>
+      );
     }
 
     return (
-      <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
-        <Pressable
-          style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
-          onLongPress={() => handleLongPress(item)}
-        >
-          {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
-          <Text style={[styles.messageText, isMe && styles.myMessageText]}>{item.text}</Text>
-          <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
-            {formatTime(item.createdAt)}
-          </Text>
-        </Pressable>
-      </View>
+      <>
+        {messageBubble}
+        {dateSeparator}
+      </>
     );
   };
 
@@ -994,6 +1025,23 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   messageList: {
     padding: 16,
     gap: 8,
+  },
+  dateSeparatorWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 16,
+    paddingHorizontal: 8,
+  },
+  dateSeparatorLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.12)",
+  },
+  dateSeparatorText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.4)",
+    marginHorizontal: 12,
   },
   messageBubbleWrap: {
     flexDirection: "row",
