@@ -10,7 +10,6 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withTiming,
   runOnJS,
 } from "react-native-reanimated";
 import { useColors } from "@/context/ThemeContext";
@@ -18,6 +17,7 @@ import type { ColorPalette } from "@/constants/colors";
 
 const ITEM_SIZE = 100;
 const GAP = 10;
+const SPRING_CONFIG = { damping: 20, stiffness: 200 };
 
 interface DisplayImage {
   uri: string;
@@ -88,9 +88,10 @@ function DraggableSlotItem({
   dataIndex,
   slotIndex,
   isActive,
-  isDragging,
-  dragTx,
-  dragTy,
+  dragX,
+  dragY,
+  originX,
+  originY,
   targetX,
   targetY,
   onRemove,
@@ -101,9 +102,10 @@ function DraggableSlotItem({
   dataIndex: number;
   slotIndex: number;
   isActive: boolean;
-  isDragging: boolean;
-  dragTx: Animated.SharedValue<number>;
-  dragTy: Animated.SharedValue<number>;
+  dragX: Animated.SharedValue<number>;
+  dragY: Animated.SharedValue<number>;
+  originX: number;
+  originY: number;
   targetX: number;
   targetY: number;
   onRemove: (index: number, type: "existing" | "new") => void;
@@ -115,23 +117,19 @@ function DraggableSlotItem({
   const animStyle = useAnimatedStyle(() => {
     if (isActive) {
       return {
-        left: targetX,
-        top: targetY,
-        transform: [
-          { translateX: dragTx.value },
-          { translateY: dragTy.value },
-          { scale: 1.08 },
-        ],
+        left: originX + dragX.value,
+        top: originY + dragY.value,
+        transform: [{ scale: 1.08 }],
         zIndex: 100,
       };
     }
     return {
-      left: withSpring(targetX, { damping: 20, stiffness: 180 }),
-      top: withSpring(targetY, { damping: 20, stiffness: 180 }),
-      transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
+      left: withSpring(targetX, SPRING_CONFIG),
+      top: withSpring(targetY, SPRING_CONFIG),
+      transform: [{ scale: 1 }],
       zIndex: 1,
     };
-  }, [isActive, targetX, targetY]);
+  }, [isActive, originX, originY, targetX, targetY]);
 
   return (
     <Animated.View style={[styles.imageSlot, { position: "absolute" }, animStyle]}>
@@ -179,10 +177,11 @@ export default function DraggableImageGrid({
 
   const [activeIdx, setActiveIdx] = useState(-1);
   const [liveOrder, setLiveOrder] = useState<number[] | null>(null);
+  const [originSlot, setOriginSlot] = useState<SlotPos>({ x: 0, y: 0 });
 
-  const dragTx = useSharedValue(0);
-  const dragTy = useSharedValue(0);
-  const isDragging = useRef(false);
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const isDraggingRef = useRef(false);
 
   const baseSlots = useMemo(
     () => getSlotPositions(images.length, containerWidth),
@@ -217,24 +216,28 @@ export default function DraggableImageGrid({
     }
   }, []);
 
+  const slotsRef = useRef(baseSlots);
+  slotsRef.current = baseSlots;
+
   const onDragStart = useCallback(
     (dataIndex: number) => {
       measureContainer();
-      isDragging.current = true;
+      isDraggingRef.current = true;
       const order = images.map((_, i) => i);
+      const slotIndex = order.indexOf(dataIndex);
+      const slots = slotsRef.current;
+      const startSlot = slots[slotIndex] ?? { x: 0, y: 0 };
       liveOrderRef.current = order;
       setActiveIdx(dataIndex);
       setLiveOrder(order);
+      setOriginSlot(startSlot);
     },
     [images, measureContainer]
   );
 
-  const slotsRef = useRef(baseSlots);
-  slotsRef.current = baseSlots;
-
   const onDragMove = useCallback(
     (absX: number, absY: number) => {
-      if (!isDragging.current) return;
+      if (!isDraggingRef.current) return;
       const slots = slotsRef.current;
       const aIdx = activeIdxRef.current;
       if (aIdx < 0 || !slots.length) return;
@@ -260,9 +263,10 @@ export default function DraggableImageGrid({
     []
   );
 
-  const onDragEnd = useCallback(() => {
-    if (!isDragging.current) return;
-    isDragging.current = false;
+  const originSlotRef = useRef(originSlot);
+  originSlotRef.current = originSlot;
+
+  const commitReorder = useCallback(() => {
     const finalOrder = liveOrderRef.current;
     const fromDataIdx = activeIdxRef.current;
 
@@ -277,33 +281,50 @@ export default function DraggableImageGrid({
     }
   }, [onReorder]);
 
+  const onDragEnd = useCallback(() => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+
+    const finalOrder = liveOrderRef.current;
+    const fromDataIdx = activeIdxRef.current;
+    const finalSlotIdx = finalOrder.indexOf(fromDataIdx);
+    const slots = slotsRef.current;
+    const finalSlotPos = slots[finalSlotIdx];
+    const origin = originSlotRef.current;
+
+    if (finalSlotPos) {
+      const deltaX = finalSlotPos.x - origin.x;
+      const deltaY = finalSlotPos.y - origin.y;
+      dragX.value = withSpring(deltaX, SPRING_CONFIG);
+      dragY.value = withSpring(deltaY, SPRING_CONFIG);
+    }
+
+    setTimeout(commitReorder, 250);
+  }, [commitReorder, dragX, dragY]);
+
   const gestures = useMemo(
     () =>
       images.map((_, dataIndex) =>
         Gesture.Pan()
           .activateAfterLongPress(300)
           .onStart(() => {
-            dragTx.value = 0;
-            dragTy.value = 0;
+            dragX.value = 0;
+            dragY.value = 0;
             runOnJS(onDragStart)(dataIndex);
           })
           .onUpdate((e) => {
-            dragTx.value = e.translationX;
-            dragTy.value = e.translationY;
+            dragX.value = e.translationX;
+            dragY.value = e.translationY;
             runOnJS(onDragMove)(e.absoluteX, e.absoluteY);
           })
           .onEnd(() => {
-            dragTx.value = withTiming(0, { duration: 200 });
-            dragTy.value = withTiming(0, { duration: 200 });
             runOnJS(onDragEnd)();
           })
           .onFinalize(() => {
-            dragTx.value = withTiming(0, { duration: 200 });
-            dragTy.value = withTiming(0, { duration: 200 });
             runOnJS(onDragEnd)();
           })
       ),
-    [images.length, onDragStart, onDragMove, onDragEnd, dragTx, dragTy]
+    [images.length, onDragStart, onDragMove, onDragEnd, dragX, dragY]
   );
 
   return (
@@ -336,9 +357,10 @@ export default function DraggableImageGrid({
                   dataIndex={dataIndex}
                   slotIndex={slotIndex}
                   isActive={isActive}
-                  isDragging={activeIdx >= 0}
-                  dragTx={dragTx}
-                  dragTy={dragTy}
+                  dragX={dragX}
+                  dragY={dragY}
+                  originX={isActive ? originSlot.x : slotPos.x}
+                  originY={isActive ? originSlot.y : slotPos.y}
                   targetX={slotPos.x}
                   targetY={slotPos.y}
                   onRemove={onRemove}
