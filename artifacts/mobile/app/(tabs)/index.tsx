@@ -251,7 +251,7 @@ export default function HomeScreen() {
         </View>
         {selectedCategory && (
           <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
-            <Feather name="x-circle" size={14} color={colors.textMuted} />
+            <Feather name="x-circle" size={14} color="#E53935" />
             <Text style={styles.clearCategoryText}>Clear filter</Text>
           </Pressable>
         )}
@@ -542,7 +542,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   clearCategoryText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: isDark ? "#FFFFFF" : c.textMuted,
+    color: "#E53935",
   },
   emptyContainer: {
     alignItems: "center",
