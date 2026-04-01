@@ -10,6 +10,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
+  interpolate,
   Easing,
   runOnJS,
 } from "react-native-reanimated";
@@ -18,8 +19,10 @@ import type { ColorPalette } from "@/constants/colors";
 
 const ITEM_SIZE = 100;
 const GAP = 10;
-const SETTLE_DURATION = 200;
-const SETTLE_CONFIG = { duration: SETTLE_DURATION, easing: Easing.out(Easing.cubic) };
+const SETTLE_DURATION = 280;
+const SETTLE_EASING = Easing.bezier(0.25, 0.1, 0.25, 1);
+const SETTLE_CONFIG = { duration: SETTLE_DURATION, easing: SETTLE_EASING };
+const SWAP_CONFIG = { duration: 320, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 
 interface DisplayImage {
   uri: string;
@@ -116,25 +119,41 @@ function DraggableSlotItem({
 }) {
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
+  const scaleProgress = useSharedValue(isActive ? 1 : 0);
+  if (isActive && scaleProgress.value === 0) {
+    scaleProgress.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+  } else if (!isActive && scaleProgress.value === 1) {
+    scaleProgress.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) });
+  }
+
   const animStyle = useAnimatedStyle(() => {
+    const scale = interpolate(scaleProgress.value, [0, 1], [1, 1.08]);
+    const shadow = interpolate(scaleProgress.value, [0, 1], [0, 12]);
     if (isActive) {
       return {
         left: originX + dragX.value,
         top: originY + dragY.value,
-        transform: [{ scale: 1.08 }],
+        transform: [{ scale }],
         zIndex: 100,
+        shadowOpacity: interpolate(scaleProgress.value, [0, 1], [0, 0.25]),
+        shadowRadius: shadow,
+        shadowOffset: { width: 0, height: shadow / 2 },
+        elevation: shadow,
       };
     }
     return {
-      left: withTiming(targetX, SETTLE_CONFIG),
-      top: withTiming(targetY, SETTLE_CONFIG),
-      transform: [{ scale: 1 }],
+      left: withTiming(targetX, SWAP_CONFIG),
+      top: withTiming(targetY, SWAP_CONFIG),
+      transform: [{ scale }],
       zIndex: 1,
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      elevation: 0,
     };
   }, [isActive, originX, originY, targetX, targetY]);
 
   return (
-    <Animated.View style={[styles.imageSlot, { position: "absolute" }, animStyle]}>
+    <Animated.View style={[styles.imageSlot, { position: "absolute", shadowColor: "#000" }, animStyle]}>
       <View style={styles.imageThumb}>
         <Image
           source={{ uri: img.uri }}
