@@ -6,7 +6,7 @@ export const CATEGORY_ICONS: Record<string, { name: string; set: "feather" | "mc
   Phones: { name: "smartphone", set: "feather" },
   Smartwatches: { name: "watch", set: "mci" },
   Clothing: { name: "tshirt-crew-outline", set: "mci" },
-  Accessories: { name: "bag-personal-outline", set: "mci" },
+  Accessories: { name: "diamond-stone", set: "mci" },
   "Home Appliances": { name: "microwave", set: "mci" },
   Food: { name: "silverware-fork-knife", set: "mci" },
   "Food & Dining": { name: "silverware-fork-knife", set: "mci" },
