@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,8 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Modal,
+  Dimensions,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -44,6 +46,8 @@ export default function PostScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
+  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number } | null>(null);
+  const [editingPendingImages, setEditingPendingImages] = useState<string[]>([]);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
@@ -57,42 +61,67 @@ export default function PostScreen() {
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   const pickImages = async () => {
+    const remaining = 5 - images.length;
+    if (remaining <= 0) {
+      Alert.alert("Limit Reached", "You can only add up to 5 photos");
+      return;
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.7,
-      selectionLimit: 5,
+      selectionLimit: remaining,
     });
 
-    if (!result.canceled) {
-      const newImages = result.assets.map((a) => a.uri);
-      setImages((prev) => [...prev, ...newImages].slice(0, 5));
+    if (!result.canceled && result.assets.length > 0) {
+      const uris = result.assets.map((a) => a.uri).slice(0, remaining);
+      setEditingPendingImages(uris.slice(1));
+      setEditingImage({ uri: uris[0], rotation: 0 });
     }
   };
+
+  const applyImageEdit = useCallback(async () => {
+    if (!editingImage) return;
+    try {
+      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
+      const actions: any[] = [];
+      const rot = ((editingImage.rotation % 360) + 360) % 360;
+      if (rot !== 0) actions.push({ rotate: rot });
+      actions.push({ resize: { width: 600 } });
+      const result = await manipulateAsync(editingImage.uri, actions, { compress: 0.6, format: SaveFormat.JPEG });
+      setImages((prev) => [...prev, result.uri].slice(0, 5));
+    } catch {
+      setImages((prev) => [...prev, editingImage.uri].slice(0, 5));
+    }
+
+    if (editingPendingImages.length > 0) {
+      const [next, ...rest] = editingPendingImages;
+      setEditingPendingImages(rest);
+      setEditingImage({ uri: next, rotation: 0 });
+    } else {
+      setEditingImage(null);
+      setEditingPendingImages([]);
+    }
+  }, [editingImage, editingPendingImages]);
+
+  const skipImageEdit = useCallback(() => {
+    if (editingPendingImages.length > 0) {
+      const [next, ...rest] = editingPendingImages;
+      setEditingPendingImages(rest);
+      setEditingImage({ uri: next, rotation: 0 });
+    } else {
+      setEditingImage(null);
+      setEditingPendingImages([]);
+    }
+  }, [editingPendingImages]);
 
   const removeImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const resizeImage = async (uri: string): Promise<string> => {
-    if (uri.startsWith("data:")) return uri;
-    try {
-      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
-      const result = await manipulateAsync(
-        uri,
-        [{ resize: { width: 1000 } }],
-        { compress: 0.7, format: SaveFormat.JPEG }
-      );
-      return result.uri;
-    } catch {
-      return uri;
-    }
-  };
-
   const convertToBase64 = async (uri: string): Promise<string> => {
-    const optimizedUri = await resizeImage(uri);
-    if (optimizedUri.startsWith("data:")) return optimizedUri.split(",")[1];
-    const response = await fetch(optimizedUri);
+    if (uri.startsWith("data:")) return uri.split(",")[1];
+    const response = await fetch(uri);
     const blob = await response.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -117,12 +146,15 @@ export default function PostScreen() {
 
     setLoading(true);
     try {
-      const uploadedUrls: string[] = [];
-      for (const uri of images) {
-        const base64 = await convertToBase64(uri);
-        const result = await uploadListingImage({ imageBase64: base64, fileName: `listing_${Date.now()}.jpg` });
-        uploadedUrls.push(result.url);
-      }
+      const base64Results = await Promise.all(
+        images.map((uri) => convertToBase64(uri))
+      );
+      const uploadResults = await Promise.all(
+        base64Results.map((b64, i) =>
+          uploadListingImage({ imageBase64: b64, fileName: `listing_${Date.now()}_${i}.jpg` })
+        )
+      );
+      const uploadedUrls = uploadResults.map((r) => r.url);
 
       await createListingMutation.mutateAsync({
         data: {
@@ -218,6 +250,9 @@ export default function PostScreen() {
             {images.map((uri, index) => (
               <View key={index} style={styles.imageThumb}>
                 <Image source={{ uri }} style={styles.thumbImage} contentFit="cover" />
+                <View style={styles.imageOrderBadge}>
+                  <Text style={styles.imageOrderText}>{index + 1}</Text>
+                </View>
                 <Pressable style={styles.removeImage} onPress={() => removeImage(index)}>
                   <Feather name="x" size={14} color={colors.white} />
                 </Pressable>
@@ -386,6 +421,73 @@ export default function PostScreen() {
           )}
         </Pressable>
       </View>
+
+      <Modal visible={!!editingImage} animationType="slide" transparent statusBarTranslucent>
+        <View style={styles.editorOverlay}>
+          <View style={styles.editorContainer}>
+            <View style={styles.editorHeader}>
+              <Text style={styles.editorTitle}>Adjust Photo</Text>
+              <Text style={styles.editorSubtitle}>
+                {editingPendingImages.length > 0
+                  ? `Photo ${images.length + 1} of ${images.length + 1 + editingPendingImages.length}`
+                  : `Photo ${images.length + 1}`}
+              </Text>
+            </View>
+
+            <View style={styles.editorPreview}>
+              {editingImage && (
+                <Image
+                  source={{ uri: editingImage.uri }}
+                  style={[
+                    styles.editorImage,
+                    { transform: [{ rotate: `${editingImage.rotation}deg` }] },
+                  ]}
+                  contentFit="contain"
+                />
+              )}
+            </View>
+
+            <View style={styles.editorHint}>
+              <Feather name="info" size={14} color={colors.textMuted} />
+              <Text style={styles.editorHintText}>Rotate to fit how you want it displayed on your listing</Text>
+            </View>
+
+            <View style={styles.editorControls}>
+              <Pressable
+                style={styles.editorBtn}
+                onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation - 90 })}
+              >
+                <Feather name="rotate-ccw" size={22} color={colors.text} />
+                <Text style={styles.editorBtnText}>Left</Text>
+              </Pressable>
+              <Pressable
+                style={styles.editorBtn}
+                onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation + 90 })}
+              >
+                <Feather name="rotate-cw" size={22} color={colors.text} />
+                <Text style={styles.editorBtnText}>Right</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.editorActions}>
+              <Pressable style={styles.editorSkipBtn} onPress={skipImageEdit}>
+                <Text style={styles.editorSkipText}>Skip</Text>
+              </Pressable>
+              <Pressable style={styles.editorConfirmBtn} onPress={applyImageEdit}>
+                <LinearGradient
+                  colors={colors.gradient as unknown as string[]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.editorConfirmGradient}
+                >
+                  <Feather name="check" size={18} color={colors.white} />
+                  <Text style={styles.editorConfirmText}>Use Photo</Text>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -455,6 +557,22 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.6)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  imageOrderBadge: {
+    position: "absolute",
+    bottom: 4,
+    left: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: c.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  imageOrderText: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: c.white,
   },
   formSection: {
     padding: 16,
@@ -615,6 +733,115 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   authButtonText: {
     fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: c.white,
+  },
+  editorOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    justifyContent: "flex-end",
+  },
+  editorContainer: {
+    backgroundColor: c.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 20,
+    paddingBottom: 40,
+    paddingHorizontal: 20,
+  },
+  editorHeader: {
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  editorTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: c.text,
+  },
+  editorSubtitle: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    marginTop: 4,
+  },
+  editorPreview: {
+    width: "100%",
+    height: 280,
+    borderRadius: 16,
+    backgroundColor: isDark ? "#1E2322" : "#F0F0F0",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  editorImage: {
+    width: "90%",
+    height: "90%",
+  },
+  editorHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  editorHintText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    flex: 1,
+  },
+  editorControls: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 32,
+    marginBottom: 24,
+  },
+  editorBtn: {
+    alignItems: "center",
+    gap: 6,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: isDark ? "#242928" : c.surfaceLight,
+    minWidth: 80,
+  },
+  editorBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: c.text,
+  },
+  editorActions: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  editorSkipBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: c.border,
+  },
+  editorSkipText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: c.textSecondary,
+  },
+  editorConfirmBtn: {
+    flex: 2,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  editorConfirmGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  editorConfirmText: {
+    fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: c.white,
   },
