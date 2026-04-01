@@ -193,7 +193,7 @@ export default function HomeScreen() {
 
       {locationLoading && !userLocation && (
         <View style={[styles.locationPrompt, { backgroundColor: colors.card }]}>
-          <ActivityIndicator size="small" color={colors.accent} />
+          <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.locationText, { color: colors.accent }]}>Finding nearby items...</Text>
         </View>
       )}
@@ -367,6 +367,7 @@ export default function HomeScreen() {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         ListEmptyComponent={

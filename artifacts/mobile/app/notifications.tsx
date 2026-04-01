@@ -239,6 +239,7 @@ export default function NotificationsScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}

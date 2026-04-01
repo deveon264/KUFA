@@ -259,6 +259,7 @@ export default function SearchScreen() {
               setRefreshing(false);
             }}
             tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         ListFooterComponent={

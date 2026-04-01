@@ -157,7 +157,7 @@ export default function MyListingsScreen() {
 
           <View style={styles.actions}>
             {isLoading ? (
-              <ActivityIndicator size="small" color={colors.accent} />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <>
                 <Pressable
@@ -230,6 +230,7 @@ export default function MyListingsScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ListHeaderComponent={() => (
