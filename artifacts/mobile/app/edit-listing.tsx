@@ -61,6 +61,7 @@ export default function EditListingScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const initializedRef = useRef<number | null>(null);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
@@ -265,6 +266,7 @@ export default function EditListingScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={!isDraggingImage}
       >
         <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>
@@ -273,6 +275,7 @@ export default function EditListingScreen() {
             onReorder={reorderImages}
             onRemove={handleRemoveImage}
             onAddPhotos={pickImages}
+            onDragStateChange={setIsDraggingImage}
             isDark={isDark}
           />
         </View>

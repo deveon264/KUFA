@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState, useMemo } from "react";
+import React, { useCallback, useRef, useState, useMemo, useEffect } from "react";
 import { View, StyleSheet, Pressable, Text, LayoutChangeEvent } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -34,6 +34,7 @@ interface Props {
   onReorder: (from: number, to: number) => void;
   onRemove: (index: number, type: "existing" | "new") => void;
   onAddPhotos: () => void;
+  onDragStateChange?: (isDragging: boolean) => void;
   isDark: boolean;
 }
 
@@ -120,11 +121,9 @@ function DraggableSlotItem({
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
   const scaleProgress = useSharedValue(isActive ? 1 : 0);
-  if (isActive && scaleProgress.value === 0) {
-    scaleProgress.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
-  } else if (!isActive && scaleProgress.value === 1) {
-    scaleProgress.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) });
-  }
+  useEffect(() => {
+    scaleProgress.value = withTiming(isActive ? 1 : 0, { duration: 200, easing: Easing.out(Easing.cubic) });
+  }, [isActive]);
 
   const animStyle = useAnimatedStyle(() => {
     const scale = interpolate(scaleProgress.value, [0, 1], [1, 1.08]);
@@ -187,6 +186,7 @@ export default function DraggableImageGrid({
   onReorder,
   onRemove,
   onAddPhotos,
+  onDragStateChange,
   isDark,
 }: Props) {
   const colors = useColors();
@@ -252,6 +252,7 @@ export default function DraggableImageGrid({
     (dataIndex: number) => {
       measureContainer();
       isDraggingRef.current = true;
+      onDragStateChange?.(true);
       const order = images.map((_, i) => i);
       const slotIndex = order.indexOf(dataIndex);
       const slots = slotsRef.current;
@@ -261,7 +262,7 @@ export default function DraggableImageGrid({
       setLiveOrder(order);
       setOriginSlot(startSlot);
     },
-    [images, measureContainer]
+    [images, measureContainer, onDragStateChange]
   );
 
   const onDragMove = useCallback(
@@ -300,6 +301,7 @@ export default function DraggableImageGrid({
     const fromDataIdx = activeIdxRef.current;
 
     setActiveIdx(-1);
+    onDragStateChange?.(false);
 
     if (finalOrder && fromDataIdx >= 0) {
       const toSlot = finalOrder.indexOf(fromDataIdx);
@@ -311,7 +313,7 @@ export default function DraggableImageGrid({
     } else {
       setLiveOrder(null);
     }
-  }, [onReorder]);
+  }, [onReorder, onDragStateChange]);
 
   const onDragEnd = useCallback(() => {
     if (!isDraggingRef.current) return;
