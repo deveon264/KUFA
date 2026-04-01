@@ -57,7 +57,8 @@ artifacts-monorepo/
 - **Auth**: JWT-based (bcryptjs + jsonwebtoken), register/login/reset password
 - **Middleware**: `src/middlewares/auth.ts` — JWT verification, attaches `req.userId`
 - **Routes**: auth, users (profile, email change, account deletion), categories, listings (CRUD+search+filter), saved, messages/conversations, reports, reviews, notifications
-- **Database tables**: users (with deletedAt for soft-delete), categories, listings (with isSold flag), conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications, password_reset_codes
+- **Database tables**: users (with deletedAt for soft-delete), categories, listings (with isSold flag), conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications, password_reset_codes, user_reports, blocked_users
+- **Block/Report/Delete**: `POST /api/users/:id/block` (block user), `DELETE /api/users/:id/block` (unblock), `POST /api/users/:id/report` (report user with reason+description), `DELETE /api/messages/conversations/:id` (delete conversation). Schema in `lib/db/src/schema/reports.ts`.
 - **Mark as Sold**: `PATCH /api/listings/:id/sold` — toggle sold/available status; sold listings show SOLD badge overlay
 - **Forgot Password**: `POST /api/auth/forgot-password` — generates 6-digit OTP (15-min TTL), `POST /api/auth/reset-password` — validates OTP + resets password
 - **Notification Scheduler** (`src/notification-scheduler.ts`): setInterval-based (every 6 hours) — sends smart recommendations based on saved listing categories + weekly safety reminders. Starts on server boot.

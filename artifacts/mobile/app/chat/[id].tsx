@@ -11,6 +11,7 @@ import {
   Alert,
   Linking,
   Modal,
+  ScrollView,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
@@ -123,6 +124,11 @@ export default function ChatScreen() {
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [showChatMenu, setShowChatMenu] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState<string | null>(null);
+  const [reportDescription, setReportDescription] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -559,6 +565,122 @@ export default function ChatScreen() {
     return otherUserName || "Them";
   };
 
+  const otherUserId = useMemo(() => {
+    if (receiverId) return parseInt(receiverId);
+    if (messages && Array.isArray(messages) && messages.length > 0 && user?.id) {
+      const otherMsg = (messages as ChatMessage[]).find((m) => m.senderId !== user.id);
+      if (otherMsg) return otherMsg.senderId;
+    }
+    return null;
+  }, [receiverId, messages, user?.id]);
+
+  const handleBlockUser = () => {
+    setShowChatMenu(false);
+    Alert.alert(
+      "Block User",
+      `Are you sure you want to block ${otherUserName || "this user"}? You won't receive messages from them anymore.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Block",
+          style: "destructive",
+          onPress: async () => {
+            if (!otherUserId || !token) {
+              Alert.alert("Error", "Unable to block this user right now");
+              return;
+            }
+            try {
+              const res = await fetch(`${API_BASE}/users/${otherUserId}/block`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (!res.ok) throw new Error("Failed");
+              Alert.alert("Blocked", `${otherUserName || "User"} has been blocked.`);
+              queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
+              router.back();
+            } catch {
+              Alert.alert("Error", "Failed to block user");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteChat = () => {
+    setShowChatMenu(false);
+    Alert.alert(
+      "Delete Chat",
+      "Are you sure you want to delete this entire conversation? This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            if (!convId || !token) {
+              Alert.alert("Error", "Unable to delete this conversation right now");
+              return;
+            }
+            try {
+              const res = await fetch(`${API_BASE}/messages/conversations/${convId}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (!res.ok) throw new Error("Failed");
+              queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
+              router.back();
+            } catch {
+              Alert.alert("Error", "Failed to delete conversation");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleReportUser = () => {
+    setShowChatMenu(false);
+    setReportReason(null);
+    setReportDescription("");
+    setShowReportModal(true);
+  };
+
+  const submitReport = async () => {
+    if (!reportReason || !otherUserId || !token) return;
+    setSubmittingReport(true);
+    try {
+      const res = await fetch(`${API_BASE}/users/${otherUserId}/report`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reason: reportReason,
+          description: reportReason === "Other" ? reportDescription.trim() : null,
+        }),
+      });
+      if (res.ok) {
+        setShowReportModal(false);
+        Alert.alert("Report Submitted", "Thank you. We will review your report.");
+      } else {
+        Alert.alert("Error", "Failed to submit report");
+      }
+    } catch {
+      Alert.alert("Error", "Failed to submit report");
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
+
+  const REPORT_REASONS = [
+    { key: "spam", label: "Spam", desc: "Irrelevant or unwanted messages" },
+    { key: "harassment", label: "Insulting or Threatening", desc: "Abusive, threatening or intimidating behaviour" },
+    { key: "offensive", label: "Offensive Content", desc: "Offensive, abusive or obscene messages" },
+    { key: "Other", label: "Other", desc: "Something else" },
+  ];
+
   const renderReplyPreview = (replyTo: { id: number; senderId: number; text: string }, isMe: boolean) => (
     <Pressable
       onPress={() => scrollToMessage(replyTo.id)}
@@ -750,16 +872,99 @@ export default function ChatScreen() {
             </Pressable>
           )}
         </View>
-        {(canReview || alreadyReviewed) && (
-          <Pressable
-            style={[styles.rateBtn, alreadyReviewed && styles.rateBtnDone]}
-            onPress={() => canReview && setShowRatingModal(true)}
-          >
-            <Feather name="star" size={14} color={colors.white} />
-            <Text style={styles.rateBtnText}>{alreadyReviewed ? "Rated ✓" : "Rate"}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {(canReview || alreadyReviewed) && (
+            <Pressable
+              style={[styles.rateBtn, alreadyReviewed && styles.rateBtnDone]}
+              onPress={() => canReview && setShowRatingModal(true)}
+            >
+              <Feather name="star" size={14} color={colors.white} />
+              <Text style={styles.rateBtnText}>{alreadyReviewed ? "Rated ✓" : "Rate"}</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={() => setShowChatMenu(true)} hitSlop={12} style={{ padding: 4 }} accessibilityLabel="Chat options" accessibilityRole="button">
+            <Feather name="more-vertical" size={22} color={colors.white} />
           </Pressable>
-        )}
+        </View>
       </LinearGradient>
+
+      <Modal visible={showChatMenu} transparent animationType="fade" onRequestClose={() => setShowChatMenu(false)}>
+        <Pressable style={styles.menuOverlay} onPress={() => setShowChatMenu(false)}>
+          <View style={[styles.menuContainer, { top: insets.top + webTopInset + 50 }]}>
+            <Pressable style={styles.menuItem} onPress={handleBlockUser}>
+              <Feather name="slash" size={18} color="#E53935" />
+              <Text style={[styles.menuItemText, { color: "#E53935" }]}>Block User</Text>
+            </Pressable>
+            <View style={styles.menuDivider} />
+            <Pressable style={styles.menuItem} onPress={handleDeleteChat}>
+              <Feather name="trash-2" size={18} color="#E53935" />
+              <Text style={[styles.menuItemText, { color: "#E53935" }]}>Delete Chat</Text>
+            </Pressable>
+            <View style={styles.menuDivider} />
+            <Pressable style={styles.menuItem} onPress={handleReportUser}>
+              <Feather name="flag" size={18} color="#E53935" />
+              <Text style={[styles.menuItemText, { color: "#E53935" }]}>Report User</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={showReportModal} transparent animationType="slide" onRequestClose={() => setShowReportModal(false)}>
+        <View style={styles.reportOverlay}>
+          <View style={styles.reportContainer}>
+            <View style={styles.reportHeader}>
+              <Text style={styles.reportTitle}>Report {otherUserName || "User"}</Text>
+              <Pressable onPress={() => setShowReportModal(false)} hitSlop={12}>
+                <Feather name="x" size={24} color={colors.text} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              <Text style={styles.reportSubtitle}>What's the reason for your report?</Text>
+              {REPORT_REASONS.map((r) => (
+                <Pressable
+                  key={r.key}
+                  style={[styles.reportOption, reportReason === r.key && styles.reportOptionSelected]}
+                  onPress={() => setReportReason(r.key)}
+                >
+                  <View style={styles.reportRadio}>
+                    {reportReason === r.key && <View style={styles.reportRadioInner} />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.reportOptionLabel}>{r.label}</Text>
+                    <Text style={styles.reportOptionDesc}>{r.desc}</Text>
+                  </View>
+                </Pressable>
+              ))}
+              {reportReason === "Other" && (
+                <View style={styles.reportDescBox}>
+                  <TextInput
+                    style={styles.reportDescInput}
+                    placeholder="Describe the issue..."
+                    placeholderTextColor={colors.textMuted}
+                    multiline
+                    maxLength={4000}
+                    value={reportDescription}
+                    onChangeText={setReportDescription}
+                    textAlignVertical="top"
+                  />
+                  <Text style={styles.reportCharCount}>{reportDescription.length}/4000</Text>
+                </View>
+              )}
+            </ScrollView>
+            <Pressable
+              style={[styles.reportSubmitBtn, (!reportReason || (reportReason === "Other" && !reportDescription.trim())) && { opacity: 0.5 }]}
+              onPress={submitReport}
+              disabled={!reportReason || (reportReason === "Other" && !reportDescription.trim()) || submittingReport}
+            >
+              {submittingReport ? (
+                <ActivityIndicator color={colors.white} size="small" />
+              ) : (
+                <Text style={styles.reportSubmitText}>Submit Report</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <RatingModal
         visible={showRatingModal}
@@ -1434,5 +1639,139 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: c.white,
+  },
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  menuContainer: {
+    position: "absolute",
+    right: 12,
+    backgroundColor: c.background,
+    borderRadius: 14,
+    paddingVertical: 4,
+    minWidth: 180,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  menuItemText: {
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: c.border,
+    marginHorizontal: 16,
+  },
+  reportOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  reportContainer: {
+    backgroundColor: c.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 34,
+    maxHeight: "85%",
+  },
+  reportHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  reportTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: c.text,
+  },
+  reportSubtitle: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: c.textSecondary,
+    marginBottom: 16,
+  },
+  reportOption: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+  },
+  reportOptionSelected: {
+    backgroundColor: isDark ? "rgba(74,159,160,0.12)" : "rgba(74,159,160,0.08)",
+  },
+  reportRadio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: c.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  reportRadioInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: c.accent,
+  },
+  reportOptionLabel: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: c.text,
+  },
+  reportOptionDesc: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    marginTop: 2,
+  },
+  reportDescBox: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 12,
+    padding: 12,
+    backgroundColor: isDark ? "#1A1F1E" : c.surface,
+  },
+  reportDescInput: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: c.text,
+    minHeight: 100,
+  },
+  reportCharCount: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    textAlign: "right",
+    marginTop: 4,
+  },
+  reportSubmitBtn: {
+    backgroundColor: "#E53935",
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 20,
+  },
+  reportSubmitText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
   },
 });
