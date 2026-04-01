@@ -189,13 +189,19 @@ export default function MessagesScreen() {
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [showArchived, setShowArchived] = useState(false);
-  const [conversations, setConversations] = useState<ConversationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [mainConversations, setMainConversations] = useState<ConversationItem[]>([]);
+  const [archivedConversations, setArchivedConversations] = useState<ConversationItem[]>([]);
+  const [mainLoaded, setMainLoaded] = useState(false);
+  const [archivedLoaded, setArchivedLoaded] = useState(false);
 
-  const fetchConversations = useCallback(async () => {
+  const conversations = showArchived ? archivedConversations : mainConversations;
+  const loading = showArchived ? !archivedLoaded : !mainLoaded;
+
+  const fetchConversations = useCallback(async (archived?: boolean) => {
     if (!token) return;
+    const isArchived = archived ?? showArchived;
     try {
-      const url = showArchived
+      const url = isArchived
         ? `${API_BASE}/messages/conversations?archived=true`
         : `${API_BASE}/messages/conversations`;
       const res = await fetch(url, {
@@ -203,23 +209,27 @@ export default function MessagesScreen() {
       });
       if (res.ok) {
         const data = await res.json();
-        setConversations(data);
+        if (isArchived) {
+          setArchivedConversations(data);
+          setArchivedLoaded(true);
+        } else {
+          setMainConversations(data);
+          setMainLoaded(true);
+        }
       }
     } catch (e) {
       console.error("Fetch conversations error:", e);
-    } finally {
-      setLoading(false);
     }
   }, [token, showArchived]);
 
   useEffect(() => {
     fetchConversations();
-  }, [fetchConversations]);
+  }, [showArchived, token]);
 
   useFocusEffect(
     useCallback(() => {
-      if (token) fetchConversations();
-    }, [token, fetchConversations])
+      if (token) fetchConversations(false);
+    }, [token])
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -239,12 +249,13 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        fetchConversations();
+        setMainConversations(prev => prev.filter(c => c.id !== convId));
+        setArchivedLoaded(false);
       }
     } catch (e) {
       console.error("Archive error:", e);
     }
-  }, [token, fetchConversations]);
+  }, [token]);
 
   const unarchiveChat = useCallback(async (convId: number) => {
     try {
@@ -253,12 +264,13 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        fetchConversations();
+        setArchivedConversations(prev => prev.filter(c => c.id !== convId));
+        setMainLoaded(false);
       }
     } catch (e) {
       console.error("Unarchive error:", e);
     }
-  }, [token, fetchConversations]);
+  }, [token]);
 
   const handleArchive = useCallback((convId: number) => {
     Alert.alert(
