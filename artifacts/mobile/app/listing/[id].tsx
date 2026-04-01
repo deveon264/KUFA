@@ -258,6 +258,9 @@ export default function ListingDetailScreen() {
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+          scrollEventThrottle={16}
           onMomentumScrollEnd={(e) => {
             const idx = Math.round(e.nativeEvent.contentOffset.x / width);
             setCurrentImage(idx);
@@ -297,6 +300,8 @@ export default function ListingDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
         style={styles.contentScroll}
       >
