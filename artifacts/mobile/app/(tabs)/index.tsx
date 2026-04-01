@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,10 +9,11 @@ import {
   Platform,
   ActivityIndicator,
   Dimensions,
+  Animated,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
@@ -48,6 +49,49 @@ export default function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const flatListRef = useRef<FlatList>(null);
+  const isAtTop = useRef(true);
+  const navigation = useNavigation();
+
+  const TOP_BAR_HEIGHT = 46;
+  const topBarOpacity = scrollY.interpolate({
+    inputRange: [0, TOP_BAR_HEIGHT],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+  const topBarTranslateY = scrollY.interpolate({
+    inputRange: [0, TOP_BAR_HEIGHT],
+    outputRange: [0, -TOP_BAR_HEIGHT],
+    extrapolate: "clamp",
+  });
+  const searchBarTranslateY = scrollY.interpolate({
+    inputRange: [0, TOP_BAR_HEIGHT],
+    outputRange: [0, -TOP_BAR_HEIGHT + 4],
+    extrapolate: "clamp",
+  });
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("tabPress" as any, (e: any) => {
+      if (isAtTop.current) {
+        onRefresh();
+      } else {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  const handleScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+    {
+      useNativeDriver: Platform.OS !== "web",
+      listener: (event: any) => {
+        isAtTop.current = event.nativeEvent.contentOffset.y <= 10;
+      },
+    }
+  );
 
   const { data: rawCategories } = useGetCategories();
   const CATEGORY_ORDER = [
@@ -321,7 +365,7 @@ export default function HomeScreen() {
         end={{ x: 1, y: 0 }}
         style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
       >
-        <View style={styles.topBar}>
+        <Animated.View style={[styles.topBar, { opacity: topBarOpacity, transform: [{ translateY: topBarTranslateY }] }]}>
           <View style={styles.logoRow}>
             <Image
               source={require("@/assets/images/icon.png")}
@@ -340,9 +384,9 @@ export default function HomeScreen() {
               </View>
             )}
           </Pressable>
-        </View>
+        </Animated.View>
 
-        <View style={{ marginTop: 12, paddingBottom: 16 }}>
+        <Animated.View style={{ transform: [{ translateY: searchBarTranslateY }], paddingBottom: 16 }}>
           <SearchBar
             value={search}
             onChangeText={setSearch}
@@ -350,20 +394,23 @@ export default function HomeScreen() {
             onFilterPress={() => router.push({ pathname: "/(tabs)/search", params: { openFilters: Date.now().toString() } })}
             placeholder="What are you looking for?"
           />
-        </View>
+        </Animated.View>
       </LinearGradient>
 
-      <FlatList
+      <Animated.FlatList
+        ref={flatListRef}
         data={mainListings}
-        keyExtractor={(item) => item.id.toString()}
+        keyExtractor={(item: any) => item.id.toString()}
         numColumns={2}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={renderScrollableContent}
-        renderItem={({ item }) => <ListingCard listing={item} />}
+        renderItem={({ item }: any) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         showsVerticalScrollIndicator={false}
         decelerationRate={0.9}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -401,6 +448,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   stickyHeader: {
     paddingBottom: 0,
     zIndex: 10,
+    overflow: "hidden",
   },
   headerContent: {},
   topBar: {
@@ -408,6 +456,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    height: 46,
   },
   logoRow: {
     flexDirection: "row",
