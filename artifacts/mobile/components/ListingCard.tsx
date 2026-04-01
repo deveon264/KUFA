@@ -151,10 +151,17 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Text style={styles.featuredText}>Featured</Text>
           </View>
         )}
-        {user && !listing.isSold && (
+        {!listing.isSold && (
           <Pressable
             style={styles.heartButton}
-            onPress={(e) => { e.stopPropagation(); handleToggleSave(); }}
+            onPress={(e) => {
+              e.stopPropagation();
+              if (!user) {
+                router.push("/auth");
+                return;
+              }
+              handleToggleSave();
+            }}
             hitSlop={12}
           >
             <Ionicons
