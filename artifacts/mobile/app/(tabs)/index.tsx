@@ -528,7 +528,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   locationClear: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: c.primary,
+    color: "#E53935",
   },
   clearCategoryBtn: {
     flexDirection: "row",
