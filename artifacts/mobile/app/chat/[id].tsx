@@ -720,22 +720,28 @@ export default function ChatScreen() {
       const centerTileX = Math.floor(exactTileX);
       const centerTileY = Math.floor(exactTileY);
 
+      const TILE_SIZE = 256;
+      const COLS = 3;
+      const ROWS = 3;
+      const MAP_W = 260;
+      const MAP_H = 180;
+
       const tiles: { x: number; y: number }[] = [];
       for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 0; dx++) {
+        for (let dx = -1; dx <= 1; dx++) {
           tiles.push({ x: centerTileX + dx, y: centerTileY + dy });
         }
       }
 
-      const offsetX = (exactTileX - centerTileX) * 256;
-      const offsetY = (exactTileY - centerTileY) * 256;
-      const gridLeft = -256 - offsetX + 128;
-      const gridTop = -256 - offsetY + 70;
+      const fracX = exactTileX - centerTileX;
+      const fracY = exactTileY - centerTileY;
+      const gridLeft = -(1 + fracX) * TILE_SIZE + MAP_W / 2;
+      const gridTop = -(1 + fracY) * TILE_SIZE + MAP_H / 2;
 
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
-            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4, overflow: "hidden" }]}
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4, overflow: "hidden", maxWidth: 280 }]}
             onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
             onLongPress={() => handleLongPress(item)}
           >
@@ -744,20 +750,20 @@ export default function ChatScreen() {
                 {renderReplyPreview(item.replyTo, isMe)}
               </View>
             )}
-            <View style={styles.locationMapContainer}>
-              <View style={{ position: "absolute", left: gridLeft, top: gridTop, flexDirection: "row", flexWrap: "wrap", width: 256 * 2 }}>
-                {tiles.map((t, i) => (
+            <View style={[styles.locationMapContainer, { width: MAP_W, height: MAP_H }]}>
+              <View style={{ position: "absolute", left: gridLeft, top: gridTop, flexDirection: "row", flexWrap: "wrap", width: TILE_SIZE * COLS }}>
+                {tiles.map((t) => (
                   <Image
                     key={`${t.x}-${t.y}`}
                     source={{ uri: `https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`, headers: { "User-Agent": "KUFAApp/1.0" } }}
-                    style={{ width: 256, height: 256 }}
+                    style={{ width: TILE_SIZE, height: TILE_SIZE }}
                     contentFit="cover"
                   />
                 ))}
               </View>
               <View style={styles.locationPinOverlay}>
                 <View style={styles.locationPinMarker}>
-                  <Feather name="map-pin" size={22} color={colors.white} />
+                  <Feather name="map-pin" size={24} color={colors.white} />
                 </View>
                 <View style={styles.locationPinShadow} />
               </View>
@@ -1376,8 +1382,6 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "center",
   },
   locationMapContainer: {
-    width: "100%",
-    height: 140,
     borderRadius: 12,
     overflow: "hidden",
     position: "relative",
@@ -1397,25 +1401,27 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "center",
   },
   locationPinMarker: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 3,
+    borderColor: c.white,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
-    marginBottom: -4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 6,
+    marginBottom: -6,
   },
   locationPinShadow: {
-    width: 12,
-    height: 4,
-    borderRadius: 6,
-    backgroundColor: "rgba(0,0,0,0.2)",
-    marginTop: 2,
+    width: 14,
+    height: 5,
+    borderRadius: 7,
+    backgroundColor: "rgba(0,0,0,0.25)",
+    marginTop: 4,
   },
   locationInfoBar: {
     flexDirection: "row",
