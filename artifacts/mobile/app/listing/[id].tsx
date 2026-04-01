@@ -335,16 +335,18 @@ export default function ListingDetailScreen() {
           </View>
 
           <View style={styles.infoCards}>
-            <View style={styles.infoCard}>
+            <View style={[styles.infoCard, !listing.condition && { flex: 1 }]}>
               <Text style={styles.infoLabel}>Category</Text>
               <Text style={styles.infoValue}>{listing.categoryName}</Text>
             </View>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoLabel}>Condition</Text>
-              <Text style={styles.infoValue}>
-                {CONDITION_LABELS[listing.condition ?? ""] || listing.condition}
-              </Text>
-            </View>
+            {listing.condition ? (
+              <View style={styles.infoCard}>
+                <Text style={styles.infoLabel}>Condition</Text>
+                <Text style={styles.infoValue}>
+                  {CONDITION_LABELS[listing.condition] || listing.condition}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.descriptionSection}>
