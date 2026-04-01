@@ -50,19 +50,20 @@ export default function HomeScreen() {
   const [unreadCount, setUnreadCount] = useState(0);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const scrollY = useRef(new Animated.Value(0)).current;
   const flatListRef = useRef<FlatList>(null);
   const isAtTop = useRef(true);
   const navigation = useNavigation();
+  const lastScrollY = useRef(0);
+  const headerVisible = useRef(true);
+  const headerAnim = useRef(new Animated.Value(0)).current;
 
   const TOP_BAR_HEIGHT = 46;
-  const headerTranslateY = scrollY.interpolate({
-    inputRange: [0, TOP_BAR_HEIGHT],
+  const headerTranslateY = headerAnim.interpolate({
+    inputRange: [0, 1],
     outputRange: [0, -TOP_BAR_HEIGHT],
-    extrapolate: "clamp",
   });
-  const topBarOpacity = scrollY.interpolate({
-    inputRange: [0, TOP_BAR_HEIGHT * 0.6],
+  const topBarOpacity = headerAnim.interpolate({
+    inputRange: [0, 0.6],
     outputRange: [1, 0],
     extrapolate: "clamp",
   });
@@ -78,15 +79,26 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [navigation]);
 
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    {
-      useNativeDriver: Platform.OS !== "web",
-      listener: (event: any) => {
-        isAtTop.current = event.nativeEvent.contentOffset.y <= 10;
-      },
+  const handleScroll = useCallback((event: any) => {
+    const currentY = event.nativeEvent.contentOffset.y;
+    const diff = currentY - lastScrollY.current;
+    isAtTop.current = currentY <= 10;
+
+    if (currentY <= 10) {
+      if (!headerVisible.current) {
+        headerVisible.current = true;
+        Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
+      }
+    } else if (diff > 4 && headerVisible.current) {
+      headerVisible.current = false;
+      Animated.timing(headerAnim, { toValue: 1, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
+    } else if (diff < -4 && !headerVisible.current) {
+      headerVisible.current = true;
+      Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
     }
-  );
+
+    lastScrollY.current = currentY;
+  }, [headerAnim]);
 
   const { data: rawCategories } = useGetCategories();
   const CATEGORY_ORDER = [
@@ -403,12 +415,12 @@ export default function HomeScreen() {
         ListHeaderComponent={renderScrollableContent}
         renderItem={({ item }: any) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
-        style={{ transform: [{ translateY: headerTranslateY }], marginBottom: -TOP_BAR_HEIGHT }}
+        style={[{ transform: [{ translateY: headerTranslateY }], marginBottom: -TOP_BAR_HEIGHT }]}
         showsVerticalScrollIndicator={false}
         decelerationRate={0.9}
         keyboardShouldPersistTaps="handled"
         onScroll={handleScroll}
-        scrollEventThrottle={16}
+        scrollEventThrottle={8}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
