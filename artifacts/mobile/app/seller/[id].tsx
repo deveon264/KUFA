@@ -249,7 +249,7 @@ export default function SellerScreen() {
         ListHeaderComponent={renderHeader}
         ListFooterComponent={renderFooter}
         renderItem={({ item }) => <ListingCard listing={item} />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 20, flexGrow: 0 }}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={null}
       />
