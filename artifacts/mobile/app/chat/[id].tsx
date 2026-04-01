@@ -710,26 +710,65 @@ export default function ChatScreen() {
     let messageBubble: React.ReactNode;
 
     if (item.locationLat && item.locationLng) {
+      const lat = parseFloat(item.locationLat);
+      const lng = parseFloat(item.locationLng);
+      const zoom = 15;
+      const n = Math.pow(2, zoom);
+      const exactTileX = ((lng + 180) / 360) * n;
+      const latRad = lat * Math.PI / 180;
+      const exactTileY = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+      const centerTileX = Math.floor(exactTileX);
+      const centerTileY = Math.floor(exactTileY);
+
+      const tiles: { x: number; y: number }[] = [];
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 0; dx++) {
+          tiles.push({ x: centerTileX + dx, y: centerTileY + dy });
+        }
+      }
+
+      const offsetX = (exactTileX - centerTileX) * 256;
+      const offsetY = (exactTileY - centerTileY) * 256;
+      const gridLeft = -256 - offsetX + 128;
+      const gridTop = -256 - offsetY + 70;
+
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
-            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4, overflow: "hidden" }]}
             onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
             onLongPress={() => handleLongPress(item)}
           >
-            {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
-            <View style={styles.locationContainer}>
-              <View style={[styles.locationIcon, isMe && { backgroundColor: "rgba(255,255,255,0.25)" }]}>
-                <Feather name="map-pin" size={20} color={isMe ? colors.white : colors.primary} />
+            {item.replyTo && (
+              <View style={{ paddingHorizontal: 10, paddingTop: 6 }}>
+                {renderReplyPreview(item.replyTo, isMe)}
               </View>
-              <Text style={styles.locationName}>
+            )}
+            <View style={styles.locationMapContainer}>
+              <View style={{ position: "absolute", left: gridLeft, top: gridTop, flexDirection: "row", flexWrap: "wrap", width: 256 * 2 }}>
+                {tiles.map((t, i) => (
+                  <Image
+                    key={`${t.x}-${t.y}`}
+                    source={{ uri: `https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`, headers: { "User-Agent": "KUFAApp/1.0" } }}
+                    style={{ width: 256, height: 256 }}
+                    contentFit="cover"
+                  />
+                ))}
+              </View>
+              <View style={styles.locationPinOverlay}>
+                <View style={styles.locationPinMarker}>
+                  <Feather name="map-pin" size={22} color={colors.white} />
+                </View>
+                <View style={styles.locationPinShadow} />
+              </View>
+            </View>
+            <View style={styles.locationInfoBar}>
+              <Feather name="map-pin" size={14} color={isMe ? "rgba(255,255,255,0.8)" : colors.accent} />
+              <Text style={[styles.locationInfoText, isMe && { color: colors.white }]} numberOfLines={2}>
                 {item.locationName || "Shared Location"}
               </Text>
-              <Text style={styles.locationTap}>
-                Tap to open in Maps
-              </Text>
             </View>
-            <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta, { paddingHorizontal: 8 }]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -1336,29 +1375,61 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  locationContainer: {
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 4,
+  locationMapContainer: {
+    width: "100%",
+    height: 140,
+    borderRadius: 12,
+    overflow: "hidden",
+    position: "relative",
+    backgroundColor: isDark ? "#2A2F2E" : "#E8E8E8",
   },
-  locationIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(74,222,128,0.15)",
+  locationMapImage: {
+    width: "100%",
+    height: "100%",
+  },
+  locationPinOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  locationName: {
-    fontSize: 14,
-    fontFamily: "Inter_500Medium",
-    color: c.white,
-    textAlign: "center",
+  locationPinMarker: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: c.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+    marginBottom: -4,
   },
-  locationTap: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    color: "#635341",
+  locationPinShadow: {
+    width: 12,
+    height: 4,
+    borderRadius: 6,
+    backgroundColor: "rgba(0,0,0,0.2)",
+    marginTop: 2,
+  },
+  locationInfoBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  locationInfoText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: c.text,
+    lineHeight: 17,
   },
   fileMessageRow: {
     flexDirection: "row",
