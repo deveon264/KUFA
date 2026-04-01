@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 const DEFAULT_CATEGORIES = [
   { name: "Electronics", icon: "monitor" },
   { name: "Vehicles", icon: "truck" },
-  { name: "Property", icon: "home" },
+  { name: "Housing", icon: "home" },
   { name: "Furniture", icon: "grid" },
   { name: "Smartwatches", icon: "watch" },
   { name: "Food", icon: "food-outline" },

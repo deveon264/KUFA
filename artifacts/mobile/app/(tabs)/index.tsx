@@ -51,7 +51,7 @@ export default function HomeScreen() {
 
   const { data: rawCategories } = useGetCategories();
   const CATEGORY_ORDER = [
-    "Electronics", "Vehicles", "Property", "Jobs", "Phones",
+    "Electronics", "Vehicles", "Housing", "Jobs", "Phones",
     "Smartwatches", "Food", "Drinks", "Furniture", "Clothing",
     "Accessories", "Home Appliances", "Services", "Gaming",
     "Fitness", "Books", "Equipment", "Kids Stuff", "Animals",
