@@ -65,6 +65,7 @@ artifacts-monorepo/
 - **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
 
 ### Mobile App (artifacts/mobile)
+- **Image Upload Pattern**: All images (listings + profile photos) are converted to base64 data URIs before saving — `resizeImage()` → `convertToBase64()` → store `data:image/jpeg;base64,...` in DB. Local device URIs (`file://`, `ph://`, `content://`) are never persisted. Display guards check URI prefix before rendering (fallback to gradient placeholder for invalid URIs).
 - **Navigation**: 5-tab layout (Home, Search, Saved, Messages, Profile) via expo-router; Messages tab shows red unread badge
 - **Unread Badge**: `_layout.tsx` polls `/api/messages/unread-count` every 15s for badge count
 - **Auth**: Context-based (`context/AuthContext.tsx`), stored in AsyncStorage

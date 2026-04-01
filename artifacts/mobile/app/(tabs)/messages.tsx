@@ -121,7 +121,7 @@ function SwipeableConversation({
         }}
       >
         <View style={styles.avatarContainer}>
-          {item.otherUser?.profilePhoto ? (
+          {item.otherUser?.profilePhoto && (item.otherUser.profilePhoto.startsWith("data:") || item.otherUser.profilePhoto.startsWith("http")) ? (
             <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient

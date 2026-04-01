@@ -63,7 +63,7 @@ function ReviewCard({ review }: { review: Review }) {
     <View style={reviewStyles.card}>
       <View style={reviewStyles.reviewHeader}>
         <View style={reviewStyles.reviewerRow}>
-          {review.reviewer.profilePhoto ? (
+          {review.reviewer.profilePhoto && (review.reviewer.profilePhoto.startsWith("data:") || review.reviewer.profilePhoto.startsWith("http")) ? (
             <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
           ) : (
             <LinearGradient
@@ -148,7 +148,7 @@ export default function SellerScreen() {
   const renderHeader = () => (
     <View style={styles.sellerHeader}>
       <View style={styles.avatarSection}>
-        {seller.profilePhoto ? (
+        {seller.profilePhoto && (seller.profilePhoto.startsWith("data:") || seller.profilePhoto.startsWith("http")) ? (
           <Image source={{ uri: seller.profilePhoto }} style={styles.avatar} />
         ) : (
           <LinearGradient

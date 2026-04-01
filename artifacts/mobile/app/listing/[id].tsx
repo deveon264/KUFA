@@ -358,7 +358,7 @@ export default function ListingDetailScreen() {
                 })
               }
             >
-              {listing.seller.profilePhoto ? (
+              {listing.seller.profilePhoto && (listing.seller.profilePhoto.startsWith("data:") || listing.seller.profilePhoto.startsWith("http")) ? (
                 <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
               ) : (
                 <LinearGradient

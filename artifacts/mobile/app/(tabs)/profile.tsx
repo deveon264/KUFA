@@ -118,7 +118,7 @@ export default function ProfileScreen() {
       {/* Avatar & User Info */}
       <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
-          {user.profilePhoto ? (
+          {user.profilePhoto && (user.profilePhoto.startsWith("data:") || user.profilePhoto.startsWith("http")) ? (
             <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient

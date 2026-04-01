@@ -70,17 +70,60 @@ export default function EditProfileScreen() {
     setProfilePhoto("");
   };
 
-  const handleSave = () => {
+  const resizeImage = async (uri: string): Promise<string> => {
+    if (uri.startsWith("data:")) return uri;
+    try {
+      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
+      const result = await manipulateAsync(
+        uri,
+        [{ resize: { width: 400 } }],
+        { compress: 0.7, format: SaveFormat.JPEG }
+      );
+      return result.uri;
+    } catch {
+      return uri;
+    }
+  };
+
+  const convertToBase64Uri = async (uri: string): Promise<string> => {
+    const optimizedUri = await resizeImage(uri);
+    if (optimizedUri.startsWith("data:")) return optimizedUri;
+    const response = await fetch(optimizedUri);
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  };
+
+  const isLocalUri = (uri: string) =>
+    uri.startsWith("file://") || uri.startsWith("ph://") || uri.startsWith("content://") ||
+    (uri.startsWith("/") && !uri.startsWith("/api"));
+
+  const handleSave = async () => {
     if (!name.trim()) {
       Alert.alert("Error", "Name is required");
       return;
     }
+
+    let photoToSave: string | null = profilePhoto || null;
+    if (photoToSave && isLocalUri(photoToSave)) {
+      try {
+        photoToSave = await convertToBase64Uri(photoToSave);
+      } catch {
+        Alert.alert("Error", "Failed to process profile photo");
+        return;
+      }
+    }
+
     updateProfile.mutate({
       data: {
         name: name.trim(),
         phone: phone.trim(),
         city,
-        profilePhoto: profilePhoto || null,
+        profilePhoto: photoToSave,
       },
     });
   };
@@ -113,7 +156,7 @@ export default function EditProfileScreen() {
       >
         <View style={styles.photoSection}>
           <View style={styles.photoContainer}>
-            {profilePhoto ? (
+            {profilePhoto && (profilePhoto.startsWith("data:") || profilePhoto.startsWith("http") || profilePhoto.startsWith("file://") || profilePhoto.startsWith("ph://") || profilePhoto.startsWith("content://")) ? (
               <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
               <LinearGradient
