@@ -236,11 +236,15 @@ export default function HomeScreen() {
   }, [token]);
 
   const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = async () => {
+  const refreshingRef = useRef(false);
+  const onRefresh = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
     setRefreshing(true);
     await Promise.all([refetchFeatured(), refetchMain()]);
     setRefreshing(false);
-  };
+    refreshingRef.current = false;
+  }, [refetchFeatured, refetchMain]);
 
   const handleSearch = () => {
     if (search.trim()) {
