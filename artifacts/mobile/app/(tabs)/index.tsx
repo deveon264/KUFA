@@ -17,6 +17,7 @@ import { router, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useGetCategories, useGetListings } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
@@ -48,7 +49,25 @@ export default function HomeScreen() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [cachedListings, setCachedListings] = useState<any[] | null>(null);
+  const [cachedFeatured, setCachedFeatured] = useState<any[] | null>(null);
+  const cacheLoaded = useRef(false);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  useEffect(() => {
+    if (cacheLoaded.current) return;
+    cacheLoaded.current = true;
+    (async () => {
+      try {
+        const [mainStr, featStr] = await Promise.all([
+          AsyncStorage.getItem("kufa_cached_listings"),
+          AsyncStorage.getItem("kufa_cached_featured"),
+        ]);
+        if (mainStr) setCachedListings(JSON.parse(mainStr));
+        if (featStr) setCachedFeatured(JSON.parse(featStr));
+      } catch {}
+    })();
+  }, []);
 
   const flatListRef = useRef<FlatList>(null);
   const isAtTop = useRef(true);
@@ -145,6 +164,27 @@ export default function HomeScreen() {
 
   const featuredListings = featuredData?.listings ?? [];
   const mainListings = mainData?.listings ?? [];
+
+  const isDefaultFeed = !selectedCategory && !userLocation;
+
+  useEffect(() => {
+    if (mainListings.length > 0 && isDefaultFeed) {
+      AsyncStorage.setItem("kufa_cached_listings", JSON.stringify(mainListings.slice(0, 20))).catch(() => {});
+    }
+    if (mainListings.length > 0) setCachedListings(null);
+  }, [mainListings, isDefaultFeed]);
+
+  useEffect(() => {
+    if (featuredListings.length > 0) {
+      AsyncStorage.setItem("kufa_cached_featured", JSON.stringify(featuredListings.slice(0, 6))).catch(() => {});
+      setCachedFeatured(null);
+    }
+  }, [featuredListings]);
+
+  const displayListings = mainListings.length > 0
+    ? mainListings
+    : (isDefaultFeed && !mainData ? (cachedListings ?? []) : []);
+  const displayFeatured = featuredListings.length > 0 ? featuredListings : (cachedFeatured ?? []);
 
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
@@ -272,7 +312,7 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {!selectedCategory && featuredListings.length > 0 && (
+      {!selectedCategory && displayFeatured.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Featured</Text>
@@ -282,7 +322,7 @@ export default function HomeScreen() {
           </View>
           <FlatList
             horizontal
-            data={featuredListings}
+            data={displayFeatured}
             keyExtractor={(item) => item.id.toString()}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
@@ -310,9 +350,9 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured]);
 
-  const isFirstLoad = loading && !mainData && !refreshing;
+  const isFirstLoad = loading && !mainData && !refreshing && displayListings.length === 0;
 
   if (isFirstLoad) {
     return (
@@ -408,7 +448,7 @@ export default function HomeScreen() {
 
       <Animated.FlatList
         ref={flatListRef}
-        data={mainListings}
+        data={displayListings}
         keyExtractor={(item: any) => item.id.toString()}
         numColumns={2}
         columnWrapperStyle={styles.row}
@@ -430,15 +470,19 @@ export default function HomeScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Feather name="package" size={48} color={colors.textMuted} />
-            <Text style={styles.emptyText}>
-              {selectedCategory ? `No ${selectedCategory.name} listings` : "No listings yet"}
-            </Text>
-            <Text style={styles.emptySubtext}>
-              {selectedCategory ? "Try a different category" : "Be the first to post something!"}
-            </Text>
-          </View>
+          loading ? (
+            <SkeletonGrid count={4} />
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Feather name="package" size={48} color={colors.textMuted} />
+              <Text style={styles.emptyText}>
+                {selectedCategory ? `No ${selectedCategory.name} listings` : "No listings yet"}
+              </Text>
+              <Text style={styles.emptySubtext}>
+                {selectedCategory ? "Try a different category" : "Be the first to post something!"}
+              </Text>
+            </View>
+          )
         }
       />
     </View>

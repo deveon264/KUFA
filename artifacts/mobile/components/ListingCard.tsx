@@ -134,6 +134,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             contentFit="cover"
             placeholder={require("@/assets/images/icon.png")}
             transition={200}
+            cachePolicy="memory-disk"
+            recyclingKey={`listing-${listing.id}`}
           />
         ) : (
           <View style={styles.placeholderImage}>
