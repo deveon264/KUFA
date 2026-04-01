@@ -56,19 +56,14 @@ export default function HomeScreen() {
   const navigation = useNavigation();
 
   const TOP_BAR_HEIGHT = 46;
-  const topBarOpacity = scrollY.interpolate({
-    inputRange: [0, TOP_BAR_HEIGHT],
-    outputRange: [1, 0],
-    extrapolate: "clamp",
-  });
-  const topBarTranslateY = scrollY.interpolate({
+  const headerTranslateY = scrollY.interpolate({
     inputRange: [0, TOP_BAR_HEIGHT],
     outputRange: [0, -TOP_BAR_HEIGHT],
     extrapolate: "clamp",
   });
-  const searchBarTranslateY = scrollY.interpolate({
-    inputRange: [0, TOP_BAR_HEIGHT],
-    outputRange: [0, -TOP_BAR_HEIGHT + 4],
+  const topBarOpacity = scrollY.interpolate({
+    inputRange: [0, TOP_BAR_HEIGHT * 0.6],
+    outputRange: [1, 0],
     extrapolate: "clamp",
   });
 
@@ -359,43 +354,45 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={colors.gradient as unknown as string[]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
-      >
-        <Animated.View style={[styles.topBar, { opacity: topBarOpacity, transform: [{ translateY: topBarTranslateY }] }]}>
-          <View style={styles.logoRow}>
-            <Image
-              source={require("@/assets/images/icon.png")}
-              style={styles.logo}
-              contentFit="contain"
-            />
-            <Text style={styles.appName}>KUFA</Text>
-          </View>
-          <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
-            <Feather name="bell" size={22} color={colors.white} />
-            {unreadCount > 0 && (
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        </Animated.View>
+      <Animated.View style={{ transform: [{ translateY: headerTranslateY }], zIndex: 10 }}>
+        <LinearGradient
+          colors={colors.gradient as unknown as string[]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
+        >
+          <Animated.View style={[styles.topBar, { opacity: topBarOpacity }]}>
+            <View style={styles.logoRow}>
+              <Image
+                source={require("@/assets/images/icon.png")}
+                style={styles.logo}
+                contentFit="contain"
+              />
+              <Text style={styles.appName}>KUFA</Text>
+            </View>
+            <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
+              <Feather name="bell" size={22} color={colors.white} />
+              {unreadCount > 0 && (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          </Animated.View>
 
-        <Animated.View style={{ transform: [{ translateY: searchBarTranslateY }], paddingBottom: 16 }}>
-          <SearchBar
-            value={search}
-            onChangeText={setSearch}
-            onSubmit={handleSearch}
-            onFilterPress={() => router.push({ pathname: "/(tabs)/search", params: { openFilters: Date.now().toString() } })}
-            placeholder="What are you looking for?"
-          />
-        </Animated.View>
-      </LinearGradient>
+          <View style={{ paddingBottom: 16 }}>
+            <SearchBar
+              value={search}
+              onChangeText={setSearch}
+              onSubmit={handleSearch}
+              onFilterPress={() => router.push({ pathname: "/(tabs)/search", params: { openFilters: Date.now().toString() } })}
+              placeholder="What are you looking for?"
+            />
+          </View>
+        </LinearGradient>
+      </Animated.View>
 
       <Animated.FlatList
         ref={flatListRef}
@@ -406,6 +403,7 @@ export default function HomeScreen() {
         ListHeaderComponent={renderScrollableContent}
         renderItem={({ item }: any) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
+        style={{ transform: [{ translateY: headerTranslateY }], marginBottom: -TOP_BAR_HEIGHT }}
         showsVerticalScrollIndicator={false}
         decelerationRate={0.9}
         keyboardShouldPersistTaps="handled"
@@ -447,8 +445,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   },
   stickyHeader: {
     paddingBottom: 0,
-    zIndex: 10,
-    overflow: "hidden",
   },
   headerContent: {},
   topBar: {
