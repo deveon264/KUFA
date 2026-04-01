@@ -784,7 +784,7 @@ export default function ChatScreen() {
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
-            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
+            style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 2, overflow: "hidden" }]}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -798,7 +798,7 @@ export default function ChatScreen() {
                 <Feather name="video" size={12} color={colors.white} />
               </View>
             </View>
-            <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
+            <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 8, paddingBottom: 4, paddingTop: 2 }]}>
               {formatTime(item.createdAt)}
             </Text>
           </Pressable>
@@ -1362,13 +1362,13 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   videoContainer: {
     position: "relative",
-    borderRadius: 14,
+    borderRadius: 12,
     overflow: "hidden",
   },
   messageVideo: {
-    width: 200,
+    width: 230,
     height: 200,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   videoOverlayLabel: {
     position: "absolute",
