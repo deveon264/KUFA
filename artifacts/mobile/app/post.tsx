@@ -46,7 +46,7 @@ export default function PostScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number } | null>(null);
+  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number; scale: number; offsetX: number; offsetY: number } | null>(null);
   const [editingPendingImages, setEditingPendingImages] = useState<string[]>([]);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
@@ -76,9 +76,13 @@ export default function PostScreen() {
     if (!result.canceled && result.assets.length > 0) {
       const uris = result.assets.map((a) => a.uri).slice(0, remaining);
       setEditingPendingImages(uris.slice(1));
-      setEditingImage({ uri: uris[0], rotation: 0 });
+      setEditingImage({ uri: uris[0], rotation: 0, scale: 1, offsetX: 0, offsetY: 0 });
     }
   };
+
+  const CARD_ASPECT = 4 / 3;
+  const PREVIEW_W = Dimensions.get("window").width - 56;
+  const PREVIEW_H = PREVIEW_W / CARD_ASPECT;
 
   const applyImageEdit = useCallback(async () => {
     if (!editingImage) return;
@@ -87,7 +91,7 @@ export default function PostScreen() {
       const actions: any[] = [];
       const rot = ((editingImage.rotation % 360) + 360) % 360;
       if (rot !== 0) actions.push({ rotate: rot });
-      actions.push({ resize: { width: 600 } });
+      actions.push({ resize: { width: 800 } });
       const result = await manipulateAsync(editingImage.uri, actions, { compress: 0.6, format: SaveFormat.JPEG });
       setImages((prev) => [...prev, result.uri].slice(0, 5));
     } catch {
@@ -97,23 +101,17 @@ export default function PostScreen() {
     if (editingPendingImages.length > 0) {
       const [next, ...rest] = editingPendingImages;
       setEditingPendingImages(rest);
-      setEditingImage({ uri: next, rotation: 0 });
+      setEditingImage({ uri: next, rotation: 0, scale: 1, offsetX: 0, offsetY: 0 });
     } else {
       setEditingImage(null);
       setEditingPendingImages([]);
     }
   }, [editingImage, editingPendingImages]);
 
-  const skipImageEdit = useCallback(() => {
-    if (editingPendingImages.length > 0) {
-      const [next, ...rest] = editingPendingImages;
-      setEditingPendingImages(rest);
-      setEditingImage({ uri: next, rotation: 0 });
-    } else {
-      setEditingImage(null);
-      setEditingPendingImages([]);
-    }
-  }, [editingPendingImages]);
+  const goBackFromEditor = useCallback(() => {
+    setEditingImage(null);
+    setEditingPendingImages([]);
+  }, []);
 
   const removeImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
@@ -434,22 +432,30 @@ export default function PostScreen() {
               </Text>
             </View>
 
-            <View style={styles.editorPreview}>
+            <View style={[styles.editorPreview, { width: PREVIEW_W, height: PREVIEW_H }]}>
               {editingImage && (
                 <Image
                   source={{ uri: editingImage.uri }}
-                  style={[
-                    styles.editorImage,
-                    { transform: [{ rotate: `${editingImage.rotation}deg` }] },
-                  ]}
-                  contentFit="contain"
+                  style={{
+                    width: PREVIEW_W * editingImage.scale,
+                    height: PREVIEW_H * editingImage.scale,
+                    transform: [
+                      { translateX: editingImage.offsetX },
+                      { translateY: editingImage.offsetY },
+                      { rotate: `${editingImage.rotation}deg` },
+                    ],
+                  }}
+                  contentFit="cover"
                 />
               )}
+              <View style={styles.cardFrameOverlay} pointerEvents="none">
+                <Text style={styles.cardFrameLabel}>Card preview</Text>
+              </View>
             </View>
 
             <View style={styles.editorHint}>
               <Feather name="info" size={14} color={colors.textMuted} />
-              <Text style={styles.editorHintText}>Rotate to fit how you want it displayed on your listing</Text>
+              <Text style={styles.editorHintText}>Use zoom and position controls to frame how your photo will appear on the listing card</Text>
             </View>
 
             <View style={styles.editorControls}>
@@ -457,21 +463,58 @@ export default function PostScreen() {
                 style={styles.editorBtn}
                 onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation - 90 })}
               >
-                <Feather name="rotate-ccw" size={22} color={colors.text} />
+                <Feather name="rotate-ccw" size={20} color={colors.text} />
                 <Text style={styles.editorBtnText}>Left</Text>
+              </Pressable>
+              <Pressable
+                style={styles.editorBtn}
+                onPress={() => editingImage && setEditingImage({ ...editingImage, scale: Math.max(0.5, editingImage.scale - 0.15) })}
+              >
+                <Feather name="zoom-out" size={20} color={colors.text} />
+                <Text style={styles.editorBtnText}>Zoom Out</Text>
+              </Pressable>
+              <Pressable
+                style={styles.editorBtn}
+                onPress={() => editingImage && setEditingImage({ ...editingImage, scale: Math.min(3, editingImage.scale + 0.15) })}
+              >
+                <Feather name="zoom-in" size={20} color={colors.text} />
+                <Text style={styles.editorBtnText}>Zoom In</Text>
               </Pressable>
               <Pressable
                 style={styles.editorBtn}
                 onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation + 90 })}
               >
-                <Feather name="rotate-cw" size={22} color={colors.text} />
+                <Feather name="rotate-cw" size={20} color={colors.text} />
                 <Text style={styles.editorBtnText}>Right</Text>
               </Pressable>
             </View>
 
+            <View style={styles.editorPanRow}>
+              <Pressable style={styles.panBtn} onPress={() => editingImage && setEditingImage({ ...editingImage, offsetY: editingImage.offsetY + 20 })}>
+                <Feather name="chevron-up" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+            <View style={styles.editorPanRowH}>
+              <Pressable style={styles.panBtn} onPress={() => editingImage && setEditingImage({ ...editingImage, offsetX: editingImage.offsetX + 20 })}>
+                <Feather name="chevron-left" size={18} color={colors.text} />
+              </Pressable>
+              <Pressable style={styles.panBtnReset} onPress={() => editingImage && setEditingImage({ ...editingImage, offsetX: 0, offsetY: 0, scale: 1 })}>
+                <Feather name="maximize" size={14} color={colors.textMuted} />
+              </Pressable>
+              <Pressable style={styles.panBtn} onPress={() => editingImage && setEditingImage({ ...editingImage, offsetX: editingImage.offsetX - 20 })}>
+                <Feather name="chevron-right" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+            <View style={styles.editorPanRow}>
+              <Pressable style={styles.panBtn} onPress={() => editingImage && setEditingImage({ ...editingImage, offsetY: editingImage.offsetY - 20 })}>
+                <Feather name="chevron-down" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+
             <View style={styles.editorActions}>
-              <Pressable style={styles.editorSkipBtn} onPress={skipImageEdit}>
-                <Text style={styles.editorSkipText}>Skip</Text>
+              <Pressable style={styles.editorSkipBtn} onPress={goBackFromEditor}>
+                <Feather name="arrow-left" size={16} color={colors.textSecondary} />
+                <Text style={styles.editorSkipText}>Back</Text>
               </Pressable>
               <Pressable style={styles.editorConfirmBtn} onPress={applyImageEdit}>
                 <LinearGradient
@@ -765,18 +808,29 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     marginTop: 4,
   },
   editorPreview: {
-    width: "100%",
-    height: 280,
-    borderRadius: 16,
+    alignSelf: "center",
+    borderRadius: 14,
     backgroundColor: isDark ? "#1E2322" : "#F0F0F0",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: c.accent,
   },
-  editorImage: {
-    width: "90%",
-    height: "90%",
+  cardFrameOverlay: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  cardFrameLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    color: "#fff",
   },
   editorHint: {
     flexDirection: "row",
@@ -794,16 +848,44 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   editorControls: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 32,
-    marginBottom: 24,
+    gap: 10,
+    marginBottom: 8,
   },
   editorBtn: {
     alignItems: "center",
-    gap: 6,
-    padding: 12,
-    borderRadius: 12,
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
     backgroundColor: isDark ? "#242928" : c.surfaceLight,
-    minWidth: 80,
+    minWidth: 64,
+  },
+  editorPanRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  editorPanRowH: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 2,
+  },
+  panBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: isDark ? "#242928" : c.surfaceLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  panBtnReset: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: isDark ? "#2A2F2E" : "#E8E8E8",
+    alignItems: "center",
+    justifyContent: "center",
   },
   editorBtnText: {
     fontSize: 12,
@@ -813,12 +895,16 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   editorActions: {
     flexDirection: "row",
     gap: 12,
+    marginTop: 8,
   },
   editorSkipBtn: {
     flex: 1,
+    flexDirection: "row",
+    gap: 6,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1.5,
     borderColor: c.border,
   },
