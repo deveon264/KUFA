@@ -5,8 +5,14 @@ import {
   listingsTable,
   savedListingsTable,
   categoriesTable,
+  conversationSoftDeletesTable,
+  conversationsTable,
+  messagesTable,
+  conversationArchivesTable,
+  conversationPinsTable,
+  reviewsTable,
 } from "@workspace/db/schema";
-import { eq, and, gt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
+import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -220,6 +226,53 @@ async function runScheduledTasks() {
     await sendSafetyReminders();
   } catch (error) {
     console.error("[Scheduler] Safety reminder error:", error);
+  }
+
+  try {
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+    const expiredDeletes = await db
+      .select()
+      .from(conversationSoftDeletesTable)
+      .where(lt(conversationSoftDeletesTable.deletedAt, sixtyDaysAgo));
+
+    const processedConvIds = new Set<number>();
+    let purgedCount = 0;
+
+    for (const del of expiredDeletes) {
+      if (processedConvIds.has(del.conversationId)) continue;
+      processedConvIds.add(del.conversationId);
+
+      const allDeletesForConv = await db
+        .select()
+        .from(conversationSoftDeletesTable)
+        .where(eq(conversationSoftDeletesTable.conversationId, del.conversationId));
+
+      const [conv] = await db.select().from(conversationsTable)
+        .where(eq(conversationsTable.id, del.conversationId)).limit(1);
+      if (!conv) {
+        await db.delete(conversationSoftDeletesTable)
+          .where(eq(conversationSoftDeletesTable.conversationId, del.conversationId));
+        continue;
+      }
+
+      const bothDeleted = allDeletesForConv.length >= 2;
+      const allExpired = allDeletesForConv.every(d => d.deletedAt < sixtyDaysAgo);
+
+      if (bothDeleted && allExpired) {
+        await db.delete(messagesTable).where(eq(messagesTable.conversationId, del.conversationId));
+        await db.delete(conversationArchivesTable).where(eq(conversationArchivesTable.conversationId, del.conversationId));
+        await db.delete(conversationPinsTable).where(eq(conversationPinsTable.conversationId, del.conversationId));
+        await db.delete(conversationSoftDeletesTable).where(eq(conversationSoftDeletesTable.conversationId, del.conversationId));
+        await db.delete(reviewsTable).where(eq(reviewsTable.conversationId, del.conversationId));
+        await db.delete(conversationsTable).where(eq(conversationsTable.id, del.conversationId));
+        purgedCount++;
+      }
+    }
+    if (purgedCount > 0) {
+      console.log(`[Scheduler] Purged ${purgedCount} expired soft-deleted conversations (both users deleted 60+ days ago)`);
+    }
+  } catch (e) {
+    console.error("[Scheduler] Purge soft-deleted conversations error:", e);
   }
 
   isRunning = false;

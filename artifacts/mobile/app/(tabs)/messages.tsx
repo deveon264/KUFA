@@ -39,23 +39,29 @@ interface ConversationItem {
   lastMessage: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
-  isArchived?: boolean;
+  isPinned?: boolean;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
 }
 
 function SwipeableConversation({
   item,
-  isArchived,
-  onArchive,
-  onUnarchive,
+  isDeletedView,
+  onDelete,
+  onRestore,
+  onPin,
+  onUnpin,
 }: {
   item: ConversationItem;
-  isArchived: boolean;
-  onArchive: (id: number) => void;
-  onUnarchive: (id: number) => void;
+  isDeletedView: boolean;
+  onDelete: (id: number) => void;
+  onRestore: (id: number) => void;
+  onPin: (id: number) => void;
+  onUnpin: (id: number) => void;
 }) {
   const colors = useColors();
   const { isDark } = useTheme();
-  const styles = createStyles(colors);
+  const styles = createStyles(colors, isDark);
   const swipeableRef = useRef<Swipeable>(null);
   const isSwipingRef = useRef(false);
 
@@ -74,21 +80,71 @@ function SwipeableConversation({
       extrapolate: "clamp",
     });
 
+    if (isDeletedView) {
+      return (
+        <Pressable
+          style={[styles.swipeAction, { backgroundColor: colors.accent }]}
+          onPress={() => {
+            swipeableRef.current?.close();
+            onRestore(item.id);
+          }}
+        >
+          <Animated.View style={{ alignItems: "center", gap: 4, transform: [{ scale }], opacity }}>
+            <Feather name="rotate-ccw" size={22} color={colors.white} />
+            <Text style={styles.swipeActionText}>Restore</Text>
+          </Animated.View>
+        </Pressable>
+      );
+    }
+
     return (
       <Pressable
-        style={[styles.archiveAction, isArchived ? styles.unarchiveAction : null]}
+        style={[styles.swipeAction, { backgroundColor: "#E53935" }]}
         onPress={() => {
           swipeableRef.current?.close();
-          if (isArchived) {
-            onUnarchive(item.id);
+          onDelete(item.id);
+        }}
+      >
+        <Animated.View style={{ alignItems: "center", gap: 4, transform: [{ scale }], opacity }}>
+          <Feather name="trash-2" size={22} color={colors.white} />
+          <Text style={styles.swipeActionText}>Delete</Text>
+        </Animated.View>
+      </Pressable>
+    );
+  };
+
+  const renderLeftActions = (
+    progress: Animated.AnimatedInterpolation<number>,
+    dragX: Animated.AnimatedInterpolation<number>
+  ) => {
+    if (isDeletedView) return null;
+
+    const scale = dragX.interpolate({
+      inputRange: [0, 50, 100],
+      outputRange: [0, 0.8, 1],
+      extrapolate: "clamp",
+    });
+    const opacity = dragX.interpolate({
+      inputRange: [0, 50, 100],
+      outputRange: [0, 0.8, 1],
+      extrapolate: "clamp",
+    });
+
+    return (
+      <Pressable
+        style={[styles.swipeAction, { backgroundColor: item.isPinned ? colors.textMuted : colors.accent }]}
+        onPress={() => {
+          swipeableRef.current?.close();
+          if (item.isPinned) {
+            onUnpin(item.id);
           } else {
-            onArchive(item.id);
+            onPin(item.id);
           }
         }}
       >
         <Animated.View style={{ alignItems: "center", gap: 4, transform: [{ scale }], opacity }}>
-          <Feather name={isArchived ? "inbox" : "archive"} size={22} color={colors.white} />
-          <Text style={styles.archiveActionText}>{isArchived ? "Unarchive" : "Archive"}</Text>
+          <Feather name="map-pin" size={22} color={colors.white} />
+          <Text style={styles.swipeActionText}>{item.isPinned ? "Unpin" : "Pin"}</Text>
         </Animated.View>
       </Pressable>
     );
@@ -98,9 +154,12 @@ function SwipeableConversation({
     <Swipeable
       ref={swipeableRef}
       renderRightActions={renderRightActions}
+      renderLeftActions={renderLeftActions}
       overshootRight={false}
+      overshootLeft={false}
       friction={2}
       rightThreshold={40}
+      leftThreshold={40}
       onSwipeableWillOpen={() => { isSwipingRef.current = true; }}
       onSwipeableClose={() => { isSwipingRef.current = false; }}
     >
@@ -120,6 +179,11 @@ function SwipeableConversation({
           });
         }}
       >
+        {item.isPinned && !isDeletedView && (
+          <View style={styles.pinIndicator}>
+            <Feather name="map-pin" size={10} color={colors.accent} />
+          </View>
+        )}
         <View style={styles.avatarContainer}>
           {item.otherUser?.profilePhoto && (item.otherUser.profilePhoto.startsWith("data:") || item.otherUser.profilePhoto.startsWith("http")) ? (
             <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
@@ -184,34 +248,35 @@ function timeAgo(dateStr: string | null | undefined) {
 
 export default function MessagesScreen() {
   const colors = useColors();
-  const styles = createStyles(colors);
+  const { isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const [showArchived, setShowArchived] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [mainConversations, setMainConversations] = useState<ConversationItem[]>([]);
-  const [archivedConversations, setArchivedConversations] = useState<ConversationItem[]>([]);
+  const [deletedConversations, setDeletedConversations] = useState<ConversationItem[]>([]);
   const [mainLoaded, setMainLoaded] = useState(false);
-  const [archivedLoaded, setArchivedLoaded] = useState(false);
+  const [deletedLoaded, setDeletedLoaded] = useState(false);
 
-  const conversations = showArchived ? archivedConversations : mainConversations;
-  const loading = showArchived ? !archivedLoaded : !mainLoaded;
+  const conversations = showDeleted ? deletedConversations : mainConversations;
+  const loading = showDeleted ? !deletedLoaded : !mainLoaded;
 
-  const fetchConversations = useCallback(async (archived?: boolean) => {
+  const fetchConversations = useCallback(async (deleted?: boolean) => {
     if (!token) return;
-    const isArchived = archived ?? showArchived;
+    const isDeleted = deleted ?? showDeleted;
     try {
-      const url = isArchived
-        ? `${API_BASE}/messages/conversations?archived=true`
+      const url = isDeleted
+        ? `${API_BASE}/messages/conversations?deleted=true`
         : `${API_BASE}/messages/conversations`;
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
-        if (isArchived) {
-          setArchivedConversations(data);
-          setArchivedLoaded(true);
+        if (isDeleted) {
+          setDeletedConversations(data);
+          setDeletedLoaded(true);
         } else {
           setMainConversations(data);
           setMainLoaded(true);
@@ -220,11 +285,11 @@ export default function MessagesScreen() {
     } catch (e) {
       console.error("Fetch conversations error:", e);
     }
-  }, [token, showArchived]);
+  }, [token, showDeleted]);
 
   useEffect(() => {
     fetchConversations();
-  }, [showArchived, token]);
+  }, [showDeleted, token]);
 
   useFocusEffect(
     useCallback(() => {
@@ -242,46 +307,92 @@ export default function MessagesScreen() {
     }
   }, [fetchConversations]);
 
-  const archiveChat = useCallback(async (convId: number) => {
+  const softDeleteChat = useCallback(async (convId: number) => {
     try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/archive`, {
+      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/soft-delete`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         setMainConversations(prev => prev.filter(c => c.id !== convId));
-        setArchivedLoaded(false);
+        setDeletedLoaded(false);
       }
     } catch (e) {
-      console.error("Archive error:", e);
+      console.error("Delete error:", e);
     }
   }, [token]);
 
-  const unarchiveChat = useCallback(async (convId: number) => {
+  const restoreChat = useCallback(async (convId: number) => {
     try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/archive`, {
+      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/soft-delete`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setArchivedConversations(prev => prev.filter(c => c.id !== convId));
+        setDeletedConversations(prev => prev.filter(c => c.id !== convId));
         setMainLoaded(false);
       }
     } catch (e) {
-      console.error("Unarchive error:", e);
+      console.error("Restore error:", e);
     }
   }, [token]);
 
-  const handleArchive = useCallback((convId: number) => {
+  const pinChat = useCallback(async (convId: number) => {
+    try {
+      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/pin`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setMainConversations(prev => {
+          const updated = prev.map(c => c.id === convId ? { ...c, isPinned: true } : c);
+          return updated.sort((a, b) => {
+            if (a.isPinned && !b.isPinned) return -1;
+            if (!a.isPinned && b.isPinned) return 1;
+            if (!a.lastMessageAt) return 1;
+            if (!b.lastMessageAt) return -1;
+            return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+          });
+        });
+      }
+    } catch (e) {
+      console.error("Pin error:", e);
+    }
+  }, [token]);
+
+  const unpinChat = useCallback(async (convId: number) => {
+    try {
+      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/pin`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setMainConversations(prev => {
+          const updated = prev.map(c => c.id === convId ? { ...c, isPinned: false } : c);
+          return updated.sort((a, b) => {
+            if (a.isPinned && !b.isPinned) return -1;
+            if (!a.isPinned && b.isPinned) return 1;
+            if (!a.lastMessageAt) return 1;
+            if (!b.lastMessageAt) return -1;
+            return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+          });
+        });
+      }
+    } catch (e) {
+      console.error("Unpin error:", e);
+    }
+  }, [token]);
+
+  const handleDelete = useCallback((convId: number) => {
     Alert.alert(
-      "Archive Chat",
-      "This chat will be moved to your archived chats. You can recover it anytime.",
+      "Delete Chat",
+      "This chat will be moved to Deleted Chats for 60 days before being permanently removed.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Archive", style: "destructive", onPress: () => archiveChat(convId) },
+        { text: "Delete", style: "destructive", onPress: () => softDeleteChat(convId) },
       ]
     );
-  }, [archiveChat]);
+  }, [softDeleteChat]);
 
   if (!token) {
     return (
@@ -312,22 +423,24 @@ export default function MessagesScreen() {
         style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}
       >
         <Pressable onPress={() => {
-          if (showArchived) {
-            setShowArchived(false);
+          if (showDeleted) {
+            setShowDeleted(false);
           } else {
             router.back();
           }
         }}>
           <Feather name="arrow-left" size={24} color={colors.white} />
         </Pressable>
-        <Text style={styles.title}>{showArchived ? "Archived Chats" : "Messages"}</Text>
-        {!showArchived ? (
+        <Text style={styles.title}>{showDeleted ? "Deleted Chats" : "Messages"}</Text>
+        {!showDeleted ? (
           <Pressable
-            onPress={() => setShowArchived(true)}
+            onPress={() => setShowDeleted(true)}
             style={{ padding: 4 }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Deleted chats"
+            accessibilityRole="button"
           >
-            <Feather name="archive" size={22} color={colors.white} />
+            <Feather name="trash-2" size={22} color={colors.white} />
           </Pressable>
         ) : (
           <View style={{ width: 24 }} />
@@ -340,25 +453,38 @@ export default function MessagesScreen() {
         renderItem={({ item }) => (
           <SwipeableConversation
             item={item}
-            isArchived={showArchived}
-            onArchive={handleArchive}
-            onUnarchive={unarchiveChat}
+            isDeletedView={showDeleted}
+            onDelete={handleDelete}
+            onRestore={restoreChat}
+            onPin={pinChat}
+            onUnpin={unpinChat}
           />
         )}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
+        contentContainerStyle={[
+          { paddingBottom: insets.bottom + 70 },
+          conversations.length === 0 && { flexGrow: 1 },
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={showDeleted ? (
+          <View style={styles.deletedBanner}>
+            <Feather name="info" size={16} color={isDark ? "#F4AB74" : colors.accent} />
+            <Text style={styles.deletedBannerText}>
+              Deleted chats will be permanently removed after 60 days. Swipe right to restore a chat.
+            </Text>
+          </View>
+        ) : null}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Feather name={showArchived ? "archive" : "message-circle"} size={48} color={colors.textMuted} />
+            <Feather name={showDeleted ? "trash-2" : "message-circle"} size={48} color={colors.textMuted} />
             <Text style={styles.emptyText}>
-              {showArchived ? "No archived chats" : "No messages yet"}
+              {showDeleted ? "No deleted chats" : "No messages yet"}
             </Text>
             <Text style={styles.emptySubtext}>
-              {showArchived
-                ? "Swipe left on a chat to archive it"
+              {showDeleted
+                ? "Deleted chats will appear here for 60 days"
                 : "Start a conversation with a seller"}
             </Text>
           </View>
@@ -368,7 +494,7 @@ export default function MessagesScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
@@ -396,6 +522,12 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     gap: 12,
     alignItems: "center",
     backgroundColor: c.background,
+  },
+  pinIndicator: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    zIndex: 1,
   },
   avatarContainer: {
     position: "relative",
@@ -500,19 +632,35 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     backgroundColor: c.border,
     marginHorizontal: 16,
   },
-  archiveAction: {
-    backgroundColor: c.accent,
+  swipeAction: {
     justifyContent: "center",
     alignItems: "center",
     width: 90,
   },
-  unarchiveAction: {
-    backgroundColor: c.primary,
-  },
-  archiveActionText: {
+  swipeActionText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: c.white,
+  },
+  deletedBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: isDark ? "rgba(74,159,160,0.12)" : "rgba(74,159,160,0.08)",
+    borderWidth: 1,
+    borderColor: isDark ? "rgba(74,159,160,0.2)" : "rgba(74,159,160,0.15)",
+  },
+  deletedBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: c.textSecondary,
+    lineHeight: 18,
   },
   emptyContainer: {
     alignItems: "center",

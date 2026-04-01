@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
-import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable } from "@workspace/db/schema";
-import { eq, and, or, desc } from "drizzle-orm";
+import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable } from "@workspace/db/schema";
+import { eq, and, or, desc, lt } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 const fileUpload = multer({
@@ -14,7 +14,7 @@ const router: IRouter = Router();
 
 router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const showArchived = req.query.archived === "true";
+    const showDeleted = req.query.deleted === "true";
 
     const conversations = await db
       .select()
@@ -26,14 +26,20 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
         )
       );
 
-    const archivedRows = await db
+    const softDeleteRows = await db
       .select()
-      .from(conversationArchivesTable)
-      .where(eq(conversationArchivesTable.userId, req.userId!));
-    const archivedIds = new Set(archivedRows.map((r) => r.conversationId));
+      .from(conversationSoftDeletesTable)
+      .where(eq(conversationSoftDeletesTable.userId, req.userId!));
+    const softDeletedIds = new Set(softDeleteRows.map((r) => r.conversationId));
+
+    const pinnedRows = await db
+      .select()
+      .from(conversationPinsTable)
+      .where(eq(conversationPinsTable.userId, req.userId!));
+    const pinnedIds = new Set(pinnedRows.map((r) => r.conversationId));
 
     const filtered = conversations.filter((conv) =>
-      showArchived ? archivedIds.has(conv.id) : !archivedIds.has(conv.id)
+      showDeleted ? softDeletedIds.has(conv.id) : !softDeletedIds.has(conv.id)
     );
 
     const result = await Promise.all(
@@ -60,6 +66,8 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
             )
           );
 
+        const deletedRow = softDeleteRows.find((r) => r.conversationId === conv.id);
+
         return {
           id: conv.id,
           listingId: conv.listingId,
@@ -76,12 +84,18 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           lastMessage: messages[0]?.text || null,
           lastMessageAt: messages[0]?.createdAt?.toISOString() || null,
           unreadCount: unreadMessages.length,
-          isArchived: archivedIds.has(conv.id),
+          isPinned: pinnedIds.has(conv.id),
+          isDeleted: softDeletedIds.has(conv.id),
+          deletedAt: deletedRow?.deletedAt?.toISOString() || null,
         };
       })
     );
 
     result.sort((a, b) => {
+      if (!showDeleted) {
+        if (a.isPinned && !b.isPinned) return -1;
+        if (!a.isPinned && b.isPinned) return 1;
+      }
       if (!a.lastMessageAt) return 1;
       if (!b.lastMessageAt) return -1;
       return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
@@ -146,6 +160,88 @@ router.delete("/messages/conversations/:id/archive", authMiddleware, async (req:
   } catch (error) {
     console.error("Unarchive conversation error:", error);
     res.status(500).json({ error: "Failed to unarchive conversation" });
+  }
+});
+
+router.post("/messages/conversations/:id/pin", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const convId = parseInt(req.params.id as string);
+    if (isNaN(convId) || convId <= 0) {
+      res.status(400).json({ error: "Invalid conversation ID" });
+      return;
+    }
+    const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+    if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
+      res.status(404).json({ error: "Conversation not found" });
+      return;
+    }
+    const [existing] = await db.select().from(conversationPinsTable)
+      .where(and(eq(conversationPinsTable.conversationId, convId), eq(conversationPinsTable.userId, req.userId!)))
+      .limit(1);
+    if (!existing) {
+      await db.insert(conversationPinsTable).values({ conversationId: convId, userId: req.userId! });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Pin conversation error:", error);
+    res.status(500).json({ error: "Failed to pin conversation" });
+  }
+});
+
+router.delete("/messages/conversations/:id/pin", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const convId = parseInt(req.params.id as string);
+    if (isNaN(convId) || convId <= 0) {
+      res.status(400).json({ error: "Invalid conversation ID" });
+      return;
+    }
+    await db.delete(conversationPinsTable)
+      .where(and(eq(conversationPinsTable.conversationId, convId), eq(conversationPinsTable.userId, req.userId!)));
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Unpin conversation error:", error);
+    res.status(500).json({ error: "Failed to unpin conversation" });
+  }
+});
+
+router.post("/messages/conversations/:id/soft-delete", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const convId = parseInt(req.params.id as string);
+    if (isNaN(convId) || convId <= 0) {
+      res.status(400).json({ error: "Invalid conversation ID" });
+      return;
+    }
+    const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+    if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
+      res.status(404).json({ error: "Conversation not found" });
+      return;
+    }
+    const [existing] = await db.select().from(conversationSoftDeletesTable)
+      .where(and(eq(conversationSoftDeletesTable.conversationId, convId), eq(conversationSoftDeletesTable.userId, req.userId!)))
+      .limit(1);
+    if (!existing) {
+      await db.insert(conversationSoftDeletesTable).values({ conversationId: convId, userId: req.userId! });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Soft delete conversation error:", error);
+    res.status(500).json({ error: "Failed to delete conversation" });
+  }
+});
+
+router.delete("/messages/conversations/:id/soft-delete", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const convId = parseInt(req.params.id as string);
+    if (isNaN(convId) || convId <= 0) {
+      res.status(400).json({ error: "Invalid conversation ID" });
+      return;
+    }
+    await db.delete(conversationSoftDeletesTable)
+      .where(and(eq(conversationSoftDeletesTable.conversationId, convId), eq(conversationSoftDeletesTable.userId, req.userId!)));
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Restore conversation error:", error);
+    res.status(500).json({ error: "Failed to restore conversation" });
   }
 });
 

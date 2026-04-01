@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { reportsTable, userReportsTable, blockedUsersTable, conversationsTable, messagesTable, conversationArchivesTable, reviewsTable } from "@workspace/db/schema";
+import { reportsTable, userReportsTable, blockedUsersTable, conversationsTable, messagesTable, conversationArchivesTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { eq, and, or } from "drizzle-orm";
 
@@ -111,10 +111,12 @@ router.delete("/messages/conversations/:id", authMiddleware, async (req: AuthReq
       return;
     }
 
-    await db.delete(messagesTable).where(eq(messagesTable.conversationId, convId));
-    await db.delete(conversationArchivesTable).where(eq(conversationArchivesTable.conversationId, convId));
-    await db.delete(reviewsTable).where(eq(reviewsTable.conversationId, convId));
-    await db.delete(conversationsTable).where(eq(conversationsTable.id, convId));
+    const [existing] = await db.select().from(conversationSoftDeletesTable)
+      .where(and(eq(conversationSoftDeletesTable.conversationId, convId), eq(conversationSoftDeletesTable.userId, req.userId!)))
+      .limit(1);
+    if (!existing) {
+      await db.insert(conversationSoftDeletesTable).values({ conversationId: convId, userId: req.userId! });
+    }
 
     res.json({ message: "Conversation deleted" });
   } catch (error) {

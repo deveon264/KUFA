@@ -33,6 +33,20 @@ export const conversationArchivesTable = pgTable("conversation_archives", {
   archivedAt: timestamp("archived_at").notNull().defaultNow(),
 });
 
+export const conversationPinsTable = pgTable("conversation_pins", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id),
+  userId: integer("user_id").notNull().references(() => usersTable.id),
+  pinnedAt: timestamp("pinned_at").notNull().defaultNow(),
+});
+
+export const conversationSoftDeletesTable = pgTable("conversation_soft_deletes", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id),
+  userId: integer("user_id").notNull().references(() => usersTable.id),
+  deletedAt: timestamp("deleted_at").notNull().defaultNow(),
+});
+
 export const insertConversationSchema = createInsertSchema(conversationsTable).omit({ id: true, createdAt: true });
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Conversation = typeof conversationsTable.$inferSelect;
