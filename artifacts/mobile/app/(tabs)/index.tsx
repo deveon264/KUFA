@@ -52,8 +52,10 @@ export default function HomeScreen() {
   const { data: rawCategories } = useGetCategories();
   const CATEGORY_ORDER = [
     "Electronics", "Vehicles", "Property", "Jobs", "Phones",
-    "Food", "Drinks", "Furniture", "Clothing", "Home Appliances",
-    "Services", "Other",
+    "Smartwatches", "Food", "Drinks", "Furniture", "Clothing",
+    "Accessories", "Home Appliances", "Services", "Gaming",
+    "Fitness", "Books", "Equipment", "Kids Stuff", "Animals",
+    "Plants", "Other",
   ];
   const categories = useMemo(() => {
     const cats = rawCategories ?? [];

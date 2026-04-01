@@ -62,7 +62,7 @@ artifacts-monorepo/
 - **Forgot Password**: `POST /api/auth/forgot-password` — generates 6-digit OTP (15-min TTL), `POST /api/auth/reset-password` — validates OTP + resets password
 - **Notification Scheduler** (`src/notification-scheduler.ts`): setInterval-based (every 6 hours) — sends smart recommendations based on saved listing categories + weekly safety reminders. Starts on server boot.
 - **Account Deletion**: Soft-delete with 60-day grace period. Login within 60 days auto-cancels deletion. Deleted users' profiles and listings hidden from other users.
-- **Categories (seeded)**: Electronics, Vehicles, Property, Furniture, Phones, Clothing, Home Appliances, Services, Jobs, Other
+- **Categories (seeded)**: Electronics, Vehicles, Property, Jobs, Phones, Smartwatches, Food, Drinks, Furniture, Clothing, Accessories, Home Appliances, Services, Gaming, Fitness, Books, Equipment, Kids Stuff, Animals, Plants, Other
 
 ### Mobile App (artifacts/mobile)
 - **Image Upload Pattern**: All images (listings + profile photos) are converted to base64 data URIs before saving — `resizeImage()` → `convertToBase64()` → store `data:image/jpeg;base64,...` in DB. Local device URIs (`file://`, `ph://`, `content://`) are never persisted. Display guards check URI prefix before rendering (fallback to gradient placeholder for invalid URIs).
