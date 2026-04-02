@@ -140,6 +140,13 @@ export default function HomeScreen() {
     });
   }, [rawCategories]);
 
+  useEffect(() => {
+    setPage(1);
+    setHasMore(true);
+    setAllListings([]);
+    setLoadingMore(false);
+  }, [selectedCategory, userLocation]);
+
   const listingsParams = useMemo(() => {
     const params: Record<string, any> = { limit: 20, sort: "newest", page };
     if (selectedCategory) {
@@ -286,9 +293,6 @@ export default function HomeScreen() {
   };
 
   const handleCategorySelect = useCallback((cat: { id: number; name: string }) => {
-    setPage(1);
-    setHasMore(true);
-    setAllListings([]);
     if (selectedCategory?.id === cat.id) {
       setSelectedCategory(null);
     } else {
@@ -297,9 +301,6 @@ export default function HomeScreen() {
   }, [selectedCategory]);
 
   const clearCategory = useCallback(() => {
-    setPage(1);
-    setHasMore(true);
-    setAllListings([]);
     setSelectedCategory(null);
   }, []);
 
