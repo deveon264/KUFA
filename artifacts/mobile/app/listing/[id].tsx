@@ -205,43 +205,47 @@ export default function ListingDetailScreen() {
     try {
       const firstImage = listing.images?.[0];
       const canShare = Platform.OS !== "web" && await Sharing.isAvailableAsync();
-      if (firstImage && canShare) {
-        let fileUri = "";
-        let mimeType = "image/jpeg";
-        let ext = "jpg";
+      if (firstImage && canShare && typeof firstImage === "string" && FileSystem.cacheDirectory) {
+        try {
+          let fileUri = "";
+          let mimeType = "image/jpeg";
+          let ext = "jpg";
 
-        if (firstImage.startsWith("data:")) {
-          const mimeMatch = firstImage.match(/^data:(image\/\w+);/);
-          if (mimeMatch) {
-            mimeType = mimeMatch[1];
-            ext = mimeType.split("/")[1] === "png" ? "png" : "jpg";
+          if (firstImage.startsWith("data:")) {
+            const mimeMatch = firstImage.match(/^data:(image\/\w+);/);
+            if (mimeMatch) {
+              mimeType = mimeMatch[1];
+              ext = mimeType.split("/")[1] === "png" ? "png" : "jpg";
+            }
           }
-        }
 
-        const fileName = `kufa_listing_${listing.id}.${ext}`;
-        const cacheFile = `${FileSystem.cacheDirectory}${fileName}`;
+          const fileName = `kufa_listing_${listing.id}.${ext}`;
+          const cacheFile = `${FileSystem.cacheDirectory}${fileName}`;
 
-        if (firstImage.startsWith("data:")) {
-          const base64Data = firstImage.split(",")[1];
-          if (base64Data) {
-            await FileSystem.writeAsStringAsync(cacheFile, base64Data, {
-              encoding: FileSystem.EncodingType.Base64,
+          if (firstImage.startsWith("data:")) {
+            const base64Data = firstImage.split(",")[1];
+            if (base64Data) {
+              await FileSystem.writeAsStringAsync(cacheFile, base64Data, {
+                encoding: FileSystem.EncodingType.Base64,
+              });
+              fileUri = cacheFile;
+            }
+          } else if (firstImage.startsWith("http")) {
+            const download = await FileSystem.downloadAsync(firstImage, cacheFile);
+            if (download.status === 200) {
+              fileUri = download.uri;
+            }
+          }
+
+          if (fileUri) {
+            await Sharing.shareAsync(fileUri, {
+              mimeType,
+              dialogTitle: message,
             });
-            fileUri = cacheFile;
+            return;
           }
-        } else if (firstImage.startsWith("http")) {
-          const download = await FileSystem.downloadAsync(firstImage, cacheFile);
-          if (download.status === 200) {
-            fileUri = download.uri;
-          }
-        }
-
-        if (fileUri) {
-          await Sharing.shareAsync(fileUri, {
-            mimeType,
-            dialogTitle: message,
-          });
-          return;
+        } catch (imgErr) {
+          console.warn("Image share failed, falling back to text:", imgErr);
         }
       }
 
