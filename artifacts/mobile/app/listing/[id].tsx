@@ -19,6 +19,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -184,7 +186,6 @@ export default function ListingDetailScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     const price = `N$${listing.price.toLocaleString()}`;
-    const imageInfo = listing.images?.[0] ? `\n📸 ${listing.images[0]}` : "";
     const message = [
       `🛒 KUFA Marketplace`,
       ``,
@@ -195,7 +196,6 @@ export default function ListingDetailScreen() {
       listing.condition ? `✅ ${listing.condition}` : "",
       ``,
       listing.description ? `${listing.description.substring(0, 150)}${listing.description.length > 150 ? "..." : ""}` : "",
-      imageInfo,
       ``,
       `Find it on KUFA — Namibia's marketplace!`,
     ]
@@ -203,6 +203,36 @@ export default function ListingDetailScreen() {
       .join("\n");
 
     try {
+      const firstImage = listing.images?.[0];
+      if (firstImage && Platform.OS !== "web") {
+        let fileUri = "";
+        const fileName = `kufa_listing_${listing.id}.jpg`;
+        const cacheFile = `${FileSystem.cacheDirectory}${fileName}`;
+
+        if (firstImage.startsWith("data:")) {
+          const base64Data = firstImage.split(",")[1];
+          if (base64Data) {
+            await FileSystem.writeAsStringAsync(cacheFile, base64Data, {
+              encoding: FileSystem.EncodingType.Base64,
+            });
+            fileUri = cacheFile;
+          }
+        } else if (firstImage.startsWith("http")) {
+          const download = await FileSystem.downloadAsync(firstImage, cacheFile);
+          if (download.status === 200) {
+            fileUri = download.uri;
+          }
+        }
+
+        if (fileUri) {
+          await Sharing.shareAsync(fileUri, {
+            mimeType: "image/jpeg",
+            dialogTitle: message,
+          });
+          return;
+        }
+      }
+
       await Share.share({
         message,
         title: `${listing.title} — KUFA`,
