@@ -11,6 +11,7 @@ import {
   Share,
   Modal,
   Alert,
+  type GestureResponderEvent,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather, Ionicons } from "@expo/vector-icons";
@@ -42,7 +43,7 @@ export default function ListingDetailScreen() {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewerImageIndex, setViewerImageIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
-  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+  const touchStartRef = useRef({ x: 0, y: 0 });
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -266,7 +267,6 @@ export default function ListingDetailScreen() {
             touchStartRef.current = {
               x: e.nativeEvent.pageX,
               y: e.nativeEvent.pageY,
-              time: Date.now(),
             };
           }}
           onMomentumScrollEnd={(e) => {
@@ -279,11 +279,10 @@ export default function ListingDetailScreen() {
               <Pressable
                 key={img}
                 style={{ width, height: width * 0.8 + insets.top + webTopInset }}
-                onPress={(e) => {
-                  const dx = Math.abs((e.nativeEvent as any).pageX - touchStartRef.current.x);
-                  const dy = Math.abs((e.nativeEvent as any).pageY - touchStartRef.current.y);
-                  const dt = Date.now() - touchStartRef.current.time;
-                  if (dx < 10 && dy < 10 && dt < 500) {
+                onPress={(e: GestureResponderEvent) => {
+                  const dx = Math.abs(e.nativeEvent.pageX - touchStartRef.current.x);
+                  const dy = Math.abs(e.nativeEvent.pageY - touchStartRef.current.y);
+                  if (dx < 10 && dy < 10) {
                     setViewerImageIndex(i);
                     setImageViewerVisible(true);
                   }
