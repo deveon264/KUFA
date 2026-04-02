@@ -516,7 +516,7 @@ export default function HomeScreen() {
           />
         }
         ListFooterComponent={
-          loadingMore ? (
+          (loadingMore || (isFetching && page > 1)) ? (
             <View style={{ paddingVertical: 20, alignItems: "center" }}>
               <ActivityIndicator size="small" color="#F49B4D" />
             </View>
