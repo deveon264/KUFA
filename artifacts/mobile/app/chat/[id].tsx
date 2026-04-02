@@ -66,7 +66,7 @@ function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   if (!localUri) {
     return (
       <View style={[style, { alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.1)" }]}>
-        <ActivityIndicator size="small" color={colors.primary} />
+        <ActivityIndicator size="small" color="#F49B4D" />
       </View>
     );
   }
@@ -1026,7 +1026,7 @@ export default function ChatScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color="#F49B4D" />
         </View>
       ) : (
         <View style={{ flex: 1 }}>
@@ -1119,7 +1119,7 @@ export default function ChatScreen() {
 
       {sending && (
         <View style={styles.sendingBar}>
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color="#F49B4D" />
           <Text style={styles.sendingBarText}>Sending...</Text>
         </View>
       )}

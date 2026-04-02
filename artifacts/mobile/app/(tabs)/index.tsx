@@ -290,7 +290,7 @@ export default function HomeScreen() {
 
       {locationLoading && !userLocation && (
         <View style={[styles.locationPrompt, { backgroundColor: colors.card }]}>
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color="#F49B4D" />
           <Text style={[styles.locationText, { color: colors.accent }]}>Finding nearby items...</Text>
         </View>
       )}
@@ -343,7 +343,7 @@ export default function HomeScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={styles.sectionTitle}>{sectionTitle}</Text>
           {isFetching && !refreshing && (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color="#F49B4D" />
           )}
         </View>
         {selectedCategory && (
@@ -469,8 +469,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor="#F49B4D"
+            colors={["#F49B4D"]}
           />
         }
         ListEmptyComponent={

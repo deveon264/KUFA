@@ -127,7 +127,7 @@ export default function SellerScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color="#F49B4D" />
       </View>
     );
   }
@@ -211,7 +211,7 @@ export default function SellerScreen() {
     <View style={styles.reviewsSection}>
       <Text style={styles.reviewsTitle}>Reviews</Text>
       {reviewsLoading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />
+        <ActivityIndicator color="#F49B4D" style={{ marginTop: 12 }} />
       ) : reviews.length === 0 ? (
         <View style={styles.noReviews}>
           <Feather name="star" size={32} color={colors.textMuted} />

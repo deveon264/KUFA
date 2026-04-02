@@ -409,7 +409,7 @@ export default function MessagesScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color="#F49B4D" />
       </View>
     );
   }
@@ -465,7 +465,7 @@ export default function MessagesScreen() {
           conversations.length === 0 && { flexGrow: 1 },
         ]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F49B4D" colors={["#F49B4D"]} />
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={showDeleted ? (

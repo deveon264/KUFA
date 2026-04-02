@@ -258,12 +258,12 @@ export default function SearchScreen() {
               await refetch();
               setRefreshing(false);
             }}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor="#F49B4D"
+            colors={["#F49B4D"]}
           />
         }
         ListFooterComponent={
-          loading ? <ActivityIndicator style={{ padding: 20 }} color={colors.primary} /> : null
+          loading ? <ActivityIndicator style={{ padding: 20 }} color="#F49B4D" /> : null
         }
         ListEmptyComponent={
           loading ? (

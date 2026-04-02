@@ -236,7 +236,7 @@ export default function EditListingScreen() {
   if (loadingListing || !initialized) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color="#F49B4D" />
       </View>
     );
   }

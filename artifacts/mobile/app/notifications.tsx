@@ -213,7 +213,7 @@ export default function NotificationsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color="#F49B4D" />
         </View>
       ) : (
         <FlatList
@@ -229,8 +229,8 @@ export default function NotificationsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
+              tintColor="#F49B4D"
+              colors={["#F49B4D"]}
             />
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}

@@ -252,7 +252,7 @@ export default function LocationPickerScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color="#F49B4D" />
         <Text style={styles.loadingText}>Getting your location...</Text>
       </View>
     );
@@ -285,7 +285,7 @@ export default function LocationPickerScreen() {
           returnKeyType="search"
         />
         {searching && (
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color="#F49B4D" />
         )}
         {!searching && searchText.length > 0 && (
           <Pressable onPress={() => { setSearchText(""); setSearchResults([]); }}>

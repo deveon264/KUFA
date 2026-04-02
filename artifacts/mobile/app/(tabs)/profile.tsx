@@ -110,8 +110,8 @@ export default function ProfileScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor="#F49B4D"
+            colors={["#F49B4D"]}
           />
         }
       >
