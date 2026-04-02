@@ -543,7 +543,7 @@ export default function PostScreen() {
                 onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation - 90 })}
               >
                 <Feather name="rotate-ccw" size={20} color={colors.text} />
-                <Text style={styles.editorBtnText}>Rotate</Text>
+                <Text style={styles.editorBtnText}>Left</Text>
               </Pressable>
               <Pressable
                 style={styles.editorBtn}
@@ -560,7 +560,7 @@ export default function PostScreen() {
                 onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation + 90 })}
               >
                 <Feather name="rotate-cw" size={20} color={colors.text} />
-                <Text style={styles.editorBtnText}>Rotate</Text>
+                <Text style={styles.editorBtnText}>Right</Text>
               </Pressable>
             </View>
 
