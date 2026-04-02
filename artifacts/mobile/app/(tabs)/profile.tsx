@@ -169,7 +169,7 @@ export default function ProfileScreen() {
         {/* Dark Mode Toggle */}
         <Pressable style={styles.menuItem} onPress={toggleTheme}>
           <View style={styles.menuLeft}>
-            <Feather name={isDark ? "moon" : "sun"} size={20} color={isDark ? "#6DB5C7" : colors.primary} />
+            <Feather name={isDark ? "moon" : "sun"} size={20} color={colors.primary} />
             <Text style={styles.menuText}>Dark Mode</Text>
           </View>
           <Pressable 
