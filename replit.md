@@ -102,6 +102,7 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
 - **API Codegen:** Orval (from OpenAPI spec)
 - **Build Tool:** esbuild
 - **Authentication Libraries:** `bcryptjs`, `jsonwebtoken`
+- **Rich Link Sharing:** Open Graph meta tags served at `/listing/:id` + image endpoint at `/api/listings/:id/og-image` (requires `EXPO_PUBLIC_DOMAIN` to be set for URL sharing; when deployed, WhatsApp/iMessage show rich previews with listing image, title, price, and KUFA branding)
 - **Image Manipulation (Mobile):** `expo-image-manipulator`, `expo-image`
 - **Navigation (Mobile):** `expo-router`
 - **State Management/API Client (Mobile):** React Query
