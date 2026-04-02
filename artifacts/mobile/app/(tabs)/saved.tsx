@@ -92,9 +92,16 @@ export default function SavedScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#F49B4D"
-            colors={["#F49B4D"]}
+            tintColor="transparent"
+            colors={["transparent"]}
           />
+        }
+        ListHeaderComponent={
+          refreshing ? (
+            <View style={{ paddingVertical: 12, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#F49B4D" />
+            </View>
+          ) : null
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>

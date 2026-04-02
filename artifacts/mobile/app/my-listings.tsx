@@ -229,17 +229,24 @@ export default function MyListingsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#F49B4D"
-              colors={["#F49B4D"]}
+              tintColor="transparent"
+              colors={["transparent"]}
             />
           }
           ListHeaderComponent={() => (
+            <>
+            {refreshing && (
+              <View style={{ paddingVertical: 12, alignItems: "center" }}>
+                <ActivityIndicator size="small" color="#F49B4D" />
+              </View>
+            )}
             <View style={styles.statsRow}>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>{activeCount}</Text>
                 <Text style={styles.statLabel}>Total Listings</Text>
               </View>
             </View>
+            </>
           )}
           renderItem={renderItem}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}

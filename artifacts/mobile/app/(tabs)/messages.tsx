@@ -465,17 +465,24 @@ export default function MessagesScreen() {
           conversations.length === 0 && { flexGrow: 1 },
         ]}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F49B4D" colors={["#F49B4D"]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="transparent" colors={["transparent"]} />
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
-        ListHeaderComponent={showDeleted ? (
-          <View style={styles.deletedBanner}>
-            <Feather name="info" size={16} color={isDark ? "#F4AB74" : colors.accent} />
-            <Text style={styles.deletedBannerText}>
-              Deleted chats will be permanently removed after 60 days. Swipe right to restore a chat.
-            </Text>
-          </View>
-        ) : null}
+        ListHeaderComponent={<>
+          {refreshing && (
+            <View style={{ paddingVertical: 12, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#F49B4D" />
+            </View>
+          )}
+          {showDeleted ? (
+            <View style={styles.deletedBanner}>
+              <Feather name="info" size={16} color={isDark ? "#F4AB74" : colors.accent} />
+              <Text style={styles.deletedBannerText}>
+                Deleted chats will be permanently removed after 60 days. Swipe right to restore a chat.
+              </Text>
+            </View>
+          ) : null}
+        </>}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Feather name={showDeleted ? "trash-2" : "message-circle"} size={48} color={colors.textMuted} />
