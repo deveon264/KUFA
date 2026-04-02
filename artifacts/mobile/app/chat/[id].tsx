@@ -1628,7 +1628,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   inputContainer: {
     flex: 1,
-    backgroundColor: isDark ? "#000000" : c.surface,
+    backgroundColor: isDark ? "#1A1F1E" : c.surface,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -1830,7 +1830,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderColor: c.border,
     borderRadius: 12,
     padding: 12,
-    backgroundColor: isDark ? "#000000" : c.surface,
+    backgroundColor: isDark ? "#1A1F1E" : c.surface,
   },
   reportDescInput: {
     fontSize: 15,
