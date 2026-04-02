@@ -435,7 +435,7 @@ export default function MessagesScreen() {
         {!showDeleted ? (
           <Pressable
             onPress={() => setShowDeleted(true)}
-            style={styles.trashBtn}
+            style={isDark ? { padding: 4 } : styles.trashBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Deleted chats"
             accessibilityRole="button"
