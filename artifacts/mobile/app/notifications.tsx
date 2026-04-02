@@ -292,7 +292,10 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
       borderWidth: 1,
       borderColor: "rgba(255,255,255,0.15)",
       borderRadius: 14,
-    } : {}),
+    } : {
+      backgroundColor: "rgba(255,255,255,0.15)",
+      borderRadius: 14,
+    }),
   },
   markAllText: {
     fontSize: 13,
