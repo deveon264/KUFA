@@ -205,7 +205,7 @@ export default function NotificationsScreen() {
           {markingAll ? (
             <ActivityIndicator size="small" color={colors.white} />
           ) : (
-            <Text style={[styles.markAllText, unreadCount === 0 && { opacity: 0.4 }]}>
+            <Text style={styles.markAllText}>
               Mark all read
             </Text>
           )}
