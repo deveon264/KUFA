@@ -435,7 +435,7 @@ export default function MessagesScreen() {
         {!showDeleted ? (
           <Pressable
             onPress={() => setShowDeleted(true)}
-            style={isDark ? { padding: 4 } : styles.trashBtn}
+            style={styles.trashBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Deleted chats"
             accessibilityRole="button"
@@ -522,9 +522,13 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
-    ...(!isDark ? {
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+    } : {
       backgroundColor: "rgba(255,255,255,0.15)",
-    } : {}),
+    }),
   },
   conversationItem: {
     flexDirection: "row",
