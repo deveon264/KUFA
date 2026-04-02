@@ -42,7 +42,8 @@ export default function ListingDetailScreen() {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewerImageIndex, setViewerImageIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
-  const touchStartRef = useRef({ x: 0, y: 0 });
+  const scrollOffsetRef = useRef(0);
+  const didScrollRef = useRef(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -262,6 +263,16 @@ export default function ListingDetailScreen() {
           bounces={false}
           overScrollMode="never"
           scrollEventThrottle={16}
+          onScrollBeginDrag={(e) => {
+            scrollOffsetRef.current = e.nativeEvent.contentOffset.x;
+            didScrollRef.current = false;
+          }}
+          onScroll={(e) => {
+            const offset = e.nativeEvent.contentOffset.x;
+            if (Math.abs(offset - scrollOffsetRef.current) > 3) {
+              didScrollRef.current = true;
+            }
+          }}
           onMomentumScrollEnd={(e) => {
             const idx = Math.round(e.nativeEvent.contentOffset.x / width);
             setCurrentImage(idx);
@@ -269,24 +280,18 @@ export default function ListingDetailScreen() {
         >
           {images.length > 0 ? (
             images.map((img, i) => (
-              <View
+              <Pressable
                 key={img}
                 style={{ width, height: width * 0.8 + insets.top + webTopInset }}
-                onStartShouldSetResponder={() => true}
-                onResponderGrant={(e) => {
-                  touchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-                }}
-                onResponderRelease={(e) => {
-                  const dx = Math.abs(e.nativeEvent.pageX - touchStartRef.current.x);
-                  const dy = Math.abs(e.nativeEvent.pageY - touchStartRef.current.y);
-                  if (dx < 10 && dy < 10) {
+                onPress={() => {
+                  if (!didScrollRef.current) {
                     setViewerImageIndex(i);
                     setImageViewerVisible(true);
                   }
                 }}
               >
                 <Image source={{ uri: img }} style={[styles.sliderImage, { height: width * 0.8 + insets.top + webTopInset }]} contentFit="cover" />
-              </View>
+              </Pressable>
             ))
           ) : (
             <View style={[styles.sliderImage, styles.placeholderImage, { height: width * 0.8 + insets.top + webTopInset }]}>
