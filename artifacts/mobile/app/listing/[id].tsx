@@ -19,8 +19,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import * as FileSystem from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -185,74 +183,50 @@ export default function ListingDetailScreen() {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    const price = `N$${listing.price.toLocaleString()}`;
-    const message = [
-      `🛒 KUFA Marketplace`,
-      ``,
-      `${listing.title}`,
-      `💰 ${price}`,
-      `📍 ${listing.city}`,
-      listing.categoryName ? `📋 ${listing.categoryName}` : "",
-      listing.condition ? `✅ ${listing.condition}` : "",
-      ``,
-      listing.description ? `${listing.description.substring(0, 150)}${listing.description.length > 150 ? "..." : ""}` : "",
-      ``,
-      `Find it on KUFA — Namibia's marketplace!`,
-    ]
-      .filter(Boolean)
-      .join("\n");
 
     try {
-      const firstImage = listing.images?.[0];
-      const canShare = Platform.OS !== "web" && await Sharing.isAvailableAsync();
-      if (firstImage && canShare && typeof firstImage === "string" && FileSystem.cacheDirectory) {
-        try {
-          let fileUri = "";
-          let mimeType = "image/jpeg";
-          let ext = "jpg";
+      const domain = process.env.EXPO_PUBLIC_DOMAIN;
+      const listingUrl = domain
+        ? `https://${domain}/listing/${listing.id}`
+        : null;
 
-          if (firstImage.startsWith("data:")) {
-            const mimeMatch = firstImage.match(/^data:(image\/\w+);/);
-            if (mimeMatch) {
-              mimeType = mimeMatch[1];
-              ext = mimeType.split("/")[1] === "png" ? "png" : "jpg";
-            }
-          }
+      const price = `N$${listing.price.toLocaleString()}`;
 
-          const fileName = `kufa_listing_${listing.id}.${ext}`;
-          const cacheFile = `${FileSystem.cacheDirectory}${fileName}`;
+      if (listingUrl) {
+        const message = [
+          `${listing.title} — ${price}`,
+          `📍 ${listing.city}`,
+          ``,
+          listingUrl,
+        ].join("\n");
 
-          if (firstImage.startsWith("data:")) {
-            const base64Data = firstImage.split(",")[1];
-            if (base64Data) {
-              await FileSystem.writeAsStringAsync(cacheFile, base64Data, {
-                encoding: FileSystem.EncodingType.Base64,
-              });
-              fileUri = cacheFile;
-            }
-          } else if (firstImage.startsWith("http")) {
-            const download = await FileSystem.downloadAsync(firstImage, cacheFile);
-            if (download.status === 200) {
-              fileUri = download.uri;
-            }
-          }
+        await Share.share({
+          message,
+          url: listingUrl,
+          title: `${listing.title} — KUFA Marketplace`,
+        });
+      } else {
+        const message = [
+          `🛒 KUFA Marketplace`,
+          ``,
+          `${listing.title}`,
+          `💰 ${price}`,
+          `📍 ${listing.city}`,
+          listing.categoryName ? `📋 ${listing.categoryName}` : "",
+          listing.condition ? `✅ ${listing.condition}` : "",
+          ``,
+          listing.description ? `${listing.description.substring(0, 150)}${listing.description.length > 150 ? "..." : ""}` : "",
+          ``,
+          `Find it on KUFA — Namibia's marketplace!`,
+        ]
+          .filter(Boolean)
+          .join("\n");
 
-          if (fileUri) {
-            await Sharing.shareAsync(fileUri, {
-              mimeType,
-              dialogTitle: message,
-            });
-            return;
-          }
-        } catch (imgErr) {
-          console.warn("Image share failed, falling back to text:", imgErr);
-        }
+        await Share.share({
+          message,
+          title: `${listing.title} — KUFA`,
+        });
       }
-
-      await Share.share({
-        message,
-        title: `${listing.title} — KUFA`,
-      });
     } catch (e) {
       console.error("Share error:", e);
     }

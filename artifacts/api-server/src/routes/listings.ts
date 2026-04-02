@@ -458,4 +458,53 @@ router.delete("/listings/:id", authMiddleware, async (req: AuthRequest, res) => 
   }
 });
 
+router.get("/listings/:id/og-image", async (req, res) => {
+  try {
+    const listingId = parseInt(req.params.id);
+    if (isNaN(listingId)) {
+      res.status(400).send("Invalid listing ID");
+      return;
+    }
+
+    const [listing] = await db
+      .select({ images: listingsTable.images })
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listingId))
+      .limit(1);
+
+    if (!listing || !listing.images?.length) {
+      res.status(404).send("Image not found");
+      return;
+    }
+
+    const firstImage = listing.images[0];
+    if (typeof firstImage !== "string") {
+      res.status(404).send("Image not found");
+      return;
+    }
+
+    if (firstImage.startsWith("data:")) {
+      const matches = firstImage.match(/^data:(image\/\w+);base64,(.+)$/);
+      if (!matches) {
+        res.status(400).send("Invalid image data");
+        return;
+      }
+      const mimeType = matches[1];
+      const base64Data = matches[2];
+      const buffer = Buffer.from(base64Data, "base64");
+
+      res.set("Content-Type", mimeType);
+      res.set("Cache-Control", "public, max-age=86400");
+      res.send(buffer);
+    } else if (firstImage.startsWith("http")) {
+      res.redirect(firstImage);
+    } else {
+      res.status(404).send("Image not found");
+    }
+  } catch (error) {
+    console.error("OG image error:", error);
+    res.status(500).send("Internal server error");
+  }
+});
+
 export default router;
