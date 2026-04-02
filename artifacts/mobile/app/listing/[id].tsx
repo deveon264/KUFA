@@ -263,12 +263,8 @@ export default function ListingDetailScreen() {
           bounces={false}
           overScrollMode="never"
           scrollEventThrottle={16}
-          onTouchStart={(e) => {
-            touchStartRef.current = {
-              x: e.nativeEvent.pageX,
-              y: e.nativeEvent.pageY,
-            };
-          }}
+          scrollEnabled={images.length > 1}
+          directionalLockEnabled
           onMomentumScrollEnd={(e) => {
             const idx = Math.round(e.nativeEvent.contentOffset.x / width);
             setCurrentImage(idx);
@@ -279,6 +275,12 @@ export default function ListingDetailScreen() {
               <Pressable
                 key={img}
                 style={{ width, height: width * 0.8 + insets.top + webTopInset }}
+                onPressIn={(e: GestureResponderEvent) => {
+                  touchStartRef.current = {
+                    x: e.nativeEvent.pageX,
+                    y: e.nativeEvent.pageY,
+                  };
+                }}
                 onPress={(e: GestureResponderEvent) => {
                   const dx = Math.abs(e.nativeEvent.pageX - touchStartRef.current.x);
                   const dy = Math.abs(e.nativeEvent.pageY - touchStartRef.current.y);
