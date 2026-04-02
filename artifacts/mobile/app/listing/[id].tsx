@@ -204,9 +204,21 @@ export default function ListingDetailScreen() {
 
     try {
       const firstImage = listing.images?.[0];
-      if (firstImage && Platform.OS !== "web") {
+      const canShare = Platform.OS !== "web" && await Sharing.isAvailableAsync();
+      if (firstImage && canShare) {
         let fileUri = "";
-        const fileName = `kufa_listing_${listing.id}.jpg`;
+        let mimeType = "image/jpeg";
+        let ext = "jpg";
+
+        if (firstImage.startsWith("data:")) {
+          const mimeMatch = firstImage.match(/^data:(image\/\w+);/);
+          if (mimeMatch) {
+            mimeType = mimeMatch[1];
+            ext = mimeType.split("/")[1] === "png" ? "png" : "jpg";
+          }
+        }
+
+        const fileName = `kufa_listing_${listing.id}.${ext}`;
         const cacheFile = `${FileSystem.cacheDirectory}${fileName}`;
 
         if (firstImage.startsWith("data:")) {
@@ -226,7 +238,7 @@ export default function ListingDetailScreen() {
 
         if (fileUri) {
           await Sharing.shareAsync(fileUri, {
-            mimeType: "image/jpeg",
+            mimeType,
             dialogTitle: message,
           });
           return;
