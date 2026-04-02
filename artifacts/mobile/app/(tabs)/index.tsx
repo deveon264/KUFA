@@ -52,6 +52,10 @@ export default function HomeScreen() {
   const [cachedListings, setCachedListings] = useState<any[] | null>(null);
   const [cachedFeatured, setCachedFeatured] = useState<any[] | null>(null);
   const cacheLoaded = useRef(false);
+  const [page, setPage] = useState(1);
+  const [allListings, setAllListings] = useState<any[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   useEffect(() => {
@@ -137,7 +141,7 @@ export default function HomeScreen() {
   }, [rawCategories]);
 
   const listingsParams = useMemo(() => {
-    const params: Record<string, any> = { limit: 20, sort: "newest" };
+    const params: Record<string, any> = { limit: 20, sort: "newest", page };
     if (selectedCategory) {
       params.categoryId = selectedCategory.id;
     }
@@ -147,7 +151,7 @@ export default function HomeScreen() {
       params.sort = "distance";
     }
     return params;
-  }, [selectedCategory, userLocation]);
+  }, [selectedCategory, userLocation, page]);
 
   const { data: featuredData, refetch: refetchFeatured } = useGetListings(
     { featured: true, limit: 6 },
@@ -168,11 +172,31 @@ export default function HomeScreen() {
   const isDefaultFeed = !selectedCategory && !userLocation;
 
   useEffect(() => {
-    if (mainListings.length > 0 && isDefaultFeed) {
-      AsyncStorage.setItem("kufa_cached_listings", JSON.stringify(mainListings.slice(0, 20))).catch(() => {});
+    if (mainData?.listings && mainData.listings.length > 0) {
+      if (page === 1) {
+        setAllListings(mainData.listings);
+      } else {
+        setAllListings(prev => {
+          const existingIds = new Set(prev.map((l: any) => l.id));
+          const newItems = mainData.listings.filter((l: any) => !existingIds.has(l.id));
+          return [...prev, ...newItems];
+        });
+      }
+      setHasMore(page < (mainData.totalPages || 1));
+      setLoadingMore(false);
+    } else if (mainData && page === 1) {
+      setAllListings([]);
+      setHasMore(false);
+      setLoadingMore(false);
     }
-    if (mainListings.length > 0) setCachedListings(null);
-  }, [mainListings, isDefaultFeed]);
+  }, [mainData, page]);
+
+  useEffect(() => {
+    if (allListings.length > 0 && isDefaultFeed && page === 1) {
+      AsyncStorage.setItem("kufa_cached_listings", JSON.stringify(allListings.slice(0, 20))).catch(() => {});
+    }
+    if (allListings.length > 0) setCachedListings(null);
+  }, [allListings, isDefaultFeed, page]);
 
   useEffect(() => {
     if (featuredListings.length > 0) {
@@ -181,8 +205,8 @@ export default function HomeScreen() {
     }
   }, [featuredListings]);
 
-  const displayListings = mainListings.length > 0
-    ? mainListings
+  const displayListings = allListings.length > 0
+    ? allListings
     : (isDefaultFeed && !mainData ? (cachedListings ?? []) : []);
   const displayFeatured = featuredListings.length > 0 ? featuredListings : (cachedFeatured ?? []);
 
@@ -241,10 +265,19 @@ export default function HomeScreen() {
     if (refreshingRef.current) return;
     refreshingRef.current = true;
     setRefreshing(true);
+    setPage(1);
+    setHasMore(true);
     await Promise.all([refetchFeatured(), refetchMain()]);
     setRefreshing(false);
     refreshingRef.current = false;
   }, [refetchFeatured, refetchMain]);
+
+  const loadMore = useCallback(() => {
+    if (!loadingMore && hasMore && !loading && !isFetching) {
+      setLoadingMore(true);
+      setPage(p => p + 1);
+    }
+  }, [loadingMore, hasMore, loading, isFetching]);
 
   const handleSearch = () => {
     if (search.trim()) {
@@ -253,6 +286,9 @@ export default function HomeScreen() {
   };
 
   const handleCategorySelect = useCallback((cat: { id: number; name: string }) => {
+    setPage(1);
+    setHasMore(true);
+    setAllListings([]);
     if (selectedCategory?.id === cat.id) {
       setSelectedCategory(null);
     } else {
@@ -261,6 +297,9 @@ export default function HomeScreen() {
   }, [selectedCategory]);
 
   const clearCategory = useCallback(() => {
+    setPage(1);
+    setHasMore(true);
+    setAllListings([]);
     setSelectedCategory(null);
   }, []);
 
@@ -465,6 +504,8 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         onScroll={handleScroll}
         scrollEventThrottle={8}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -472,6 +513,13 @@ export default function HomeScreen() {
             tintColor="#F49B4D"
             colors={["#F49B4D"]}
           />
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: 20, alignItems: "center" }}>
+              <ActivityIndicator size="small" color="#F49B4D" />
+            </View>
+          ) : null
         }
         ListEmptyComponent={
           loading ? (
