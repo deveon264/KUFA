@@ -266,7 +266,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 14,
+    paddingBottom: 10,
   },
   backBtn: {
     width: 36,

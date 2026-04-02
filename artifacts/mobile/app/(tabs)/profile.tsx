@@ -95,7 +95,7 @@ export default function ProfileScreen() {
         colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={[styles.headerBar, { paddingTop: insets.top + webTopInset + 12 }]}
+        style={[styles.headerBar, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()}>
           <Feather name="arrow-left" size={24} color={colors.white} />
@@ -309,8 +309,8 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   profileHeader: {
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 20,
+    paddingTop: 8,
+    paddingBottom: 16,
     gap: 16,
   },
   avatarSection: {

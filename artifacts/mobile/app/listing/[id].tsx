@@ -591,7 +591,9 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     width: 20,
   },
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
     gap: 16,
   },
   priceRow: {

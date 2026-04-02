@@ -208,7 +208,7 @@ export default function SearchScreen() {
         colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={[styles.headerGradient, { paddingTop: insets.top + webTopInset + 12 }]}
+        style={[styles.headerGradient, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <View style={styles.headerTop}>
           <Pressable onPress={() => router.back()}>
@@ -464,7 +464,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   headerGradient: {
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
   headerTop: {
     flexDirection: "row",

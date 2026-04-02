@@ -208,7 +208,7 @@ export default function SettingsScreen() {
         colors={colors.gradient as unknown as string[]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={[styles.header, { paddingTop: insets.top + webTopInset + 14 }]}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
       >
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <Feather name="arrow-left" size={22} color={colors.white} />
@@ -516,7 +516,7 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingBottom: 10,
   },
   backButton: {
     width: 36,
