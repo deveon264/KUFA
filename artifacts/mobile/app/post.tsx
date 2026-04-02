@@ -48,8 +48,8 @@ export default function PostScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number; scale: number; offsetX: number; offsetY: number } | null>(null);
-  const [editingPendingImages, setEditingPendingImages] = useState<string[]>([]);
+  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number; scale: number; offsetX: number; offsetY: number; imgW: number; imgH: number } | null>(null);
+  const [editingPendingImages, setEditingPendingImages] = useState<{ uri: string; imgW: number; imgH: number }[]>([]);
 
   const gestureScale = useSharedValue(1);
   const gestureTransX = useSharedValue(0);
@@ -138,9 +138,10 @@ export default function PostScreen() {
     });
 
     if (!result.canceled && result.assets.length > 0) {
-      const uris = result.assets.map((a) => a.uri).slice(0, remaining);
-      setEditingPendingImages(uris.slice(1));
-      setEditingImage({ uri: uris[0], rotation: 0, scale: 1, offsetX: 0, offsetY: 0 });
+      const assets = result.assets.slice(0, remaining);
+      const pending = assets.slice(1).map((a) => ({ uri: a.uri, imgW: a.width, imgH: a.height }));
+      setEditingPendingImages(pending);
+      setEditingImage({ uri: assets[0].uri, rotation: 0, scale: 1, offsetX: 0, offsetY: 0, imgW: assets[0].width, imgH: assets[0].height });
     }
   };
 
@@ -154,6 +155,41 @@ export default function PostScreen() {
       const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
       const actions: any[] = [];
       const rot = ((editingImage.rotation % 360) + 360) % 360;
+      const { scale: userScale, offsetX, offsetY, imgW, imgH } = editingImage;
+      const areaW = PREVIEW_W;
+      const areaH = PREVIEW_H + 60;
+
+      const hasCropAdjustment = userScale !== 1 || offsetX !== 0 || offsetY !== 0;
+
+      if (hasCropAdjustment && imgW > 0 && imgH > 0) {
+        const containScale = Math.min(areaW / imgW, areaH / imgH);
+        const displayW = imgW * containScale;
+        const displayH = imgH * containScale;
+        const padX = (areaW - displayW) / 2;
+        const padY = (areaH - displayH) / 2;
+
+        const mapScreenToImg = (sx: number, sy: number) => {
+          const vx = (sx - areaW / 2 - offsetX) / userScale + areaW / 2;
+          const vy = (sy - areaH / 2 - offsetY) / userScale + areaH / 2;
+          return {
+            x: (vx - padX) / containScale,
+            y: (vy - padY) / containScale,
+          };
+        };
+
+        const topLeft = mapScreenToImg(0, 0);
+        const bottomRight = mapScreenToImg(PREVIEW_W, PREVIEW_H);
+
+        const cropX = Math.max(0, Math.round(topLeft.x));
+        const cropY = Math.max(0, Math.round(topLeft.y));
+        const cropW = Math.min(imgW - cropX, Math.round(bottomRight.x - topLeft.x));
+        const cropH = Math.min(imgH - cropY, Math.round(bottomRight.y - topLeft.y));
+
+        if (cropW > 0 && cropH > 0) {
+          actions.push({ crop: { originX: cropX, originY: cropY, width: cropW, height: cropH } });
+        }
+      }
+
       if (rot !== 0) actions.push({ rotate: rot });
       actions.push({ resize: { width: 800 } });
       const result = await manipulateAsync(editingImage.uri, actions, { compress: 0.6, format: SaveFormat.JPEG });
@@ -165,12 +201,12 @@ export default function PostScreen() {
     if (editingPendingImages.length > 0) {
       const [next, ...rest] = editingPendingImages;
       setEditingPendingImages(rest);
-      setEditingImage({ uri: next, rotation: 0, scale: 1, offsetX: 0, offsetY: 0 });
+      setEditingImage({ uri: next.uri, rotation: 0, scale: 1, offsetX: 0, offsetY: 0, imgW: next.imgW, imgH: next.imgH });
     } else {
       setEditingImage(null);
       setEditingPendingImages([]);
     }
-  }, [editingImage, editingPendingImages]);
+  }, [editingImage, editingPendingImages, PREVIEW_W, PREVIEW_H]);
 
   const goBackFromEditor = useCallback(() => {
     setEditingImage(null);
