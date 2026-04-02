@@ -73,7 +73,7 @@ function NotificationRow({
 }) {
   const colors = useColors();
   const { isDark } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const cfg = getTypeConfig(item.type, colors, isDark);
 
   return (
@@ -111,7 +111,8 @@ function NotificationRow({
 
 export default function NotificationsScreen() {
   const colors = useColors();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -251,7 +252,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const createStyles = (c: ColorPalette) => StyleSheet.create({
+const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.background,
