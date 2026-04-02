@@ -525,12 +525,20 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   clearFiltersLink: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: c.white,
+    color: "#EF4444",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 7,
     overflow: "hidden" as const,
-    backgroundColor: "#EF4444",
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+    } : {
+      backgroundColor: "rgba(255,255,255,0.2)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.5)",
+    }),
   },
   emptyContainer: {
     alignItems: "center",
