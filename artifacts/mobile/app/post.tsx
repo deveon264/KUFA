@@ -159,31 +159,52 @@ export default function PostScreen() {
       const areaW = PREVIEW_W;
       const areaH = PREVIEW_H + 60;
 
-      const hasCropAdjustment = userScale !== 1 || offsetX !== 0 || offsetY !== 0;
-
-      if (hasCropAdjustment && imgW > 0 && imgH > 0) {
+      if (imgW > 0 && imgH > 0) {
         const containScale = Math.min(areaW / imgW, areaH / imgH);
         const displayW = imgW * containScale;
         const displayH = imgH * containScale;
         const padX = (areaW - displayW) / 2;
         const padY = (areaH - displayH) / 2;
 
+        const rotRad = (rot * Math.PI) / 180;
+        const cosR = Math.cos(rotRad);
+        const sinR = Math.sin(rotRad);
+        const cx = areaW / 2;
+        const cy = areaH / 2;
+
         const mapScreenToImg = (sx: number, sy: number) => {
-          const vx = (sx - areaW / 2 - offsetX) / userScale + areaW / 2;
-          const vy = (sy - areaH / 2 - offsetY) / userScale + areaH / 2;
+          const vx = (sx - cx - offsetX) / userScale + cx;
+          const vy = (sy - cy - offsetY) / userScale + cy;
+
+          const dx = vx - cx;
+          const dy = vy - cy;
+          const urx = dx * cosR + dy * sinR + cx;
+          const ury = -dx * sinR + dy * cosR + cy;
+
           return {
-            x: (vx - padX) / containScale,
-            y: (vy - padY) / containScale,
+            x: (urx - padX) / containScale,
+            y: (ury - padY) / containScale,
           };
         };
 
-        const topLeft = mapScreenToImg(0, 0);
-        const bottomRight = mapScreenToImg(PREVIEW_W, PREVIEW_H);
+        const c0 = mapScreenToImg(0, 0);
+        const c1 = mapScreenToImg(PREVIEW_W, 0);
+        const c2 = mapScreenToImg(PREVIEW_W, PREVIEW_H);
+        const c3 = mapScreenToImg(0, PREVIEW_H);
 
-        const cropX = Math.max(0, Math.round(topLeft.x));
-        const cropY = Math.max(0, Math.round(topLeft.y));
-        const cropW = Math.min(imgW - cropX, Math.round(bottomRight.x - topLeft.x));
-        const cropH = Math.min(imgH - cropY, Math.round(bottomRight.y - topLeft.y));
+        const allX = [c0.x, c1.x, c2.x, c3.x];
+        const allY = [c0.y, c1.y, c2.y, c3.y];
+        const minX = Math.min(...allX);
+        const minY = Math.min(...allY);
+        const maxX = Math.max(...allX);
+        const maxY = Math.max(...allY);
+
+        const cropX = Math.max(0, Math.round(minX));
+        const cropY = Math.max(0, Math.round(minY));
+        const cropRight = Math.min(imgW, Math.round(maxX));
+        const cropBottom = Math.min(imgH, Math.round(maxY));
+        const cropW = cropRight - cropX;
+        const cropH = cropBottom - cropY;
 
         if (cropW > 0 && cropH > 0) {
           actions.push({ crop: { originX: cropX, originY: cropY, width: cropW, height: cropH } });
