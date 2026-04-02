@@ -296,7 +296,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
   },
   markAllText: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
     color: c.white,
   },
   listContent: {
