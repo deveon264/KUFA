@@ -281,10 +281,17 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.white,
   },
   markAllBtn: {
-    paddingHorizontal: 4,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     minWidth: 80,
-    alignItems: "flex-end",
+    alignItems: "center",
+    justifyContent: "center",
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+      borderRadius: 14,
+    } : {}),
   },
   markAllText: {
     fontSize: 13,
