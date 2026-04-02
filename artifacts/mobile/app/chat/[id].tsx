@@ -1262,13 +1262,19 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(255,255,255,0.2)",
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 5,
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+    } : {
+      backgroundColor: "rgba(255,255,255,0.2)",
+    }),
   },
   rateBtnDone: {
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: isDark ? "rgba(58,67,64,0.4)" : "rgba(255,255,255,0.1)",
     opacity: 0.8,
   },
   rateBtnText: {
