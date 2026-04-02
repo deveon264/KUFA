@@ -230,16 +230,9 @@ export default function NotificationsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="transparent"
-              colors={["transparent"]}
+              tintColor="#F49B4D"
+              colors={["#F49B4D"]}
             />
-          }
-          ListHeaderComponent={
-            refreshing ? (
-              <View style={{ paddingVertical: 12, alignItems: "center" }}>
-                <ActivityIndicator size="small" color="#F49B4D" />
-              </View>
-            ) : null
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={

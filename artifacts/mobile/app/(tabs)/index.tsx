@@ -319,11 +319,6 @@ export default function HomeScreen() {
 
   const renderScrollableContent = useCallback(() => (
     <View style={styles.headerContent}>
-      {refreshing && (
-        <View style={{ paddingVertical: 12, alignItems: "center" }}>
-          <ActivityIndicator size="small" color="#F49B4D" />
-        </View>
-      )}
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
         <CategoryGrid
@@ -516,8 +511,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="transparent"
-            colors={["transparent"]}
+            tintColor="#F49B4D"
+            colors={["#F49B4D"]}
           />
         }
         ListFooterComponent={

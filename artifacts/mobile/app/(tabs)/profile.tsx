@@ -8,7 +8,6 @@ import {
   RefreshControl,
   Platform,
   Alert,
-  ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -111,16 +110,11 @@ export default function ProfileScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="transparent"
-            colors={["transparent"]}
+            tintColor="#F49B4D"
+            colors={["#F49B4D"]}
           />
         }
       >
-      {refreshing && (
-        <View style={{ paddingVertical: 12, alignItems: "center" }}>
-          <ActivityIndicator size="small" color="#F49B4D" />
-        </View>
-      )}
       {/* Avatar & User Info */}
       <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
