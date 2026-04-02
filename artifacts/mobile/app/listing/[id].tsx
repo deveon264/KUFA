@@ -42,8 +42,7 @@ export default function ListingDetailScreen() {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewerImageIndex, setViewerImageIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
-  const scrollOffsetRef = useRef(0);
-  const didScrollRef = useRef(false);
+  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -263,15 +262,12 @@ export default function ListingDetailScreen() {
           bounces={false}
           overScrollMode="never"
           scrollEventThrottle={16}
-          onScrollBeginDrag={(e) => {
-            scrollOffsetRef.current = e.nativeEvent.contentOffset.x;
-            didScrollRef.current = false;
-          }}
-          onScroll={(e) => {
-            const offset = e.nativeEvent.contentOffset.x;
-            if (Math.abs(offset - scrollOffsetRef.current) > 3) {
-              didScrollRef.current = true;
-            }
+          onTouchStart={(e) => {
+            touchStartRef.current = {
+              x: e.nativeEvent.pageX,
+              y: e.nativeEvent.pageY,
+              time: Date.now(),
+            };
           }}
           onMomentumScrollEnd={(e) => {
             const idx = Math.round(e.nativeEvent.contentOffset.x / width);
@@ -283,8 +279,11 @@ export default function ListingDetailScreen() {
               <Pressable
                 key={img}
                 style={{ width, height: width * 0.8 + insets.top + webTopInset }}
-                onPress={() => {
-                  if (!didScrollRef.current) {
+                onPress={(e) => {
+                  const dx = Math.abs((e.nativeEvent as any).pageX - touchStartRef.current.x);
+                  const dy = Math.abs((e.nativeEvent as any).pageY - touchStartRef.current.y);
+                  const dt = Date.now() - touchStartRef.current.time;
+                  if (dx < 10 && dy < 10 && dt < 500) {
                     setViewerImageIndex(i);
                     setImageViewerVisible(true);
                   }
