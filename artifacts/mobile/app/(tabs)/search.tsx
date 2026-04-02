@@ -561,7 +561,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: isDark ? "#1a1f1e" : c.white,
+    backgroundColor: isDark ? "#000000" : c.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "80%",
