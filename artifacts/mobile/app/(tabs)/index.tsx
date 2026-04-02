@@ -93,6 +93,9 @@ export default function HomeScreen() {
 
   useEffect(() => {
     const unsubscribe = navigation.addListener("tabPress" as any, (e: any) => {
+      headerVisible.current = true;
+      Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
+
       if (isAtTop.current) {
         onRefresh();
       } else {
