@@ -96,14 +96,14 @@ export default function HomeScreen() {
       headerVisible.current = true;
       Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
 
-      if (isAtTop.current) {
-        onRefresh();
-      } else {
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      }
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      setPage(1);
+      setHasMore(true);
+      refetchFeatured();
+      refetchMain();
     });
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, refetchFeatured, refetchMain]);
 
   const handleScroll = useCallback((event: any) => {
     const currentY = event.nativeEvent.contentOffset.y;
