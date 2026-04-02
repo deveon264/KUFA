@@ -504,8 +504,8 @@ export default function PostScreen() {
                     <Animated.View
                       style={[
                         {
-                          width: PREVIEW_W * 1.4,
-                          height: (PREVIEW_H + 60) * 1.4,
+                          width: PREVIEW_W,
+                          height: PREVIEW_H + 60,
                           alignItems: "center",
                           justifyContent: "center",
                         },
@@ -515,11 +515,11 @@ export default function PostScreen() {
                       <Image
                         source={{ uri: editingImage.uri }}
                         style={{
-                          width: PREVIEW_W * 1.4,
-                          height: (PREVIEW_H + 60) * 1.4,
+                          width: PREVIEW_W,
+                          height: PREVIEW_H + 60,
                           transform: [{ rotate: `${editingImage.rotation}deg` }],
                         }}
-                        contentFit="cover"
+                        contentFit="contain"
                       />
                     </Animated.View>
                   )}
