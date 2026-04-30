@@ -68,60 +68,177 @@ import {
 } from "@/context/RealtimeContext";
 import { TypingDots } from "@/components/TypingDots";
 
-function UploadProgressBar({
+// Overlay drawn on top of a media (image / video) bubble while its bytes are
+// still streaming to the server. Mirrors the WhatsApp / iMessage pattern: a
+// dim layer with the live percentage in the middle and a small cancel
+// affordance in the corner so the user can abort before the upload finishes.
+function MediaUploadOverlay({
   progress,
-  colors,
+  onCancel,
 }: {
   progress: number;
-  colors: ColorPalette;
+  onCancel: () => void;
 }) {
-  // Clamp defensively so a slightly-out-of-range value (e.g. from a runtime
-  // that briefly reports loaded > total) can't push the bar past 100%.
   const pct = Math.max(0, Math.min(1, progress));
+  const display = Math.round(pct * 100);
   return (
     <View
-      style={uploadBarStyles.container}
+      pointerEvents="box-none"
+      style={mediaOverlayStyles.container}
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
+      accessibilityValue={{ min: 0, max: 100, now: display }}
     >
-      <View style={[uploadBarStyles.track, { backgroundColor: colors.border }]}>
-        <View
-          style={[
-            uploadBarStyles.fill,
-            { width: `${Math.round(pct * 100)}%`, backgroundColor: colors.accent },
-          ]}
-        />
+      <View style={mediaOverlayStyles.dim} pointerEvents="none" />
+      <View style={mediaOverlayStyles.center} pointerEvents="none">
+        <Text style={mediaOverlayStyles.percentText}>{display}%</Text>
       </View>
-      <Text style={[uploadBarStyles.label, { color: colors.textSecondary }]}>
-        {Math.round(pct * 100)}%
-      </Text>
+      <Pressable
+        onPress={onCancel}
+        style={mediaOverlayStyles.cancelBtn}
+        accessibilityLabel="Cancel upload"
+        accessibilityRole="button"
+        hitSlop={6}
+      >
+        <Feather name="x" size={16} color="#FFFFFF" />
+      </Pressable>
+      <View style={mediaOverlayStyles.trackWrap} pointerEvents="none">
+        <View style={mediaOverlayStyles.track}>
+          <View style={[mediaOverlayStyles.fill, { width: `${display}%` }]} />
+        </View>
+      </View>
     </View>
   );
 }
 
-const uploadBarStyles = StyleSheet.create({
+const mediaOverlayStyles = StyleSheet.create({
   container: {
-    width: "100%",
-    flexDirection: "row",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  dim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  center: {
+    flex: 1,
     alignItems: "center",
-    gap: 10,
-    marginTop: -4,
+    justifyContent: "center",
+  },
+  percentText: {
+    fontSize: 18,
+    fontFamily: "Inter_600SemiBold",
+    color: "#FFFFFF",
+  },
+  cancelBtn: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trackWrap: {
+    position: "absolute",
+    left: 8,
+    right: 8,
+    bottom: 8,
   },
   track: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.3)",
     overflow: "hidden",
   },
   fill: {
     height: "100%",
-    borderRadius: 3,
+    backgroundColor: "#FFFFFF",
+  },
+});
+
+// Inline progress shown inside a file bubble (which has no image preview to
+// overlay). A thin bar + percentage + cancel link, kept compact so the bubble
+// shape doesn't shift much when the upload finishes and the row collapses
+// back to "Tap to open".
+function FileUploadInline({
+  progress,
+  onCancel,
+  isMe,
+  colors,
+}: {
+  progress: number;
+  onCancel: () => void;
+  isMe: boolean;
+  colors: ColorPalette;
+}) {
+  const pct = Math.max(0, Math.min(1, progress));
+  const display = Math.round(pct * 100);
+  const trackBg = isMe ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.1)";
+  const fillBg = isMe ? "#FFFFFF" : colors.accent;
+  const textColor = isMe ? "rgba(255,255,255,0.9)" : colors.textSecondary;
+  return (
+    <View
+      style={fileInlineStyles.container}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: display }}
+    >
+      <View style={[fileInlineStyles.track, { backgroundColor: trackBg }]}>
+        <View
+          style={[fileInlineStyles.fill, { width: `${display}%`, backgroundColor: fillBg }]}
+        />
+      </View>
+      <View style={fileInlineStyles.row}>
+        <Text style={[fileInlineStyles.label, { color: textColor }]}>
+          Uploading… {display}%
+        </Text>
+        <Pressable
+          onPress={onCancel}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel upload"
+        >
+          <Text style={[fileInlineStyles.cancel, { color: isMe ? "#FFFFFF" : colors.accent }]}>
+            Cancel
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const fileInlineStyles = StyleSheet.create({
+  container: {
+    marginTop: 6,
+    gap: 4,
+  },
+  track: {
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 2,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   label: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "Inter_500Medium",
-    minWidth: 36,
-    textAlign: "right",
+  },
+  cancel: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
   },
 });
 
@@ -199,16 +316,19 @@ export default function ChatScreen() {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [pendingImage, setPendingImage] = useState<{ uri: string; mimeType?: string | null; fileName?: string | null } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
-  // Real-time upload progress (0-1) for the multipart photo / video / file
-  // sends. `null` means "not currently uploading" — the modal & sending
-  // banner switch into a progress UI whenever this is non-null. Mirrored on
-  // a ref because the abort handler needs the latest controller to call
-  // .abort() without re-creating the cancel callback on every render.
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [uploadKind, setUploadKind] = useState<"image" | "video" | "file" | null>(
-    null,
-  );
-  const uploadAbortRef = useRef<AbortController | null>(null);
+  // Per-message in-flight uploads, keyed by the temp message id we inserted
+  // into the chat cache. The bubble renderer uses the matching entry to draw
+  // a progress overlay + cancel button directly on top of the optimistic
+  // message, so the user never has to keep the pre-send modal pinned open
+  // waiting for the bytes to finish streaming. The AbortController is
+  // captured here so the bubble's cancel button can abort the in-flight
+  // request even after the modal that started it has been dismissed.
+  type PendingUpload = {
+    kind: "image" | "video" | "file";
+    progress: number;
+    controller: AbortController;
+  };
+  const [pendingUploads, setPendingUploads] = useState<Record<number, PendingUpload>>({});
   const [showRatingModal, setShowRatingModal] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
@@ -316,7 +436,7 @@ export default function ChatScreen() {
   // (an AbortController signal + onUploadProgress callback) that the
   // hook-level `request` channel can't provide — orval captures it once at
   // hook construction. We call the bare async functions instead and track
-  // pending / progress state locally (uploadProgress + sending).
+  // pending / progress state locally (pendingUploads keyed by temp id).
   const blockUserMutation = useBlockUser();
   const reportUserMutation = useReportUser();
   const deleteConversationMutation = useDeleteConversation();
@@ -592,59 +712,138 @@ export default function ChatScreen() {
     return name === "AbortError";
   };
 
-  const buildUploadOptions = useCallback(
-    (kind: "image" | "video" | "file"): { options: CustomFetchOptions; controller: AbortController } => {
-      const controller = new AbortController();
-      uploadAbortRef.current = controller;
-      setUploadKind(kind);
-      setUploadProgress(0);
-      const options: CustomFetchOptions = {
-        signal: controller.signal,
-        onUploadProgress: (event) => {
-          // total can be 0 when the runtime can't compute the body length
-          // — fall back to an indeterminate state by leaving progress at 0
-          // until something computable arrives. We cap to 0.99 while the
-          // upload is still in flight so the bar visibly "settles" to 100%
-          // only once the server actually responds.
-          if (event.total > 0) {
-            setUploadProgress(Math.min(0.99, event.ratio));
-          }
-        },
-      };
-      return { options, controller };
-    },
+  // Cancel an in-flight media/file upload that's currently being shown as a
+  // placeholder bubble. The actual cleanup (removing the temp message and
+  // the pendingUploads entry) lives in the upload's catch/finally so we have
+  // a single source of truth for both user-cancel and network-error paths.
+  const cancelPendingUpload = useCallback((tempId: number) => {
+    setPendingUploads((prev) => {
+      const entry = prev[tempId];
+      if (entry) entry.controller.abort();
+      return prev;
+    });
+  }, []);
+
+  // Build the per-request CustomFetchOptions that wires the AbortController
+  // signal + progress callback through the shared customFetch. Progress is
+  // capped at 0.99 while the upload is still streaming so the bar visibly
+  // "settles" to 100% only once the server actually responds.
+  const buildUploadOptionsForTemp = useCallback(
+    (tempId: number, controller: AbortController): CustomFetchOptions => ({
+      signal: controller.signal,
+      onUploadProgress: (event) => {
+        if (event.total <= 0) return;
+        const next = Math.min(0.99, event.ratio);
+        setPendingUploads((prev) => {
+          const entry = prev[tempId];
+          if (!entry) return prev;
+          // Avoid re-rendering when the same percent fires multiple times
+          // (XHR can emit progress events without the byte count moving).
+          if (Math.abs(entry.progress - next) < 0.005) return prev;
+          return { ...prev, [tempId]: { ...entry, progress: next } };
+        });
+      },
+    }),
     [],
   );
 
-  const finishUpload = useCallback(() => {
-    uploadAbortRef.current = null;
-    setUploadProgress(null);
-    setUploadKind(null);
-  }, []);
+  // Drop a temp bubble and its pending-upload entry together. Used by the
+  // cancel and error paths so the placeholder never lingers when its upload
+  // didn't produce a real message.
+  const removeTempMessage = useCallback(
+    (targetConvId: number | null, tempId: number) => {
+      if (targetConvId) {
+        queryClient.setQueryData(
+          getGetMessagesQueryKey(targetConvId),
+          (old: any) => {
+            if (!old) return old;
+            return (old as ChatMessage[]).filter((m) => m.id !== tempId);
+          },
+        );
+      }
+      setPendingUploads((prev) => {
+        if (!(tempId in prev)) return prev;
+        const next = { ...prev };
+        delete next[tempId];
+        return next;
+      });
+    },
+    [queryClient],
+  );
 
-  const cancelUpload = useCallback(() => {
-    const controller = uploadAbortRef.current;
-    if (controller) {
-      controller.abort();
-    }
-    // The send promise will resolve to an AbortError shortly after; the
-    // catch block below is responsible for clearing pendingImage / etc.
-  }, []);
+  // Swap the temp bubble for the real server message after a successful
+  // upload. We rewrite the cache in-place (instead of relying on the
+  // refetch alone) so the bubble doesn't blink out and back in between
+  // "progress overlay disappears" and "real message arrives from refetch".
+  const replaceTempMessage = useCallback(
+    (targetConvId: number, tempId: number, real: ChatMessage) => {
+      queryClient.setQueryData(
+        getGetMessagesQueryKey(targetConvId),
+        (old: any) => {
+          if (!old) return [real];
+          const list = old as ChatMessage[];
+          const idx = list.findIndex((m) => m.id === tempId);
+          if (idx === -1) {
+            // Realtime might already have inserted the real message; just
+            // strip the temp if it lingers and trust the server list.
+            return list.filter((m) => m.id !== tempId && m.id !== real.id);
+          }
+          const copy = list.slice();
+          copy[idx] = real;
+          return copy;
+        },
+      );
+      setPendingUploads((prev) => {
+        if (!(tempId in prev)) return prev;
+        const next = { ...prev };
+        delete next[tempId];
+        return next;
+      });
+    },
+    [queryClient],
+  );
 
   const confirmSendImage = useCallback(async () => {
     if (!pendingImage) return;
     const picked = pendingImage;
-    setSending(true);
-    const { options } = buildUploadOptions("image");
+    // Tear the preview modal down right away so the user is dropped back
+    // into the conversation while the bytes upload in the background. The
+    // optimistic bubble inserted below carries the live progress UI.
+    setPendingImage(null);
+    const replyId = replyingTo?.id;
+    setReplyingTo(null);
+
+    const tempId = -Date.now();
+    const controller = new AbortController();
+    const currentConvId = convId;
+    const filename = picked.fileName?.trim() || "image.jpg";
+    const mimeType = picked.mimeType?.trim() || "image/jpeg";
+
+    if (currentConvId) {
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        conversationId: currentConvId,
+        senderId: user?.id ?? 0,
+        text: "📷 Photo",
+        // The picker URI (file:// / ph:// / content://) is recognised as
+        // already-absolute by resolveImageUri and rendered directly by
+        // <Image>, so the local preview shows up instantly.
+        imageUrl: picked.uri,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+        if (!old) return [tempMsg];
+        return [...(old as ChatMessage[]), tempMsg];
+      });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+    setPendingUploads((prev) => ({
+      ...prev,
+      [tempId]: { kind: "image", progress: 0, controller },
+    }));
+
     try {
-      const currentConvId = convId;
-      // Hand the picker URI to multipart `image` so the bytes stream up
-      // exactly the way send-video / send-file already do, instead of being
-      // base64-encoded into a data URI and embedded directly in the JSON
-      // body of /messages/send (which used to bloat messages.image_url by
-      // ~33% per photo).
-      const filename = picked.fileName?.trim() || "image.jpg";
-      const mimeType = picked.mimeType?.trim() || "image/jpeg";
       const newMessage = await sendImageMessage(
         {
           image: {
@@ -656,43 +855,40 @@ export default function ChatScreen() {
           conversationId: currentConvId ? String(currentConvId) : undefined,
           receiverId: String(receiverId || ""),
           listingId: String(listingId || ""),
-          replyToId: replyingTo ? String(replyingTo.id) : undefined,
+          replyToId: replyId ? String(replyId) : undefined,
         },
-        options,
+        buildUploadOptionsForTemp(tempId, controller),
       );
 
-      // Settle the bar at 100% briefly before tearing the modal down so the
-      // transition feels deliberate instead of "send → vanish".
-      setUploadProgress(1);
-      setPendingImage(null);
       if (!currentConvId && newMessage.conversationId) {
         setConvId(newMessage.conversationId);
       }
-      setReplyingTo(null);
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       const resolvedConvId = currentConvId || newMessage.conversationId;
       if (resolvedConvId) {
+        replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
+        // Refetch in the background so any other server-side mutations
+        // (e.g. the conversation row's lastMessage* columns getting bumped)
+        // still flow through, but the bubble is already showing the real
+        // message so there's no visual blink.
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+      } else {
+        removeTempMessage(currentConvId, tempId);
       }
       // Same "first outbound chat artifact" trigger as text sends.
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
+      removeTempMessage(currentConvId, tempId);
       if (isAbortError(e)) {
-        // User-initiated cancel — drop the pending image silently. The
-        // server-side handler validates conv membership BEFORE writing to
-        // object storage, so an in-flight abort never leaves an orphan
-        // blob (the body never finishes streaming, so the upload to
-        // object storage never starts).
-        setPendingImage(null);
+        // User-initiated cancel — silent. The server-side handler validates
+        // conv membership BEFORE writing to object storage, so an in-flight
+        // abort never leaves an orphan blob (the body never finishes
+        // streaming, so the upload to object storage never starts).
       } else {
         console.error("Send image error:", e);
         Alert.alert("Error", "Failed to send image");
       }
-    } finally {
-      finishUpload();
-      setSending(false);
     }
-  }, [pendingImage, convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
+  }, [pendingImage, convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
 
   const handleCamera = useCallback(async () => {
     setShowAttachMenu(false);
@@ -762,10 +958,42 @@ export default function ChatScreen() {
   const confirmSendVideo = useCallback(async () => {
     if (!pendingVideo) return;
     const picked = pendingVideo;
-    setSending(true);
-    const { options } = buildUploadOptions("video");
+    // Drop the modal immediately and let the placeholder bubble carry the
+    // upload progress (see confirmSendImage for the rationale).
+    setPendingVideo(null);
+    const replyId = replyingTo?.id;
+    setReplyingTo(null);
+
+    const tempId = -Date.now();
+    const controller = new AbortController();
+    const currentConvId = convId;
+
+    if (currentConvId) {
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        conversationId: currentConvId,
+        senderId: user?.id ?? 0,
+        text: "🎥 Video",
+        // The bubble renderer detects videos by the trailing `#video`
+        // fragment, so tag the local picker URI with it. ChatVideoPlayer
+        // strips the fragment before resolving and the local file:// /
+        // ph:// URI plays directly via the native video view.
+        imageUrl: `${picked.uri}#video`,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+        if (!old) return [tempMsg];
+        return [...(old as ChatMessage[]), tempMsg];
+      });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+    setPendingUploads((prev) => ({
+      ...prev,
+      [tempId]: { kind: "video", progress: 0, controller },
+    }));
+
     try {
-      const currentConvId = convId;
       const newMessage = await sendVideoMessage(
         {
           video: {
@@ -776,29 +1004,28 @@ export default function ChatScreen() {
           conversationId: currentConvId ? String(currentConvId) : undefined,
           receiverId: String(receiverId || ""),
           listingId: String(listingId || ""),
-          replyToId: replyingTo ? String(replyingTo.id) : undefined,
+          replyToId: replyId ? String(replyId) : undefined,
         },
-        options,
+        buildUploadOptionsForTemp(tempId, controller),
       );
 
-      setUploadProgress(1);
-      setPendingVideo(null);
       if (!currentConvId && newMessage.conversationId) {
         setConvId(newMessage.conversationId);
       }
-      setReplyingTo(null);
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       const resolvedConvId = currentConvId || newMessage.conversationId;
       if (resolvedConvId) {
+        replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+      } else {
+        removeTempMessage(currentConvId, tempId);
       }
       // Same "first outbound chat artifact" trigger as text sends.
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
+      removeTempMessage(currentConvId, tempId);
       if (isAbortError(e)) {
-        // User-initiated cancel — clear silently. Same orphan-blob safety
-        // as the photo path (see confirmSendImage).
-        setPendingVideo(null);
+        // User-initiated cancel — silent. Same orphan-blob safety as the
+        // photo path (see confirmSendImage).
       } else {
         console.error("Send video error:", e);
         // Mirror the file-attachment path: if the API surfaced a specific
@@ -808,11 +1035,8 @@ export default function ChatScreen() {
         // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
         Alert.alert("Error", formatSendVideoErrorMessage(e));
       }
-    } finally {
-      finishUpload();
-      setSending(false);
     }
-  }, [pendingVideo, convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
+  }, [pendingVideo, convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -836,10 +1060,40 @@ export default function ChatScreen() {
           return;
         }
 
-        setSending(true);
-        const { options } = buildUploadOptions("file");
+        const replyId = replyingTo?.id;
+        setReplyingTo(null);
+
+        const tempId = -Date.now();
+        const controller = new AbortController();
+        const currentConvId = convId;
+
+        if (currentConvId) {
+          const tempMsg: ChatMessage = {
+            id: tempId,
+            conversationId: currentConvId,
+            senderId: user?.id ?? 0,
+            text: `${FILE_TEXT_PREFIX}${file.name}`,
+            // The bubble renderer keys file detection on `imageUrl` being
+            // truthy + the "📎 File: " prefix, so we stash the picker URI
+            // here. The bubble disables tap-to-open while the upload is in
+            // flight (see renderMessage) so we don't try to share a local
+            // cache file the user can't actually open yet.
+            imageUrl: file.uri,
+            replyToId: replyId ?? null,
+            createdAt: new Date().toISOString(),
+          };
+          queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+            if (!old) return [tempMsg];
+            return [...(old as ChatMessage[]), tempMsg];
+          });
+          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+        }
+        setPendingUploads((prev) => ({
+          ...prev,
+          [tempId]: { kind: "file", progress: 0, controller },
+        }));
+
         try {
-          const currentConvId = convId;
           const newMessage = await sendFileMessage(
             {
               file: {
@@ -851,26 +1105,27 @@ export default function ChatScreen() {
               conversationId: currentConvId ? String(currentConvId) : undefined,
               receiverId: String(receiverId || ""),
               listingId: String(listingId || ""),
-              replyToId: replyingTo ? String(replyingTo.id) : undefined,
+              replyToId: replyId ? String(replyId) : undefined,
             },
-            options,
+            buildUploadOptionsForTemp(tempId, controller),
           );
 
-          setUploadProgress(1);
           if (!currentConvId && newMessage.conversationId) {
             setConvId(newMessage.conversationId);
           }
-          setReplyingTo(null);
-          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
           const resolvedConvId = currentConvId || newMessage.conversationId;
           if (resolvedConvId) {
+            replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
             queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+          } else {
+            removeTempMessage(currentConvId, tempId);
           }
           // Same "first outbound chat artifact" trigger as text sends.
           void triggerContextualPrompt("firstMessage");
         } catch (e) {
+          removeTempMessage(currentConvId, tempId);
           if (isAbortError(e)) {
-            // User-initiated cancel from the sending banner — drop quietly.
+            // User-initiated cancel from the bubble — drop quietly.
           } else {
             console.error("Send file error:", e);
             // The API returns a friendly `error` string for 413 (too large)
@@ -881,16 +1136,13 @@ export default function ChatScreen() {
             const { title, message } = formatSendFileAlert(e);
             Alert.alert(title, message);
           }
-        } finally {
-          finishUpload();
-          setSending(false);
         }
       }
     } catch (e) {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
+  }, [convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
 
   // Identify file/document attachments by the marker the server prefixes
   // onto every send-file message ("📎 File: <name>"). This deliberately
@@ -1244,6 +1496,13 @@ export default function ChatScreen() {
   const renderMessage = ({ item, index }: { item: ChatMessage; index: number }) => {
     const isMe = item.senderId === user?.id;
     const showDateSeparator = shouldShowDateSeparator(index);
+    // If this bubble corresponds to an in-flight optimistic upload, the
+    // matching entry in `pendingUploads` carries its live progress (0-1)
+    // and the AbortController for the cancel button rendered on top of
+    // the bubble. The temp message id (a negative number) is the lookup
+    // key — once the real server message lands, the cache swap removes
+    // the temp row and this lookup naturally becomes undefined.
+    const pendingUpload = pendingUploads[item.id];
     const showSeenTick = isMe && item.id === lastSentMessageId && lastSentMessageRead;
     const seenTick = showSeenTick ? (
       <View style={styles.seenRow}>
@@ -1335,6 +1594,7 @@ export default function ChatScreen() {
         </View>
       );
     } else if (item.imageUrl && isVideoUrl(item.imageUrl)) {
+      const isUploadingVideo = pendingUpload?.kind === "video";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
@@ -1347,10 +1607,27 @@ export default function ChatScreen() {
               </View>
             )}
             <View style={styles.videoContainer}>
-              <ChatVideoPlayer uri={item.imageUrl} style={styles.messageVideo} />
+              {isUploadingVideo ? (
+                // Suppress the native video player while uploading: the
+                // local picker URI plays fine but the controls would race
+                // with the in-progress XHR if the user hit play. A static
+                // placeholder keeps the bubble's footprint stable so the
+                // overlay stays the same size as the eventual video.
+                <View style={[styles.messageVideo, styles.uploadingMediaPlaceholder]}>
+                  <Feather name="video" size={28} color="rgba(255,255,255,0.7)" />
+                </View>
+              ) : (
+                <ChatVideoPlayer uri={item.imageUrl} style={styles.messageVideo} />
+              )}
               <View style={styles.videoOverlayLabel}>
                 <Feather name="video" size={12} color={colors.white} />
               </View>
+              {pendingUpload && (
+                <MediaUploadOverlay
+                  progress={pendingUpload.progress}
+                  onCancel={() => cancelPendingUpload(item.id)}
+                />
+              )}
             </View>
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 8, paddingBottom: 4, paddingTop: 2 }]}>
               {formatTime(item.createdAt)}
@@ -1362,11 +1639,17 @@ export default function ChatScreen() {
       const fileName = item.text.startsWith(FILE_TEXT_PREFIX)
         ? item.text.slice(FILE_TEXT_PREFIX.length)
         : item.text;
+      const isUploadingFile = pendingUpload?.kind === "file";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage]}
-            onPress={() => openFile(item.imageUrl!, fileName)}
+            // Don't try to open the local cache file before it's been
+            // accepted by the server — `openFile` would download from a
+            // local path that may not be shareable yet, and the bubble's
+            // explicit Cancel control inside the inline progress UI is
+            // the supported way to abort.
+            onPress={isUploadingFile ? undefined : () => openFile(item.imageUrl!, fileName)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
@@ -1379,10 +1662,18 @@ export default function ChatScreen() {
                   {fileName}
                 </Text>
                 <Text style={styles.fileTapText}>
-                  Tap to open
+                  {isUploadingFile ? "Uploading…" : "Tap to open"}
                 </Text>
               </View>
             </View>
+            {isUploadingFile && (
+              <FileUploadInline
+                progress={pendingUpload!.progress}
+                onCancel={() => cancelPendingUpload(item.id)}
+                isMe={isMe}
+                colors={colors}
+              />
+            )}
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
               {formatTime(item.createdAt)}
             </Text>
@@ -1396,11 +1687,15 @@ export default function ChatScreen() {
       // are recognized by `resolveImageUri` as already-absolute and pass
       // through unchanged so old conversations keep rendering.
       const resolvedImageUri = resolveImageUri(item.imageUrl) ?? item.imageUrl;
+      const isUploadingImage = pendingUpload?.kind === "image";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
-            onPress={() => setViewingImage(resolvedImageUri)}
+            // Don't open the full-screen viewer for an image whose bytes
+            // are still in flight — the local URI works but the cancel
+            // button on the overlay is the intended interaction.
+            onPress={isUploadingImage ? undefined : () => setViewingImage(resolvedImageUri)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -1408,11 +1703,19 @@ export default function ChatScreen() {
                 {renderReplyPreview(item.replyTo, isMe)}
               </View>
             )}
-            <Image
-              source={{ uri: resolvedImageUri }}
-              style={styles.messageImage}
-              contentFit="cover"
-            />
+            <View style={styles.uploadingImageWrap}>
+              <Image
+                source={{ uri: resolvedImageUri }}
+                style={styles.messageImage}
+                contentFit="cover"
+              />
+              {pendingUpload && (
+                <MediaUploadOverlay
+                  progress={pendingUpload.progress}
+                  onCancel={() => cancelPendingUpload(item.id)}
+                />
+              )}
+            </View>
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, { paddingHorizontal: 10, paddingBottom: 6 }]}>
               {formatTime(item.createdAt)}
             </Text>
@@ -1701,41 +2004,8 @@ export default function ChatScreen() {
 
       {sending && (
         <View style={styles.sendingBar}>
-          {uploadProgress != null && uploadKind === "file" ? (
-            // For file uploads we don't show a preview modal, so the
-            // sending banner doubles as the progress UI: text % on the
-            // left, cancel button on the right, and a thin progress fill
-            // along the bottom edge so users can see real movement on
-            // slow networks.
-            <>
-              <Feather name="upload" size={14} color={colors.accent} />
-              <Text style={styles.sendingBarText}>
-                Uploading file… {Math.round(uploadProgress * 100)}%
-              </Text>
-              <Pressable
-                onPress={cancelUpload}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel upload"
-                style={styles.sendingBarCancel}
-              >
-                <Text style={styles.sendingBarCancelText}>Cancel</Text>
-              </Pressable>
-              <View style={styles.sendingBarTrack}>
-                <View
-                  style={[
-                    styles.sendingBarFill,
-                    { width: `${Math.round(uploadProgress * 100)}%` },
-                  ]}
-                />
-              </View>
-            </>
-          ) : (
-            <>
-              <ActivityIndicator size="small" color="#F49B4D" />
-              <Text style={styles.sendingBarText}>Sending...</Text>
-            </>
-          )}
+          <ActivityIndicator size="small" color="#F49B4D" />
+          <Text style={styles.sendingBarText}>Sending...</Text>
         </View>
       )}
 
@@ -1784,53 +2054,29 @@ export default function ChatScreen() {
         visible={!!pendingVideo}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          // Block dismissing the modal mid-upload via the OS back gesture
-          // — the user must hit Cancel so we abort the request cleanly.
-          if (uploadKind === "video") return;
-          setPendingVideo(null);
-        }}
+        onRequestClose={() => setPendingVideo(null)}
       >
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>
-              {uploadKind === "video" ? "Sending video…" : "Send this video?"}
-            </Text>
-            {uploadKind !== "video" && (
-              <Text style={styles.videoLimitNote}>Max 15 seconds</Text>
-            )}
+            <Text style={styles.confirmTitle}>Send this video?</Text>
+            <Text style={styles.videoLimitNote}>Max 15 seconds</Text>
             {pendingVideo && (
               <ChatVideoPlayer uri={pendingVideo.uri} style={styles.confirmVideo} />
             )}
-            {uploadKind === "video" && uploadProgress != null && (
-              <UploadProgressBar progress={uploadProgress} colors={colors} />
-            )}
             <View style={styles.confirmButtons}>
-              {uploadKind === "video" ? (
-                <Pressable
-                  style={[styles.confirmCancel, { width: "100%" }]}
-                  onPress={cancelUpload}
-                  accessibilityLabel="Cancel upload"
-                >
-                  <Text style={styles.confirmCancelText}>Cancel upload</Text>
-                </Pressable>
-              ) : (
-                <>
-                  <Pressable
-                    style={styles.confirmCancel}
-                    onPress={() => setPendingVideo(null)}
-                  >
-                    <Text style={styles.confirmCancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.confirmSend}
-                    onPress={confirmSendVideo}
-                  >
-                    <Feather name="send" size={16} color={colors.white} />
-                    <Text style={styles.confirmSendText}>Send</Text>
-                  </Pressable>
-                </>
-              )}
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={() => setPendingVideo(null)}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmSend}
+                onPress={confirmSendVideo}
+              >
+                <Feather name="send" size={16} color={colors.white} />
+                <Text style={styles.confirmSendText}>Send</Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -1840,20 +2086,11 @@ export default function ChatScreen() {
         visible={!!pendingImage}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          // See pendingVideo modal: don't allow OS back to silently
-          // dismiss while we're still streaming bytes — the in-flight
-          // upload must be aborted explicitly via the Cancel button so
-          // the AbortController fires.
-          if (uploadKind === "image") return;
-          setPendingImage(null);
-        }}
+        onRequestClose={() => setPendingImage(null)}
       >
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>
-              {uploadKind === "image" ? "Sending photo…" : "Send this photo?"}
-            </Text>
+            <Text style={styles.confirmTitle}>Send this photo?</Text>
             {pendingImage && (
               <Image
                 source={{ uri: pendingImage.uri }}
@@ -1861,35 +2098,20 @@ export default function ChatScreen() {
                 contentFit="cover"
               />
             )}
-            {uploadKind === "image" && uploadProgress != null && (
-              <UploadProgressBar progress={uploadProgress} colors={colors} />
-            )}
             <View style={styles.confirmButtons}>
-              {uploadKind === "image" ? (
-                <Pressable
-                  style={[styles.confirmCancel, { width: "100%" }]}
-                  onPress={cancelUpload}
-                  accessibilityLabel="Cancel upload"
-                >
-                  <Text style={styles.confirmCancelText}>Cancel upload</Text>
-                </Pressable>
-              ) : (
-                <>
-                  <Pressable
-                    style={styles.confirmCancel}
-                    onPress={() => setPendingImage(null)}
-                  >
-                    <Text style={styles.confirmCancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.confirmSend}
-                    onPress={confirmSendImage}
-                  >
-                    <Feather name="send" size={16} color={colors.white} />
-                    <Text style={styles.confirmSendText}>Send</Text>
-                  </Pressable>
-                </>
-              )}
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={() => setPendingImage(null)}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmSend}
+                onPress={confirmSendImage}
+              >
+                <Feather name="send" size={16} color={colors.white} />
+                <Text style={styles.confirmSendText}>Send</Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -2043,6 +2265,16 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 14,
+  },
+  uploadingImageWrap: {
+    width: 200,
+    height: 200,
+    position: "relative",
+  },
+  uploadingMediaPlaceholder: {
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   videoContainer: {
     position: "relative",
@@ -2312,34 +2544,11 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     backgroundColor: c.accentMuted,
     borderTopWidth: 1,
     borderTopColor: c.border,
-    position: "relative",
   },
   sendingBarText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: c.accent,
-  },
-  sendingBarCancel: {
-    marginLeft: "auto",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  sendingBarCancelText: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-    color: c.accent,
-  },
-  sendingBarTrack: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 3,
-    backgroundColor: "rgba(0,0,0,0.06)",
-  },
-  sendingBarFill: {
-    height: "100%",
-    backgroundColor: c.accent,
   },
   inputBar: {
     flexDirection: "row",
