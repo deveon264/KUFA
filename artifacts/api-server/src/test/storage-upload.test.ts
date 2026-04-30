@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import { Readable } from "node:stream";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
 // The image upload routes (`POST /api/listings/upload-image` and
 // `POST /api/users/me/profile-photo`) and the public serve route
@@ -447,6 +450,617 @@ describe("EXIF / GPS metadata is stripped from uploads", () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// PNG: eXIf + iTXt chunks must be dropped
+// ---------------------------------------------------------------------------
+//
+// PNG embeds GPS-bearing metadata in two distinct places: the binary `eXIf`
+// chunk (a TIFF blob just like JPEG's APP1) and the textual `iTXt` chunk
+// (where Adobe's XMP packets land, often containing exif:GPSLatitude /
+// exif:GPSLongitude). The PNG path in `imageMetadata.ts` walks the chunk
+// stream and drops both — this test wires that contract end-to-end through
+// the upload route.
+function buildPngWithExifAndItxt() {
+  const SIGNATURE = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  ]);
+
+  // Build a chunk: 4-byte big-endian length (data only) + 4-byte ASCII type
+  // + data + 4-byte CRC. The stripper does not validate CRCs, so a zero
+  // placeholder is fine.
+  function chunk(type: string, data: Buffer): Buffer {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    return Buffer.concat([
+      len,
+      Buffer.from(type, "ascii"),
+      data,
+      Buffer.from([0x00, 0x00, 0x00, 0x00]),
+    ]);
+  }
+
+  // IHDR: 1x1, 8-bit grayscale. Required so the file looks like a PNG to
+  // any chunk-walker, even though we never decode the pixels.
+  const ihdrData = Buffer.from([
+    0x00, 0x00, 0x00, 0x01, // width
+    0x00, 0x00, 0x00, 0x01, // height
+    0x08, // bit depth
+    0x00, // color type (grayscale)
+    0x00, // compression
+    0x00, // filter
+    0x00, // interlace
+  ]);
+
+  // eXIf payload: a TIFF (little-endian) with a GPS IFD whose values use
+  // the same recognisable byte patterns as the JPEG fixture, so the
+  // assertions below can pin down whether the bytes survived.
+  const exifGpsPayload = Buffer.from([
+    // TIFF header (LE), IFD0 at offset 8
+    0x49, 0x49, 0x2a, 0x00,
+    0x08, 0x00, 0x00, 0x00,
+    // IFD0: 1 entry (GPSInfo pointer = 0x8825) -> offset 0x1a (26)
+    0x01, 0x00,
+    0x25, 0x88, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, // next IFD = 0
+    // GPS IFD: 1 entry, GPSLatitude (RATIONAL[3]) -> data at offset 0x2c (44)
+    0x01, 0x00,
+    0x02, 0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, // next IFD = 0
+    // GPSLatitude rationals: 37/1, 25/1, 2043/100. The seconds numerator
+    // (2043 = 0x07FB, little-endian -> FB 07 00 00) is what we sniff for.
+    0x25, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0xfb, 0x07, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
+  ]);
+
+  // iTXt payload: keyword "XML:com.adobe.xmp" (uncompressed) carrying a
+  // tiny XMP packet with a GPS coordinate string. The marker substring
+  // "GPSLatitude>37.4" is what we sniff for after upload.
+  const itxtData = Buffer.concat([
+    Buffer.from("XML:com.adobe.xmp\0", "ascii"),
+    Buffer.from([0x00, 0x00]), // compression flag = 0, compression method = 0
+    Buffer.from("\0", "ascii"), // language tag (empty)
+    Buffer.from("\0", "ascii"), // translated keyword (empty)
+    Buffer.from(
+      '<x:xmpmeta xmlns:exif="http://ns.adobe.com/exif/1.0/">' +
+        "<exif:GPSLatitude>37.4</exif:GPSLatitude>" +
+        "<exif:GPSLongitude>-122.1</exif:GPSLongitude>" +
+        "</x:xmpmeta>",
+      "utf8",
+    ),
+  ]);
+
+  // Minimal IDAT — bytes are arbitrary because the test never decodes
+  // the pixels. Chosen so it does not coincidentally contain any of the
+  // GPS marker byte sequences we look for below.
+  const idatData = Buffer.from([
+    0x78, 0x9c, 0x63, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01,
+  ]);
+
+  return Buffer.concat([
+    SIGNATURE,
+    chunk("IHDR", ihdrData),
+    chunk("eXIf", exifGpsPayload),
+    chunk("iTXt", itxtData),
+    chunk("IDAT", idatData),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+describe("EXIF / GPS metadata is stripped from PNG uploads", () => {
+  it("drops both the eXIf chunk and the iTXt (XMP) chunk from a listing image", async () => {
+    const user = await createUser("PngExifUploader");
+
+    const pngWithMetadata = buildPngWithExifAndItxt();
+
+    // Sanity-check the fixture: if the GPS markers / chunk type bytes are
+    // not present in the upload, the post-upload assertions are trivially
+    // true and the test proves nothing.
+    expect(pngWithMetadata.includes(Buffer.from("eXIf", "ascii"))).toBe(true);
+    expect(pngWithMetadata.includes(Buffer.from("iTXt", "ascii"))).toBe(true);
+    expect(
+      pngWithMetadata.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+    expect(pngWithMetadata.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      true,
+    );
+    expect(pngWithMetadata.includes(Buffer.from("GPSLatitude", "ascii"))).toBe(
+      true,
+    );
+    expect(pngWithMetadata.includes(Buffer.from("XML:com.adobe.xmp", "ascii"))).toBe(
+      true,
+    );
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", pngWithMetadata, {
+        filename: "vacation.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/png");
+
+    // Still a valid PNG (signature preserved, IEND chunk preserved).
+    expect(
+      stored.buffer.slice(0, 8).equals(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      ),
+    ).toBe(true);
+    expect(stored.buffer.includes(Buffer.from("IEND", "ascii"))).toBe(true);
+
+    // Both metadata chunks must be gone — checking the raw 4-byte type
+    // strings is sufficient because they are not present in the IDAT
+    // payload of our minimal fixture.
+    expect(stored.buffer.includes(Buffer.from("eXIf", "ascii"))).toBe(false);
+    expect(stored.buffer.includes(Buffer.from("iTXt", "ascii"))).toBe(false);
+
+    // And the GPS payload bytes themselves — both the binary EXIF
+    // markers and the XMP text — must not survive anywhere in the stored
+    // bytes.
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from("GPSLatitude", "ascii"))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from("XML:com.adobe.xmp", "ascii"))).toBe(
+      false,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// HEIC: GPS bytes inside the EXIF item must be zeroed
+// ---------------------------------------------------------------------------
+//
+// HEIC stores EXIF as an "item" referenced from the meta box: an `infe`
+// entry inside `iinf` declares the item type ("Exif"), and a matching
+// entry inside `iloc` points at the byte range living in `mdat`. The
+// stripper zeroes those bytes in place rather than rewriting the offset
+// tables, so the assertion is "the GPS bytes that used to be in `mdat`
+// are now zero" — which is exactly what shoppers downloading the photo
+// would (not) see.
+function buildHeicWithGpsExif(): {
+  buffer: Buffer;
+  exifOffset: number;
+  exifLength: number;
+} {
+  // ftyp box: size=16, type=ftyp, major_brand=heic, minor_version=0.
+  // `sniffImageMimeType` only inspects bytes 4..12, so this minimum
+  // structure is enough to be accepted as image/heic by the route.
+  const ftyp = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x10]), // size = 16
+    Buffer.from("ftyp", "ascii"),
+    Buffer.from("heic", "ascii"), // major brand
+    Buffer.from([0x00, 0x00, 0x00, 0x00]), // minor version
+  ]);
+
+  // EXIF payload that will live inside `mdat`.
+  // Per HEIF, an Exif item starts with a 4-byte big-endian
+  // `exif_tiff_header_offset`, followed by the TIFF blob itself. The
+  // stripper zeroes the entire extent (header + TIFF), but the contract
+  // we care about is "the GPS bytes are gone" — so the recognisable
+  // markers below land inside the TIFF region.
+  const exifPayload = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x00]), // exif_tiff_header_offset = 0
+    // TIFF header (LE), IFD0 at offset 8.
+    Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]),
+    // IFD0: 1 entry (GPSInfo pointer = 0x8825) -> offset 26.
+    Buffer.from([
+      0x01, 0x00,
+      0x25, 0x88, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00,
+    ]),
+    // GPS IFD: 1 entry, GPSLatitude (RATIONAL[3]) -> data at offset 44.
+    Buffer.from([
+      0x01, 0x00,
+      0x02, 0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00,
+    ]),
+    // GPSLatitude rationals: 37/1, 25/1, 2043/100 — same seconds numerator
+    // (0xFB 0x07) as the JPEG fixture so the assertions read identically.
+    Buffer.from([
+      0x25, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+      0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+      0xfb, 0x07, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
+    ]),
+  ]);
+
+  // infe box describing item_id=1, item_type="Exif".
+  const infeBody = Buffer.concat([
+    Buffer.from([0x02, 0x00, 0x00, 0x00]), // version=2, flags=0
+    Buffer.from([0x00, 0x01]), // item_id = 1
+    Buffer.from([0x00, 0x00]), // item_protection_index = 0
+    Buffer.from("Exif", "ascii"), // item_type
+    Buffer.from([0x00]), // item_name = "" (null-terminated)
+  ]);
+  const infe = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + infeBody.length, 0);
+      return sz;
+    })(),
+    Buffer.from("infe", "ascii"),
+    infeBody,
+  ]);
+
+  // iinf box wrapping the single infe child. Version 0 means count is
+  // a 16-bit field.
+  const iinfBody = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x00]), // version=0, flags=0
+    Buffer.from([0x00, 0x01]), // entry_count = 1
+    infe,
+  ]);
+  const iinf = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + iinfBody.length, 0);
+      return sz;
+    })(),
+    Buffer.from("iinf", "ascii"),
+    iinfBody,
+  ]);
+
+  // iloc body: version=0, offsetSize=4, lengthSize=4, baseOffsetSize=0,
+  // 1 item, 1 extent. We patch the extent_offset / extent_length in a
+  // moment once we know the absolute file position of the EXIF payload.
+  const ilocBody = Buffer.alloc(4 + 2 + 2 + 2 + 2 + 2 + 4 + 4);
+  ilocBody.writeUInt32BE(0x00000000, 0); // version=0, flags=0
+  ilocBody.writeUInt8(0x44, 4); // offsetSize=4 (high), lengthSize=4 (low)
+  ilocBody.writeUInt8(0x00, 5); // baseOffsetSize=0, reserved=0
+  ilocBody.writeUInt16BE(1, 6); // item_count = 1
+  ilocBody.writeUInt16BE(1, 8); // item_id = 1
+  ilocBody.writeUInt16BE(0, 10); // data_reference_index = 0
+  // baseOffset is zero-width because baseOffsetSize=0, so extentCount is next.
+  ilocBody.writeUInt16BE(1, 12); // extent_count = 1
+  // extent_offset @14 and extent_length @18 are filled in below.
+  const iloc = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + ilocBody.length, 0);
+      return sz;
+    })(),
+    Buffer.from("iloc", "ascii"),
+    ilocBody,
+  ]);
+
+  // meta box: 4-byte version+flags header, then iinf and iloc children.
+  const metaBody = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x00]), // version+flags
+    iinf,
+    iloc,
+  ]);
+  const meta = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + metaBody.length, 0);
+      return sz;
+    })(),
+    Buffer.from("meta", "ascii"),
+    metaBody,
+  ]);
+
+  // mdat box: header + EXIF payload.
+  const mdat = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + exifPayload.length, 0);
+      return sz;
+    })(),
+    Buffer.from("mdat", "ascii"),
+    exifPayload,
+  ]);
+
+  // Compute the absolute file offset where the EXIF payload bytes begin
+  // (i.e. just past the mdat header), then patch it into the iloc extent
+  // so the stripper can find them.
+  const exifAbsoluteOffset = ftyp.length + meta.length + 8;
+  const ilocExtentOffsetWithinIloc =
+    8 /* header */ + 4 /* version+flags */ + 1 + 1 + 2 + 2 + 2 + 2;
+  iloc.writeUInt32BE(exifAbsoluteOffset, ilocExtentOffsetWithinIloc);
+  iloc.writeUInt32BE(exifPayload.length, ilocExtentOffsetWithinIloc + 4);
+
+  // The iloc inside `meta` is a copy. Rebuild meta and the file with the
+  // patched iloc so the on-wire bytes are consistent.
+  const metaBodyPatched = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x00]),
+    iinf,
+    iloc,
+  ]);
+  const metaPatched = Buffer.concat([
+    (() => {
+      const sz = Buffer.alloc(4);
+      sz.writeUInt32BE(8 + metaBodyPatched.length, 0);
+      return sz;
+    })(),
+    Buffer.from("meta", "ascii"),
+    metaBodyPatched,
+  ]);
+
+  const buffer = Buffer.concat([ftyp, metaPatched, mdat]);
+
+  return {
+    buffer,
+    exifOffset: exifAbsoluteOffset,
+    exifLength: exifPayload.length,
+  };
+}
+
+describe("EXIF / GPS metadata is stripped from HEIC uploads", () => {
+  it("zeroes the GPS bytes inside the HEIC EXIF item for a listing image", async () => {
+    const user = await createUser("HeicExifUploader");
+
+    const { buffer: heicWithGps, exifOffset, exifLength } =
+      buildHeicWithGpsExif();
+
+    // Sanity-check the fixture: the GPS markers and a non-zero EXIF item
+    // payload must actually be present in the upload bytes, otherwise the
+    // post-upload assertions prove nothing.
+    expect(
+      heicWithGps.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+    expect(heicWithGps.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      true,
+    );
+    const exifSliceBefore = heicWithGps.slice(exifOffset, exifOffset + exifLength);
+    expect(exifSliceBefore.some((b) => b !== 0)).toBe(true);
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", heicWithGps, {
+        filename: "vacation.heic",
+        contentType: "image/heic",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/heic");
+
+    // The file is the same length as the upload (the HEIC stripper zeroes
+    // bytes in place rather than rewriting offsets), so the EXIF item
+    // sits at the same absolute offset.
+    expect(stored.buffer.length).toBe(heicWithGps.length);
+
+    // The entire EXIF extent must be zeroed.
+    const exifSliceAfter = stored.buffer.slice(exifOffset, exifOffset + exifLength);
+    expect(exifSliceAfter.every((b) => b === 0)).toBe(true);
+
+    // And those GPS marker bytes must not appear anywhere else in the
+    // file either — if the stripper missed the extent and re-emitted the
+    // payload elsewhere, this would fail.
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      false,
+    );
+
+    // Container is still recognisably HEIC (ftyp box and heic brand at
+    // their original offsets).
+    expect(stored.buffer.slice(4, 8).toString("ascii")).toBe("ftyp");
+    expect(stored.buffer.slice(8, 12).toString("ascii")).toBe("heic");
+  });
+
+  it("zeroes the EXIF item bytes inside a real-world HEIC produced by libheif", async () => {
+    // The synthetic HEIC above only exercises the bare-minimum container
+    // shape (ftyp + meta{iinf,iloc} + mdat). Real photos carry a much
+    // richer meta box — `hdlr`, `pitm`, `iprp`/`ipco`, `ipma`, `iref` —
+    // and a multi-item iloc that mixes the picture and the EXIF item.
+    // This fixture is a 652-byte HEIC produced by libheif (via
+    // ImageMagick) from a JPEG with embedded GPS EXIF, so the on-disk
+    // structure is what an iPhone-style upload would actually look like.
+    // Provenance: see `fixtures/README.md`.
+    const fixturePath = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "fixtures",
+      "sample-with-gps.heic",
+    );
+    const realHeic = readFileSync(fixturePath);
+
+    // Sanity-check the fixture: brand, EXIF marker presence, and the
+    // recognisable GPS bytes must all be there before we upload.
+    expect(realHeic.slice(4, 8).toString("ascii")).toBe("ftyp");
+    expect(realHeic.slice(8, 12).toString("ascii")).toBe("heic");
+    expect(realHeic.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(true);
+    expect(realHeic.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(true);
+    expect(realHeic.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(true);
+
+    // Read the EXIF item's byte range out of the HEIC's iloc table so
+    // the test pins the contract "those exact bytes are zero after
+    // upload" rather than relying on hard-coded offsets that would
+    // silently rot if the fixture is ever regenerated.
+    const exifExtent = readExifExtentFromHeic(realHeic);
+    expect(exifExtent).not.toBeNull();
+    const { absoluteOffset, length } = exifExtent!;
+    const exifSliceBefore = realHeic.slice(
+      absoluteOffset,
+      absoluteOffset + length,
+    );
+    expect(exifSliceBefore.some((b) => b !== 0)).toBe(true);
+    expect(
+      exifSliceBefore.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+
+    const user = await createUser("HeicRealWorldUploader");
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", realHeic, {
+        filename: "iphone-photo.heic",
+        contentType: "image/heic",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/heic");
+
+    // The HEIC stripper zeroes bytes in place rather than rewriting
+    // offsets, so the file length and the EXIF extent's absolute
+    // position are unchanged — and the entire extent must now be zero.
+    expect(stored.buffer.length).toBe(realHeic.length);
+    const exifSliceAfter = stored.buffer.slice(
+      absoluteOffset,
+      absoluteOffset + length,
+    );
+    expect(exifSliceAfter.every((b) => b === 0)).toBe(true);
+
+    // The recognisable GPS marker bytes must not appear anywhere else
+    // in the stored file either — these are PII and would otherwise
+    // re-leak the seller's coordinates to anyone who downloads the
+    // photo.
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      false,
+    );
+
+    // The actual EXIF block (TIFF magic "II*\0" or "MM\0*") inside the
+    // EXIF item payload must be gone, which is the meaningful PII test.
+    // Note: we deliberately do NOT assert that the literal "Exif"
+    // identifier is gone — the stripper preserves the `infe` entry in
+    // `iinf` (which contains the 4-byte item_type "Exif" as a label) so
+    // the container stays structurally valid, and only zeroes the
+    // payload bytes that actually carry GPS / camera data.
+    expect(stored.buffer.includes(Buffer.from([0x49, 0x49, 0x2a, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0x4d, 0x4d, 0x00, 0x2a]))).toBe(
+      false,
+    );
+
+    // ftyp + heic brand still present, so the container is still
+    // structurally a HEIC — just one whose EXIF item decodes to zeros.
+    expect(stored.buffer.slice(4, 8).toString("ascii")).toBe("ftyp");
+    expect(stored.buffer.slice(8, 12).toString("ascii")).toBe("heic");
+  });
+});
+
+// Helper for the real-world HEIC test above: walk the HEIC's box tree
+// to find the absolute file byte range of the `Exif` item declared in
+// the meta/iinf/iloc tables. Mirrors the logic in
+// `imageMetadata.ts#stripHeic` so the test reads the same offsets the
+// stripper would zero.
+function readExifExtentFromHeic(
+  buf: Buffer,
+): { absoluteOffset: number; length: number } | null {
+  function readBoxes(start: number, end: number) {
+    const boxes: { type: string; start: number; headerEnd: number; end: number }[] =
+      [];
+    let i = start;
+    while (i + 8 <= end) {
+      let size = buf.readUInt32BE(i);
+      const type = buf.slice(i + 4, i + 8).toString("ascii");
+      let headerEnd = i + 8;
+      if (size === 1) {
+        const hi = buf.readUInt32BE(i + 8);
+        const lo = buf.readUInt32BE(i + 12);
+        size = hi * 0x100000000 + lo;
+        headerEnd = i + 16;
+      } else if (size === 0) {
+        size = end - i;
+      }
+      boxes.push({ type, start: i, headerEnd, end: i + size });
+      i += size;
+    }
+    return boxes;
+  }
+
+  function readUInt(off: number, sz: number): number {
+    if (sz === 0) return 0;
+    if (sz === 1) return buf.readUInt8(off);
+    if (sz === 2) return buf.readUInt16BE(off);
+    if (sz === 4) return buf.readUInt32BE(off);
+    if (sz === 8) {
+      return buf.readUInt32BE(off) * 0x100000000 + buf.readUInt32BE(off + 4);
+    }
+    return 0;
+  }
+
+  const top = readBoxes(0, buf.length);
+  const meta = top.find((b) => b.type === "meta");
+  if (!meta) return null;
+
+  const metaChildren = readBoxes(meta.headerEnd + 4, meta.end);
+  const iinf = metaChildren.find((b) => b.type === "iinf");
+  const iloc = metaChildren.find((b) => b.type === "iloc");
+  if (!iinf || !iloc) return null;
+
+  // Find the item_id whose item_type is "Exif" inside iinf.
+  let p = iinf.headerEnd;
+  const fullVersion = buf[p];
+  p += 4;
+  if (fullVersion === 0) p += 2;
+  else p += 4;
+  const infes = readBoxes(p, iinf.end);
+  let exifItemId: number | null = null;
+  for (const child of infes) {
+    if (child.type !== "infe") continue;
+    let q = child.headerEnd;
+    const v = buf[q];
+    q += 4;
+    if (v < 2) continue;
+    const id = v === 2 ? buf.readUInt16BE(q) : buf.readUInt32BE(q);
+    q += v === 2 ? 2 : 4;
+    q += 2;
+    const itemType = buf.slice(q, q + 4).toString("ascii");
+    if (itemType === "Exif") {
+      exifItemId = id;
+      break;
+    }
+  }
+  if (exifItemId == null) return null;
+
+  // Walk iloc to find the matching item_id and its first extent.
+  let q = iloc.headerEnd;
+  const ver = buf[q];
+  q += 4;
+  const sizeNibble = buf[q];
+  const size2 = buf[q + 1];
+  const offsetSize = (sizeNibble >> 4) & 0x0f;
+  const lengthSize = sizeNibble & 0x0f;
+  const baseOffsetSize = (size2 >> 4) & 0x0f;
+  const indexSize = ver >= 1 ? size2 & 0x0f : 0;
+  q += 2;
+  const itemCount = ver < 2 ? buf.readUInt16BE(q) : buf.readUInt32BE(q);
+  q += ver < 2 ? 2 : 4;
+
+  for (let it = 0; it < itemCount; it++) {
+    const itemId = ver < 2 ? buf.readUInt16BE(q) : buf.readUInt32BE(q);
+    q += ver < 2 ? 2 : 4;
+    if (ver >= 1) q += 2;
+    q += 2;
+    const baseOffset = readUInt(q, baseOffsetSize);
+    q += baseOffsetSize;
+    const extentCount = buf.readUInt16BE(q);
+    q += 2;
+    for (let e = 0; e < extentCount; e++) {
+      if (ver >= 1) q += indexSize;
+      const extOffset = readUInt(q, offsetSize);
+      q += offsetSize;
+      const extLength = readUInt(q, lengthSize);
+      q += lengthSize;
+      if (itemId === exifItemId) {
+        return { absoluteOffset: baseOffset + extOffset, length: extLength };
+      }
+    }
+  }
+  return null;
+}
 
 describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", () => {
   it("serves back the same bytes and content-type that the listing-image upload returned", async () => {
