@@ -14,6 +14,7 @@ import {
 import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
 import { recomputeSellerRating } from "./lib/seller-rating";
 import { sendPushesForNotifications } from "./routes/notifications";
+import { getUserIdsWithPushTokens } from "./lib/push";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -126,10 +127,22 @@ async function sendRecommendations() {
 
   const alreadyNotified = new Set(recentNotifications.map((r) => r.userId));
 
+  // Recommendations are a push-only campaign: writing an in-app row for a
+  // user with no registered device just creates a notification they will
+  // (statistically) never see. Pre-filter the candidate set against the
+  // push_tokens table so the insert below — and `sendPushesForNotifications`
+  // afterwards — only touch users who can actually receive a push.
+  const usersWithPush = await getUserIdsWithPushTokens(userIds);
+  let skippedNoToken = 0;
+
   const toInsert: ScheduledNotification[] = [];
 
   for (const [userId, categories] of interestMap) {
     if (alreadyNotified.has(userId)) continue;
+    if (!usersWithPush.has(userId)) {
+      skippedNoToken += 1;
+      continue;
+    }
 
     const matchedListings = newListings.filter(
       (l) => categories.has(l.categoryId) && l.userId !== userId,
@@ -164,7 +177,9 @@ async function sendRecommendations() {
     await sendPushesForNotifications(toInsert);
   }
 
-  console.log(`[Scheduler] Sent ${toInsert.length} recommendation notifications`);
+  console.log(
+    `[Scheduler] Sent ${toInsert.length} recommendation notifications (skipped ${skippedNoToken} user(s) with no push tokens)`,
+  );
 }
 
 async function sendSafetyReminders() {
@@ -192,10 +207,20 @@ async function sendSafetyReminders() {
 
   const alreadyNotified = new Set(recentSafety.map((r) => r.userId));
 
+  // Safety reminders are a push-only campaign (same reasoning as
+  // recommendations). Skip users who can't receive a push so we don't
+  // bloat the notifications table with rows nobody will ever see.
+  const usersWithPush = await getUserIdsWithPushTokens(userIds);
+  let skippedNoToken = 0;
+
   const toInsert: ScheduledNotification[] = [];
 
   for (const user of activeUsers) {
     if (alreadyNotified.has(user.id)) continue;
+    if (!usersWithPush.has(user.id)) {
+      skippedNoToken += 1;
+      continue;
+    }
 
     const tipIndex = Math.floor(Math.random() * SAFETY_TIPS.length);
     const tip = SAFETY_TIPS[tipIndex];
@@ -213,7 +238,9 @@ async function sendSafetyReminders() {
     await sendPushesForNotifications(toInsert);
   }
 
-  console.log(`[Scheduler] Sent ${toInsert.length} safety reminders`);
+  console.log(
+    `[Scheduler] Sent ${toInsert.length} safety reminders (skipped ${skippedNoToken} user(s) with no push tokens)`,
+  );
 }
 
 async function runScheduledTasks() {

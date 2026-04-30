@@ -263,3 +263,22 @@ export async function getRecipientTokensForUsers(
     .where(inArray(pushTokensTable.userId, userIds));
   return rows;
 }
+
+/**
+ * Return the subset of `userIds` that have at least one registered push
+ * device. Cheaper than `getRecipientTokensForUsers` when the caller only
+ * needs to filter (not enumerate) recipients — used by the scheduler to
+ * skip writing in-app notification rows for push-only campaigns
+ * (recommendations, safety reminders) when nobody on the other end can
+ * receive a push anyway.
+ */
+export async function getUserIdsWithPushTokens(
+  userIds: number[],
+): Promise<Set<number>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ userId: pushTokensTable.userId })
+    .from(pushTokensTable)
+    .where(inArray(pushTokensTable.userId, userIds));
+  return new Set(rows.map((r) => r.userId));
+}
