@@ -154,8 +154,10 @@ export default function ProfileScreen() {
         <View style={styles.statsRow}>
           <View style={styles.stat}>
             <Text style={styles.statValue}>
-              {(user.reviewCount ?? 0) > 0 && typeof user.rating === "number"
-                ? user.rating.toFixed(1)
+              {(user.reviewCount ?? 0) > 0
+                ? typeof user.rating === "number"
+                  ? user.rating.toFixed(1)
+                  : "—"
                 : "N/A"}
             </Text>
             <Text style={styles.statLabel}>
