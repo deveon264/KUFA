@@ -32,6 +32,7 @@ import { useNotificationPermission } from "@/context/NotificationPermissionConte
 import { PUSH_TOKEN_STORAGE_KEY } from "@/lib/pushNotifications";
 import { TimePickerModal } from "@/components/TimePickerModal";
 import type { ColorPalette } from "@/constants/colors";
+import { useNotificationPreferenceDeepLink } from "@/lib/useNotificationPreferenceDeepLink";
 
 function getDeviceTimezone(): string {
   try {
@@ -76,16 +77,6 @@ export default function NotificationPreferencesScreen() {
   // of how much padding/intro/banner sits above the list.
   const rowYsRef = useRef<Record<string, number>>({});
   const listYRef = useRef(0);
-  const [highlightedCategory, setHighlightedCategory] = useState<string | null>(
-    null,
-  );
-  // Don't re-scroll on every render — only the first time we receive a fresh
-  // deep-link target while the data is loaded. The flag resets when the
-  // target changes so the user can navigate back to a different category.
-  const handledTargetRef = useRef<string | null>(null);
-  useEffect(() => {
-    handledTargetRef.current = null;
-  }, [targetCategory]);
 
   const {
     status: notifStatus,
@@ -263,38 +254,26 @@ export default function NotificationPreferencesScreen() {
   const osUndetermined = notifStatus === "undetermined";
   const noDevice = tokenChecked && !isLoading && !deviceRegistered;
 
-  // When a deep-link target arrives and the data has finished loading, give
-  // layout one frame to settle (so onLayout has populated `rowYsRef`), then
-  // scroll the matching row into view and highlight it briefly. The 2-second
-  // highlight is long enough to draw the eye but short enough to fade before
-  // the user starts interacting.
-  useEffect(() => {
-    if (!targetCategory || !data) return;
-    if (handledTargetRef.current === targetCategory) return;
-    const knownIds = new Set(data.categories.map((c) => c.id));
-    if (!knownIds.has(targetCategory)) return;
-    handledTargetRef.current = targetCategory;
+  // When a deep-link target arrives and the data has finished loading, the
+  // hook gives layout one frame to settle (so onLayout has populated
+  // `rowYsRef`), scrolls the matching row into view and highlights it
+  // briefly. Memoise the known-ids set so the hook's dep array doesn't
+  // re-fire when nothing meaningful has changed.
+  const knownCategoryIds = useMemo<ReadonlySet<string> | null>(() => {
+    if (!data) return null;
+    return new Set(data.categories.map((c) => c.id));
+  }, [data]);
 
-    const scrollTimer = setTimeout(() => {
-      const rowY = rowYsRef.current[targetCategory];
-      if (typeof rowY === "number") {
-        const target = Math.max(0, listYRef.current + rowY - 12);
-        scrollRef.current?.scrollTo({ y: target, animated: true });
-      }
-      setHighlightedCategory(targetCategory);
-    }, 120);
+  const deepLinkRefs = useMemo(
+    () => ({ scrollRef, rowYsRef, listYRef }),
+    [],
+  );
 
-    const clearHighlightTimer = setTimeout(() => {
-      setHighlightedCategory((prev) =>
-        prev === targetCategory ? null : prev,
-      );
-    }, 2200);
-
-    return () => {
-      clearTimeout(scrollTimer);
-      clearTimeout(clearHighlightTimer);
-    };
-  }, [targetCategory, data]);
+  const { highlightedCategory } = useNotificationPreferenceDeepLink({
+    targetCategory,
+    knownCategoryIds,
+    refs: deepLinkRefs,
+  });
 
   return (
     <View style={styles.container}>

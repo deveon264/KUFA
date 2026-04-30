@@ -7,7 +7,10 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 
 /**
- * Canonical, user-facing notification categories.
+ * Canonical, user-facing notification categories and the underlying
+ * `type` → category map live in `./notification-categories` so they can
+ * be imported without dragging in `@workspace/db`. We re-export them
+ * here so existing call sites keep working unchanged.
  *
  * Each category maps from one or more underlying notification `type` values
  * used in the `notifications` table / push payload. The category ID is what
@@ -20,93 +23,23 @@ import { and, eq, inArray } from "drizzle-orm";
  * not on their tablet). `account` (security/system messages) is
  * intentionally NOT user-mutable on any device.
  */
-export interface NotificationCategoryDef {
-  id: string;
-  label: string;
-  description: string;
-  /** If false, the user cannot toggle this category off. */
-  mutable: boolean;
-}
+import {
+  categoryForNotificationType,
+  isKnownCategory,
+  isMutableCategory,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_TYPE_TO_CATEGORY,
+  type NotificationCategoryDef,
+} from "./notification-categories";
 
-export const NOTIFICATION_CATEGORIES: NotificationCategoryDef[] = [
-  {
-    id: "messages",
-    label: "Messages",
-    description: "When a buyer or seller sends you a new chat message.",
-    mutable: true,
-  },
-  {
-    id: "ratings",
-    label: "Ratings & reviews",
-    description: "When a buyer leaves you a new star rating or review.",
-    mutable: true,
-  },
-  {
-    id: "recommendations",
-    label: "Recommendations",
-    description:
-      "New listings in categories you've saved items from. Sent at most every 6 hours.",
-    mutable: true,
-  },
-  {
-    id: "safety_tips",
-    label: "Safety tips",
-    description: "Periodic reminders about safe meet-ups and trading practices.",
-    mutable: true,
-  },
-  {
-    id: "admin",
-    label: "Announcements from KUFA",
-    description: "Broadcasts from the KUFA team about features, events, and updates.",
-    mutable: true,
-  },
-  {
-    id: "account",
-    label: "Account & security",
-    description:
-      "Important updates about your account such as password and email changes. Always on.",
-    mutable: false,
-  },
-];
-
-const MUTABLE_CATEGORY_IDS = new Set(
-  NOTIFICATION_CATEGORIES.filter((c) => c.mutable).map((c) => c.id),
-);
-
-const ALL_CATEGORY_IDS = new Set(NOTIFICATION_CATEGORIES.map((c) => c.id));
-
-/**
- * Map an underlying notification `type` to one of our user-facing categories.
- * Returns null if the type does not map to any known category, in which
- * case the push is always delivered (fail-open: a new notification type
- * shouldn't accidentally be silenced because we forgot to wire it up).
- */
-export function categoryForNotificationType(type: string): string | null {
-  switch (type) {
-    case "message:new":
-      return "messages";
-    case "rating":
-      return "ratings";
-    case "recommendation":
-      return "recommendations";
-    case "safety":
-      return "safety_tips";
-    case "admin":
-      return "admin";
-    case "system":
-      return "account";
-    default:
-      return null;
-  }
-}
-
-export function isMutableCategory(category: string): boolean {
-  return MUTABLE_CATEGORY_IDS.has(category);
-}
-
-export function isKnownCategory(category: string): boolean {
-  return ALL_CATEGORY_IDS.has(category);
-}
+export {
+  type NotificationCategoryDef,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_TYPE_TO_CATEGORY,
+  categoryForNotificationType,
+  isMutableCategory,
+  isKnownCategory,
+};
 
 /**
  * Resolve the push_tokens.id for a (userId, token) pair, or null if the

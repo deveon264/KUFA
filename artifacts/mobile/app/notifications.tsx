@@ -32,6 +32,11 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { PUSH_TOKEN_STORAGE_KEY } from "@/lib/pushNotifications";
+import {
+  NOT_MUTABLE,
+  getCategoryForNotificationType,
+  getNavigateCategoryForNotificationType,
+} from "@/lib/notificationCategoryMap";
 
 const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#FFF8EC" },
@@ -52,57 +57,6 @@ const DARK_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }>
 function getTypeConfig(type: string, colors: { primary: string; surface: string }, isDark: boolean) {
   const config = isDark ? DARK_TYPE_CONFIG : LIGHT_TYPE_CONFIG;
   return config[type] ?? { icon: "bell", color: colors.primary, bg: colors.surface };
-}
-
-// Mirrors `categoryForNotificationType` in
-// `artifacts/api-server/src/lib/notification-preferences.ts`. Returns null
-// for types not gated by a category. The "account" category is intentionally
-// non-mutable on the server (security/system messages must always be
-// delivered), so the row's mute action shows an explanatory alert instead.
-const NOT_MUTABLE = Symbol("not-mutable");
-type CategoryResult = string | null | typeof NOT_MUTABLE;
-
-function getCategoryForNotificationType(type: string): CategoryResult {
-  switch (type) {
-    case "message:new":
-      return "messages";
-    case "rating":
-      return "ratings";
-    case "recommendation":
-      return "recommendations";
-    case "safety":
-      return "safety_tips";
-    case "admin":
-      return "admin";
-    case "system":
-      return NOT_MUTABLE;
-    default:
-      return null;
-  }
-}
-
-// Like `getCategoryForNotificationType`, but returns the navigable category id
-// even for non-mutable types so a "Manage in Settings" deep-link can scroll the
-// preferences screen to the right card. `system` notifications map to the
-// always-on `account` row; unknown types return null and the link will land
-// on the top of the preferences screen instead.
-function getNavigateCategoryForNotificationType(type: string): string | null {
-  switch (type) {
-    case "message:new":
-      return "messages";
-    case "rating":
-      return "ratings";
-    case "recommendation":
-      return "recommendations";
-    case "safety":
-      return "safety_tips";
-    case "admin":
-      return "admin";
-    case "system":
-      return "account";
-    default:
-      return null;
-  }
 }
 
 function openNotificationPreferences(category: string | null) {
