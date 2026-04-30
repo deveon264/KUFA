@@ -216,9 +216,9 @@ export default function ProfileScreen() {
             <Text style={styles.menuText}>Verify Account</Text>
           </View>
           {user.isVerified ? (
-            <View style={styles.verifiedBadge}>
+            <View style={styles.verifiedRowBadge}>
               <Feather name="check-circle" size={12} color={colors.accent} />
-              <Text style={styles.verifiedBadgeText}>Verified</Text>
+              <Text style={styles.verifiedRowBadgeText}>Verified</Text>
             </View>
           ) : (
             <View style={styles.notVerifiedBadge}>
@@ -507,7 +507,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: c.error,
   },
-  verifiedBadge: {
+  verifiedRowBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -516,7 +516,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
   },
-  verifiedBadgeText: {
+  verifiedRowBadgeText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: c.accent,
