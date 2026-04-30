@@ -172,6 +172,50 @@ describe("POST /api/listings/upload-image", () => {
     expect(res.status).toBe(401);
     expect(fakeStorage.files.size).toBe(0);
   });
+
+  it("rejects a PDF upload (disallowed MIME) before writing to storage", async () => {
+    const user = await createUser("Uploader");
+
+    // Real-ish PDF magic header. Even with a deceptive .png filename and
+    // image/png content-type, the server should reject because the bytes
+    // are not an image.
+    const PDF_BYTES = Buffer.concat([
+      Buffer.from("%PDF-1.4\n", "ascii"),
+      Buffer.alloc(64, 0),
+    ]);
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", PDF_BYTES, {
+        filename: "evil.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/unsupported image type/i);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects when the client claims image/png but the bytes are not an image", async () => {
+    const user = await createUser("Uploader");
+
+    // Plain text bytes lying about being a PNG. The sniffer must look at
+    // the bytes, not the client-supplied content-type.
+    const FAKE_PNG = Buffer.from("not really a png, just text", "ascii");
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", FAKE_PNG, {
+        filename: "photo.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/unsupported image type/i);
+    expect(fakeStorage.files.size).toBe(0);
+  });
 });
 
 describe("POST /api/users/me/profile-photo", () => {
@@ -217,6 +261,24 @@ describe("POST /api/users/me/profile-photo", () => {
       });
 
     expect(res.status).toBe(401);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects a non-image upload (text disguised as a JPEG) before writing to storage", async () => {
+    const user = await createUser("Profile");
+
+    const FAKE_JPEG = Buffer.from("hello world, definitely not a jpeg", "ascii");
+
+    const res = await request(app)
+      .post("/api/users/me/profile-photo")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", FAKE_JPEG, {
+        filename: "avatar.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/unsupported image type/i);
     expect(fakeStorage.files.size).toBe(0);
   });
 });

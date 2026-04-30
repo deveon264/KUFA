@@ -7,6 +7,7 @@ import { usersTable, listingsTable, savedListingsTable, reviewsTable } from "@wo
 import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { sniffImageMimeType } from "../lib/imageType";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -105,12 +106,20 @@ router.post(
         return;
       }
 
-      const mimeType = req.file.mimetype || "image/jpeg";
+      const sniffedMime = sniffImageMimeType(req.file.buffer);
+      if (!sniffedMime) {
+        res.status(400).json({
+          error:
+            "Unsupported image type. Allowed: JPEG, PNG, WebP, GIF, HEIC/HEIF.",
+        });
+        return;
+      }
+
       const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "profile.jpg";
 
       const { objectId } = await objectStorageService.uploadBuffer({
         buffer: req.file.buffer,
-        contentType: mimeType,
+        contentType: sniffedMime,
       });
 
       res.json({ url: buildPublicObjectUrl(req, objectId), fileName });
