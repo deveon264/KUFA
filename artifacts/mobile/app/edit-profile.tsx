@@ -163,6 +163,7 @@ export default function EditProfileScreen() {
       >
         <View style={styles.photoSection}>
           <View style={styles.photoContainer}>
+            {/* Profile photos are stored as remote URLs (base64 storage was retired in task #165); resolveImageUri also accepts local picker URIs for previews. */}
             {resolvedProfilePhoto ? (
               <Image source={{ uri: resolvedProfilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (

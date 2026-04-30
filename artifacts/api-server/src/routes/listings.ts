@@ -569,20 +569,9 @@ router.get("/listings/:id/og-image", async (req, res) => {
       return;
     }
 
-    if (firstImage.startsWith("data:")) {
-      const matches = firstImage.match(/^data:(image\/\w+);base64,(.+)$/);
-      if (!matches) {
-        res.status(400).send("Invalid image data");
-        return;
-      }
-      const mimeType = matches[1];
-      const base64Data = matches[2];
-      const buffer = Buffer.from(base64Data, "base64");
-
-      res.set("Content-Type", mimeType);
-      res.set("Cache-Control", "public, max-age=86400");
-      res.send(buffer);
-    } else if (firstImage.startsWith("http")) {
+    // Listing images are stored as remote URLs only. Legacy base64 data: URIs
+    // were migrated out of the database in task #165, so we no longer decode them here.
+    if (firstImage.startsWith("http")) {
       res.redirect(firstImage);
     } else if (firstImage.startsWith("/")) {
       const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
