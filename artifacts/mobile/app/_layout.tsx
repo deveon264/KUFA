@@ -19,8 +19,13 @@ import { Platform } from "react-native";
 import { configureFetch } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { NotificationPermissionExplainer } from "@/components/NotificationPermissionExplainer";
 import { PushNotificationHandler } from "@/components/PushNotificationHandler";
 import { AuthProvider } from "@/context/AuthContext";
+import {
+  NotificationPermissionProvider,
+  useNotificationPermission,
+} from "@/context/NotificationPermissionContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
 import { ThemeProvider, useColors } from "@/context/ThemeContext";
 
@@ -49,6 +54,23 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function NotificationExplainerHost() {
+  const { explainerVisible, busy, confirmEnable, dismissExplainer } =
+    useNotificationPermission();
+  return (
+    <NotificationPermissionExplainer
+      visible={explainerVisible}
+      busy={busy}
+      onEnable={() => {
+        void confirmEnable();
+      }}
+      onDismiss={() => {
+        void dismissExplainer();
+      }}
+    />
+  );
+}
 
 function RootLayoutNav() {
   const colors = useColors();
@@ -94,15 +116,18 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <AuthProvider>
-              <RealtimeProvider>
-                <GestureHandlerRootView style={{ flex: 1 }}>
-                  <KeyboardProvider>
-                    <StatusBar style="light" />
-                    <PushNotificationHandler />
-                    <RootLayoutNav />
-                  </KeyboardProvider>
-                </GestureHandlerRootView>
-              </RealtimeProvider>
+              <NotificationPermissionProvider>
+                <RealtimeProvider>
+                  <GestureHandlerRootView style={{ flex: 1 }}>
+                    <KeyboardProvider>
+                      <StatusBar style="light" />
+                      <PushNotificationHandler />
+                      <RootLayoutNav />
+                      <NotificationExplainerHost />
+                    </KeyboardProvider>
+                  </GestureHandlerRootView>
+                </RealtimeProvider>
+              </NotificationPermissionProvider>
             </AuthProvider>
           </ThemeProvider>
         </QueryClientProvider>

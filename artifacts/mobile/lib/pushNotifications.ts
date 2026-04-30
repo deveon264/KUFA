@@ -11,6 +11,14 @@ import {
 let handlerConfigured = false;
 let androidChannelConfigured = false;
 
+export const PUSH_TOKEN_STORAGE_KEY = "kufa_push_token";
+
+export type PushPermissionStatus =
+  | "granted"
+  | "denied"
+  | "undetermined"
+  | "unsupported";
+
 /**
  * Configure how foreground notifications are presented and ensure we have
  * an Android notification channel for chat messages. Safe to call multiple
@@ -52,29 +60,32 @@ export async function configurePushNotifications(): Promise<void> {
   }
 }
 
+function isPushSupportedDevice(): boolean {
+  if (Platform.OS === "web") return false;
+  if (!Device.isDevice) return false;
+  return true;
+}
+
 /**
- * Ask for push permission and return the Expo push token. Returns null if
- * the device can't receive push (simulator, web, denied permission, no
- * EAS projectId, etc.).
+ * Read the current OS push permission status without triggering the
+ * permission dialog. Returns "unsupported" on web/simulator.
  */
-export async function getExpoPushToken(): Promise<string | null> {
-  if (Platform.OS === "web") return null;
-  if (!Device.isDevice) {
-    // Push tokens are only issued on physical devices.
-    return null;
-  }
-
-  await configurePushNotifications();
-
+export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
+  if (!isPushSupportedDevice()) return "unsupported";
   try {
     const existing = await Notifications.getPermissionsAsync();
-    let status = existing.status;
-    if (status !== "granted") {
-      const requested = await Notifications.requestPermissionsAsync();
-      status = requested.status;
-    }
-    if (status !== "granted") return null;
+    if (existing.status === "granted") return "granted";
+    if (existing.status === "denied") return "denied";
+    return "undetermined";
+  } catch (err) {
+    console.warn("[push] failed to read permission status:", err);
+    return "unsupported";
+  }
+}
 
+async function getExpoPushTokenInternal(): Promise<string | null> {
+  await configurePushNotifications();
+  try {
     const projectId =
       (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas
         ?.projectId ??
@@ -90,6 +101,49 @@ export async function getExpoPushToken(): Promise<string | null> {
     // app to function.
     console.warn("[push] could not obtain Expo push token:", err);
     return null;
+  }
+}
+
+/**
+ * Return the Expo push token only if permission is *already* granted.
+ * Never triggers the OS permission dialog. Use this on background
+ * registration paths where you want to avoid surprising the user.
+ */
+export async function getExpoPushTokenIfGranted(): Promise<string | null> {
+  if (!isPushSupportedDevice()) return null;
+  const status = await getPushPermissionStatus();
+  if (status !== "granted") return null;
+  return getExpoPushTokenInternal();
+}
+
+/**
+ * Explicitly request OS permission via the system dialog. Returns the
+ * resulting status and (when granted) the Expo push token.
+ *
+ * Callers MUST have shown their own in-app explainer first — the OS
+ * dialog is the second step, not the first.
+ */
+export async function requestPushPermissionAndGetToken(): Promise<{
+  status: PushPermissionStatus;
+  token: string | null;
+}> {
+  if (!isPushSupportedDevice()) {
+    return { status: "unsupported", token: null };
+  }
+  await configurePushNotifications();
+  try {
+    const requested = await Notifications.requestPermissionsAsync();
+    if (requested.status !== "granted") {
+      return {
+        status: requested.status === "denied" ? "denied" : "undetermined",
+        token: null,
+      };
+    }
+    const token = await getExpoPushTokenInternal();
+    return { status: "granted", token };
+  } catch (err) {
+    console.warn("[push] permission request failed:", err);
+    return { status: "undetermined", token: null };
   }
 }
 

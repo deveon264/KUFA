@@ -19,6 +19,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 import { API_BASE } from "@/constants/api";
 
 function PasswordInput({
@@ -58,6 +59,11 @@ export default function SettingsScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
+  const {
+    status: notifStatus,
+    promptEnable: promptNotifEnable,
+    busy: notifBusy,
+  } = useNotificationPermission();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
@@ -275,6 +281,66 @@ export default function SettingsScreen() {
             <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
         </View>
+
+        {notifStatus && notifStatus !== "unsupported" ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Notifications</Text>
+
+            {notifStatus === "granted" ? (
+              <View style={[styles.menuItem, styles.notifGrantedRow]}>
+                <View style={styles.menuLeft}>
+                  <Feather name="bell" size={20} color={colors.accent} />
+                  <View style={styles.menuTextWrap}>
+                    <Text style={styles.menuText}>Notifications enabled</Text>
+                    <Text style={styles.menuSubtext}>
+                      You&apos;ll be alerted about messages and activity on your listings.
+                    </Text>
+                  </View>
+                </View>
+                <Feather name="check-circle" size={20} color={colors.accent} />
+              </View>
+            ) : (
+              <View style={styles.notifBanner}>
+                <View style={styles.notifBannerIcon}>
+                  <Feather name="bell-off" size={20} color={colors.accent} />
+                </View>
+                <View style={styles.notifBannerText}>
+                  <Text style={styles.notifBannerTitle}>
+                    {notifStatus === "denied"
+                      ? "Notifications are turned off"
+                      : "Turn on notifications"}
+                  </Text>
+                  <Text style={styles.notifBannerSubtitle}>
+                    {notifStatus === "denied"
+                      ? "Open system settings to allow KUFA to send you alerts about messages and listings."
+                      : "Get notified when buyers message you and when there's activity on your listings."}
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.notifBannerBtn,
+                      notifBusy && styles.btnDisabled,
+                      pressed && !notifBusy && { opacity: 0.85 },
+                    ]}
+                    onPress={() => {
+                      void promptNotifEnable();
+                    }}
+                    disabled={notifBusy}
+                  >
+                    {notifBusy ? (
+                      <ActivityIndicator size="small" color={colors.white} />
+                    ) : (
+                      <Text style={styles.notifBannerBtnText}>
+                        {notifStatus === "denied"
+                          ? "Open system settings"
+                          : "Enable notifications"}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Danger Zone</Text>
@@ -709,5 +775,56 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     color: c.textMuted,
     lineHeight: 18,
     paddingLeft: 8,
+  },
+  notifGrantedRow: {
+    paddingVertical: 14,
+  },
+  notifBanner: {
+    flexDirection: "row",
+    backgroundColor: c.accentMuted,
+    borderRadius: 14,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  notifBannerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: c.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notifBannerText: {
+    flex: 1,
+  },
+  notifBannerTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: c.text,
+    marginBottom: 4,
+  },
+  notifBannerSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: c.textSecondary,
+    lineHeight: 17,
+    marginBottom: 12,
+  },
+  notifBannerBtn: {
+    backgroundColor: c.accent,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignSelf: "flex-start",
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notifBannerBtnText: {
+    color: c.white,
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
 });

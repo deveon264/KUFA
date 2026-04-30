@@ -1,13 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE } from "@/constants/api";
 import {
-  getExpoPushToken,
-  registerPushTokenWithServer,
+  PUSH_TOKEN_STORAGE_KEY,
   unregisterPushTokenWithServer,
 } from "@/lib/pushNotifications";
-
-const PUSH_TOKEN_STORAGE_KEY = "kufa_push_token";
 
 interface User {
   id: number;
@@ -65,39 +62,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const lastRegisteredUserIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     loadStoredAuth();
   }, []);
 
-  // Register an Expo push token with the server whenever an authenticated
-  // user is present. Re-runs if the user id changes (different account on
-  // the same device).
-  useEffect(() => {
-    if (!user || !token) {
-      lastRegisteredUserIdRef.current = null;
-      return;
-    }
-    if (lastRegisteredUserIdRef.current === user.id) return;
-    lastRegisteredUserIdRef.current = user.id;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const expoToken = await getExpoPushToken();
-        if (cancelled || !expoToken) return;
-        await registerPushTokenWithServer(expoToken);
-        await AsyncStorage.setItem(PUSH_TOKEN_STORAGE_KEY, expoToken);
-      } catch (err) {
-        console.warn("Push token registration failed:", err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, token]);
+  // Note: Expo push token registration is owned by NotificationPermissionProvider,
+  // which only registers after the user has been shown an in-app explainer
+  // and the OS-level permission has been granted.
 
   const loadStoredAuth = async () => {
     try {
@@ -147,7 +119,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await AsyncStorage.removeItem("kufa_token");
     await AsyncStorage.removeItem("kufa_user");
-    lastRegisteredUserIdRef.current = null;
     setToken(null);
     setUser(null);
   }, []);
