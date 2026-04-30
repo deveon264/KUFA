@@ -422,7 +422,7 @@ export default function ListingDetailScreen() {
                 <Text style={styles.sellerName}>{listing.seller.name}</Text>
                 {listing.seller.rating != null && (
                   <View style={styles.ratingRow}>
-                    <Feather name="star" size={12} color={colors.warning} />
+                    <Ionicons name="star" size={12} color={colors.warning} />
                     <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)} Rating</Text>
                   </View>
                 )}

@@ -11,7 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { API_BASE } from "@/constants/api";
@@ -93,8 +93,8 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
                 onPressOut={() => setHoveredRating(0)}
                 hitSlop={8}
               >
-                <Feather
-                  name="star"
+                <Ionicons
+                  name={star <= activeRating ? "star" : "star-outline"}
                   size={40}
                   color={star <= activeRating ? "#F5A623" : colors.borderLight}
                 />

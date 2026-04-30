@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,9 +33,9 @@ function StarRow({ rating }: { rating: number }) {
   return (
     <View style={{ flexDirection: "row", gap: 2 }}>
       {[1, 2, 3, 4, 5].map((s) => (
-        <Feather
+        <Ionicons
           key={s}
-          name="star"
+          name={s <= Math.round(rating) ? "star" : "star-outline"}
           size={13}
           color={s <= Math.round(rating) ? "#F5A623" : colors.borderLight}
         />
@@ -190,7 +190,7 @@ export default function SellerScreen() {
             <>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                 <Text style={styles.statValue}>{seller.rating.toFixed(1)}</Text>
-                <Feather name="star" size={16} color="#F5A623" />
+                <Ionicons name="star" size={16} color="#F5A623" />
               </View>
               <Text style={styles.statLabel}>{reviews.length} review{reviews.length !== 1 ? "s" : ""}</Text>
             </>
@@ -214,7 +214,7 @@ export default function SellerScreen() {
         <ActivityIndicator color="#F49B4D" style={{ marginTop: 12 }} />
       ) : reviews.length === 0 ? (
         <View style={styles.noReviews}>
-          <Feather name="star" size={32} color={colors.textMuted} />
+          <Ionicons name="star" size={32} color={colors.textMuted} />
           <Text style={styles.noReviewsText}>No reviews yet</Text>
           <Text style={styles.noReviewsSubText}>
             Reviews appear after a buyer completes a purchase
