@@ -127,6 +127,7 @@ export default function ListingDetailScreen() {
         receiverId: listing.seller.id.toString(),
         listingId: listing.id.toString(),
         otherUserName: listing.seller.name,
+        otherUserVerified: listing.seller.isVerified ? "1" : "0",
         listingTitle: listing.title,
       },
     });

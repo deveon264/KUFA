@@ -12,7 +12,7 @@ import {
   Alert,
 } from "react-native";
 import { Image } from "expo-image";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -174,6 +174,7 @@ function SwipeableConversation({
               receiverId: item.otherUser?.id?.toString() ?? "",
               listingId: item.listingId?.toString() ?? "",
               otherUserName: item.otherUser?.name ?? "",
+              otherUserVerified: item.otherUser?.isVerified ? "1" : "0",
               listingTitle: item.listingTitle ?? "",
             },
           });
@@ -205,10 +206,19 @@ function SwipeableConversation({
         </View>
         <View style={styles.conversationInfo}>
           <View style={styles.conversationTop}>
-            <Text style={styles.userName} numberOfLines={1}>
-              {item.otherUser?.name ?? "User"}
-              {item.otherUser?.isVerified && " "}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {item.otherUser?.name ?? "User"}
+              </Text>
+              {item.otherUser?.isVerified && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={14}
+                  color={colors.accent}
+                  style={{ marginLeft: 4 }}
+                />
+              )}
+            </View>
             <Text style={styles.timeText}>{timeAgo(item.lastMessageAt)}</Text>
           </View>
           <View style={styles.listingRow}>
@@ -587,11 +597,17 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+  },
   userName: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: c.text,
-    flex: 1,
+    flexShrink: 1,
   },
   timeText: {
     fontSize: 12,

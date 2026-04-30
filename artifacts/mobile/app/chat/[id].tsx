@@ -99,12 +99,13 @@ export default function ChatScreen() {
   const colors = useColors();
   const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const { id, receiverId, listingId, otherUserName, listingTitle } =
+  const { id, receiverId, listingId, otherUserName, otherUserVerified, listingTitle } =
     useLocalSearchParams<{
       id: string;
       receiverId?: string;
       listingId?: string;
       otherUserName?: string;
+      otherUserVerified?: string;
       listingTitle?: string;
     }>();
   const insets = useSafeAreaInsets();
@@ -900,9 +901,16 @@ export default function ChatScreen() {
           <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <View style={styles.headerInfo}>
-          <Text style={styles.headerName} numberOfLines={1}>
-            {otherUserName || "Chat"}
-          </Text>
+          <View style={styles.headerNameRow}>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {otherUserName || "Chat"}
+            </Text>
+            {otherUserVerified === "1" && (
+              <View style={styles.headerVerifiedBadge}>
+                <Feather name="check" size={11} color={colors.accent} />
+              </View>
+            )}
+          </View>
           {listingTitle && (
             <Pressable
               onPress={() => {
@@ -1286,10 +1294,24 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  headerNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   headerName: {
     fontSize: 17,
     fontFamily: "Inter_600SemiBold",
     color: c.white,
+    flexShrink: 1,
+  },
+  headerVerifiedBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: c.white,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerListing: {
     fontSize: 12,
