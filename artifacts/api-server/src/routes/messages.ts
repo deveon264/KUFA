@@ -153,6 +153,69 @@ const fileUpload = multer({
   limits: { fileSize: 100 * 1024 * 1024 },
 });
 
+// Video attachments are persisted as base64 data URIs on the message row
+// (same shape as documents), so we cap their raw byte size well below the
+// generic 100 MB media limit and only accept a small allowlist of common
+// video mime types. Anything bigger or non-video gets rejected before it
+// can bloat the messages table.
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+
+const ALLOWED_VIDEO_MIME_TYPES: ReadonlySet<string> = new Set([
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+]);
+
+class UnsupportedVideoTypeError extends Error {
+  constructor(public readonly mimeType: string) {
+    super(`Unsupported video mime type: ${mimeType}`);
+    this.name = "UnsupportedVideoTypeError";
+  }
+}
+
+const videoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: VIDEO_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const mimeType = (file.mimetype || "").toLowerCase();
+    if (ALLOWED_VIDEO_MIME_TYPES.has(mimeType)) {
+      cb(null, true);
+      return;
+    }
+    cb(new UnsupportedVideoTypeError(mimeType || "application/octet-stream"));
+  },
+});
+
+// Wrap multer so size/type errors become clean 4xx JSON instead of bubbling
+// up to the default Express error handler (which would otherwise return a
+// 500 with no actionable message). Mirrors `documentUploadMiddleware` below.
+function videoUploadMiddleware(
+  req: AuthRequest,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
+  videoUpload.single("video")(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      const limitMb = Math.round(VIDEO_MAX_BYTES / (1024 * 1024));
+      res.status(413).json({
+        error: `Video too large. Maximum size is ${limitMb} MB.`,
+      });
+      return;
+    }
+    if (err instanceof UnsupportedVideoTypeError) {
+      res.status(400).json({
+        error: `Unsupported video type "${err.mimeType}". Allowed types: MP4, QuickTime (.mov), and WebM.`,
+      });
+      return;
+    }
+    next(err);
+  });
+}
+
 // Document attachments are persisted as base64 data URIs on the message row,
 // so we cap them well below the generic media limit and only accept a small
 // allowlist of safe document mime types. Anything bigger or non-document
@@ -850,7 +913,7 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
 router.post(
   "/messages/send-video",
   authMiddleware,
-  fileUpload.single("video"),
+  videoUploadMiddleware,
   async (req: AuthRequest, res) => {
     try {
       const { conversationId, receiverId, listingId, replyToId } = req.body;

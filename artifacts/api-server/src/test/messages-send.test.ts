@@ -403,6 +403,77 @@ describe("POST /api/messages/send-video", () => {
       .field("listingId", String(listingId))
       .expect(400);
   });
+
+  it("rejects oversized video uploads with a 413 before they hit the database", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // 50 MB cap + 1 byte — should be rejected by the multer size limit.
+    const oversized = Buffer.alloc(50 * 1024 * 1024 + 1, 0x41);
+
+    const res = await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("video", oversized, {
+        filename: "huge.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/too large/i),
+    });
+  });
+
+  it("rejects unsupported video mime types with a 400 before they hit the database", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("video", Buffer.from("MZ\x90\x00 fake exe"), {
+        filename: "evil.exe",
+        contentType: "application/x-msdownload",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/unsupported video type/i),
+    });
+  });
+
+  it("accepts each whitelisted video mime type", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const allowed: Array<{ filename: string; contentType: string }> = [
+      { filename: "clip.mp4", contentType: "video/mp4" },
+      { filename: "clip.mov", contentType: "video/quicktime" },
+      { filename: "clip.webm", contentType: "video/webm" },
+    ];
+
+    for (const { filename, contentType } of allowed) {
+      const res = await request(app)
+        .post("/api/messages/send-video")
+        .set("Authorization", `Bearer ${buyer.token}`)
+        .field("receiverId", String(seller.id))
+        .field("listingId", String(listingId))
+        .attach("video", Buffer.from("payload"), { filename, contentType });
+
+      expect(res.status, `expected 201 for ${contentType}`).toBe(201);
+      expect(res.body.imageUrl.startsWith(`data:${contentType};base64,`)).toBe(
+        true,
+      );
+    }
+  });
 });
 
 describe("POST /api/messages/send-file", () => {
