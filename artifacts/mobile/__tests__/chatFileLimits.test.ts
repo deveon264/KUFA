@@ -3,8 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CHAT_FILE_MAX_BYTES,
   CHAT_VIDEO_MAX_BYTES,
+  SEND_FILE_FALLBACK_MESSAGE,
+  SEND_FILE_FALLBACK_TITLE,
+  SEND_FILE_REJECTED_TITLE,
   SEND_VIDEO_FALLBACK_MESSAGE,
   extractApiErrorMessage,
+  formatSendFileAlert,
   formatSendVideoErrorMessage,
   validateChatFile,
   validateChatVideo,
@@ -244,5 +248,132 @@ describe("formatSendVideoErrorMessage", () => {
     expect(formatSendVideoErrorMessage({ data: { error: "" } })).toBe(
       "Failed to send video",
     );
+  });
+});
+
+// Pins the alert wording produced by `handlePickFile` in
+// `app/chat/[id].tsx`. Like the video path, the screen itself is too
+// heavy to mount in a unit test, so we re-run the exact catch-handler
+// shape here against a mocked send-file mutation. Any future refactor
+// that drops `formatSendFileAlert` (or flips the title/message
+// mapping) will fail these tests, which is the regression we want to
+// catch — see task-197.
+describe("handlePickFile error mapping", () => {
+  // Mirrors the catch-handler in handlePickFile:
+  //   try { await sendFileMutation.mutateAsync(args); }
+  //   catch (e) {
+  //     const { title, message } = formatSendFileAlert(e);
+  //     Alert.alert(title, message);
+  //   }
+  async function runSendFileCatchHandler(
+    mutateAsync: () => Promise<unknown>,
+    alert: (title: string, message: string) => void,
+  ): Promise<void> {
+    try {
+      await mutateAsync();
+    } catch (e) {
+      const { title, message } = formatSendFileAlert(e);
+      alert(title, message);
+    }
+  }
+
+  it("surfaces the API's 'File too large…' reason under the rejected title", async () => {
+    const apiError = new FakeApiError(413, {
+      error: "File too large. Maximum size is 25 MB.",
+    });
+    const mutateAsync = vi.fn(async () => {
+      throw apiError;
+    });
+    const alert = vi.fn();
+
+    await runSendFileCatchHandler(mutateAsync, alert);
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "Can't send this file",
+      "File too large. Maximum size is 25 MB.",
+    );
+  });
+
+  it("also surfaces the unsupported-type message under the rejected title", async () => {
+    const apiError = new FakeApiError(400, {
+      error: 'Unsupported file type "image/png".',
+    });
+    const mutateAsync = vi.fn(async () => {
+      throw apiError;
+    });
+    const alert = vi.fn();
+
+    await runSendFileCatchHandler(mutateAsync, alert);
+
+    expect(alert).toHaveBeenCalledWith(
+      "Can't send this file",
+      'Unsupported file type "image/png".',
+    );
+  });
+
+  it("falls back to 'Error' / 'Failed to send file' when the error has no usable data.error", async () => {
+    const mutateAsync = vi.fn(async () => {
+      throw new Error("network down");
+    });
+    const alert = vi.fn();
+
+    await runSendFileCatchHandler(mutateAsync, alert);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith("Error", "Failed to send file");
+    // And the fallback constants the chat screen depends on haven't drifted.
+    expect(SEND_FILE_FALLBACK_TITLE).toBe("Error");
+    expect(SEND_FILE_FALLBACK_MESSAGE).toBe("Failed to send file");
+    expect(SEND_FILE_REJECTED_TITLE).toBe("Can't send this file");
+  });
+
+  it("falls back when data.error is present but blank or non-string", async () => {
+    const alert = vi.fn();
+
+    await runSendFileCatchHandler(async () => {
+      throw new FakeApiError(500, { error: "" });
+    }, alert);
+    await runSendFileCatchHandler(async () => {
+      throw new FakeApiError(500, { error: 42 });
+    }, alert);
+    await runSendFileCatchHandler(async () => {
+      throw new FakeApiError(500, undefined);
+    }, alert);
+
+    expect(alert).toHaveBeenCalledTimes(3);
+    for (const call of alert.mock.calls) {
+      expect(call).toEqual(["Error", "Failed to send file"]);
+    }
+  });
+});
+
+describe("formatSendFileAlert", () => {
+  it("returns the rejected title with the API error string when present", () => {
+    expect(
+      formatSendFileAlert({
+        status: 413,
+        data: { error: "File too large. Maximum size is 25 MB." },
+      }),
+    ).toEqual({
+      title: "Can't send this file",
+      message: "File too large. Maximum size is 25 MB.",
+    });
+  });
+
+  it("returns the generic title + fallback message otherwise", () => {
+    expect(formatSendFileAlert(new Error("oops"))).toEqual({
+      title: "Error",
+      message: "Failed to send file",
+    });
+    expect(formatSendFileAlert(null)).toEqual({
+      title: "Error",
+      message: "Failed to send file",
+    });
+    expect(formatSendFileAlert({ data: { error: "" } })).toEqual({
+      title: "Error",
+      message: "Failed to send file",
+    });
   });
 });

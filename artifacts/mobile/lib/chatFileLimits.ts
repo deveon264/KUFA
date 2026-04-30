@@ -120,3 +120,42 @@ export const SEND_VIDEO_FALLBACK_MESSAGE = "Failed to send video";
 export function formatSendVideoErrorMessage(err: unknown): string {
   return extractApiErrorMessage(err) ?? SEND_VIDEO_FALLBACK_MESSAGE;
 }
+
+// Generic last-resort message shown when a chat file send fails and
+// the API didn't surface a specific reason. Kept as a named export so
+// the chat composer and its tests share the exact same string — see
+// `handlePickFile` in `app/chat/[id].tsx` and the matching tests in
+// `__tests__/chatFileLimits.test.ts`.
+export const SEND_FILE_FALLBACK_MESSAGE = "Failed to send file";
+
+// Title shown above the alert body when the API surfaced a specific
+// reason the file was rejected (413 too large / 400 unsupported type).
+// Kept distinct from the generic "Error" title so the wording matches
+// the pre-upload validation alert in `handlePickFile`.
+export const SEND_FILE_REJECTED_TITLE = "Can't send this file";
+
+// Generic title used when the send failed for a reason we can't show
+// to the user (network down, unknown server error, etc.).
+export const SEND_FILE_FALLBACK_TITLE = "Error";
+
+export interface SendFileAlert {
+  title: string;
+  message: string;
+}
+
+// Maps a thrown send-file error to the alert title + body the chat
+// screen should show. When the server returned a usable `data.error`
+// string (e.g. 413 "File too large…", 400 "Unsupported file type…")
+// we surface it verbatim under the "Can't send this file" title so
+// the sender knows exactly why the upload was rejected. Otherwise we
+// fall back to a generic "Error" / "Failed to send file" pair.
+export function formatSendFileAlert(err: unknown): SendFileAlert {
+  const serverMessage = extractApiErrorMessage(err);
+  if (serverMessage) {
+    return { title: SEND_FILE_REJECTED_TITLE, message: serverMessage };
+  }
+  return {
+    title: SEND_FILE_FALLBACK_TITLE,
+    message: SEND_FILE_FALLBACK_MESSAGE,
+  };
+}

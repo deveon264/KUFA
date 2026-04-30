@@ -47,7 +47,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 
 import {
-  extractApiErrorMessage,
+  formatSendFileAlert,
   formatSendVideoErrorMessage,
   validateChatFile,
   validateChatVideo,
@@ -691,12 +691,10 @@ export default function ChatScreen() {
           // The API returns a friendly `error` string for 413 (too large)
           // and 400 (unsupported type) responses — surface it so the sender
           // understands exactly why the upload was rejected instead of
-          // seeing a generic "Failed to send file" toast.
-          const serverMessage = extractApiErrorMessage(e);
-          Alert.alert(
-            serverMessage ? "Can't send this file" : "Error",
-            serverMessage ?? "Failed to send file",
-          );
+          // seeing a generic "Failed to send file" toast. Pinned by
+          // `chatFileLimits.test.ts` → `formatSendFileAlert`.
+          const { title, message } = formatSendFileAlert(e);
+          Alert.alert(title, message);
         } finally {
           setSending(false);
         }
