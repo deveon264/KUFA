@@ -70,23 +70,8 @@ function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   const [localUri, setLocalUri] = useState<string | null>(null);
 
   useEffect(() => {
-    // Legacy: video was stored on the message row as a base64 data URI.
-    // Decode it to a cache file so the native player has something to read.
-    if (uri.startsWith("data:")) {
-      const base64Data = uri.split(",")[1];
-      if (base64Data) {
-        const path = `${FileSystem.cacheDirectory}chat_video_${Date.now()}.mp4`;
-        FileSystem.writeAsStringAsync(path, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        }).then(() => setLocalUri(path)).catch(() => setLocalUri(null));
-        return;
-      }
-      setLocalUri(null);
-      return;
-    }
-
-    // New format: relative or absolute URL pointing at object storage,
-    // optionally suffixed with the `#video` discriminator fragment. Strip
+    // Videos are stored as a relative or absolute URL pointing at object
+    // storage, suffixed with the `#video` discriminator fragment. Strip
     // the fragment before handing it to the native player and resolve
     // relative paths against the configured API base.
     const withoutFragment = uri.split("#", 1)[0];
@@ -848,11 +833,9 @@ export default function ChatScreen() {
     Alert.alert("Message", undefined, options);
   };
 
-  // Videos are tagged either by the legacy `data:video/*` data-URI prefix
-  // (rows from before the object-storage migration) or by the `#video`
-  // fragment marker the server appends to new chat-video object URLs.
-  const isVideoUrl = (url: string) =>
-    url.startsWith("data:video/") || url.includes("#video");
+  // Videos are tagged by the `#video` URL fragment marker the server
+  // appends to chat-video object URLs.
+  const isVideoUrl = (url: string) => url.includes("#video");
 
   const getReplyPreviewText = (msg: ChatMessage) => {
     if (msg.imageUrl && isVideoUrl(msg.imageUrl)) return "🎥 Video";
