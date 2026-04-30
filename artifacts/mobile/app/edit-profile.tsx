@@ -33,7 +33,6 @@ export default function EditProfileScreen() {
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   const [name, setName] = useState(user?.name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
   const [city, setCity] = useState(user?.city ?? "");
   const [profilePhoto, setProfilePhoto] = useState(user?.profilePhoto ?? "");
   const [showCities, setShowCities] = useState(false);
@@ -121,7 +120,6 @@ export default function EditProfileScreen() {
     updateProfile.mutate({
       data: {
         name: name.trim(),
-        phone: phone.trim(),
         city,
         profilePhoto: photoToSave,
       },
@@ -188,18 +186,6 @@ export default function EditProfileScreen() {
             onChangeText={setName}
             placeholder="Your full name"
             placeholderTextColor={colors.textMuted}
-          />
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Phone</Text>
-          <TextInput
-            style={styles.input}
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="+264 XX XXX XXXX"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="phone-pad"
           />
         </View>
 
