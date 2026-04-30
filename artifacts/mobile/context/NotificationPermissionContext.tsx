@@ -330,19 +330,19 @@ export function NotificationPermissionProvider({
         return;
       }
 
-      // Soft-blocked: cap reached, cooldown still in effect, the
-      // explainer is already on screen, or we already prompted earlier
-      // in this session. Do NOT burn the trigger — leave the intent
-      // armed so the *next* qualifying action (the user's next listing
-      // post or message send, in a future session / after cooldown
-      // elapses) gets the prompt. Burning here would silently waste the
-      // re-engagement opportunity, which is exactly what this feature
-      // exists to prevent.
+      // Each contextual trigger is a one-shot per install. If we're
+      // blocked at the moment it fires — cap reached, still inside the
+      // cooldown window, the explainer is already on screen, or we
+      // already prompted earlier in this session — burn the trigger
+      // anyway. The "never nag" guarantee is paramount: a future
+      // refactor must not be able to start re-attempting the same
+      // contextual moment over and over hoping the gate has reopened.
       if (
         !canShowExplainerNow(current) ||
         explainerVisible ||
         promptedThisSessionRef.current
       ) {
+        burnTrigger();
         return;
       }
 
