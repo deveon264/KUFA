@@ -30,6 +30,9 @@ import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 import DraggableImageGrid from "@/components/DraggableImageGrid";
+import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
+
+type ImageItem = { uri: string; source: "existing" | "new" };
 
 export default function EditListingScreen() {
   const colors = useColors();
@@ -56,8 +59,8 @@ export default function EditListingScreen() {
     CreateListingRequestCondition.good
   );
   const [city, setCity] = useState("");
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [newImages, setNewImages] = useState<string[]>([]);
+  const [imageItems, setImageItems] = useState<ImageItem[]>([]);
+  const [pendingAssets, setPendingAssets] = useState<PendingAsset[]>([]);
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
@@ -92,60 +95,63 @@ export default function EditListingScreen() {
       setCondition(listing.condition ? listing.condition as CreateListingRequestCondition : "");
       setCity(listing.city);
       setPriceType((listing as any).priceType || null);
-      setExistingImages(listing.images ?? []);
-      setNewImages([]);
+      setImageItems((listing.images ?? []).map((uri) => ({ uri, source: "existing" as const })));
       initializedRef.current = listingId;
     }
   }, [listing, user, listingId]);
 
   const pickImages = async () => {
-    const total = existingImages.length + newImages.length;
+    const total = imageItems.length;
     if (total >= 5) {
       Alert.alert("Limit Reached", "Maximum 5 photos allowed");
       return;
     }
+    const remaining = 5 - total;
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.7,
-      selectionLimit: 5 - total,
+      selectionLimit: remaining,
     });
-    if (!result.canceled) {
-      setNewImages((prev) => [...prev, ...result.assets.map((a) => a.uri)].slice(0, 5 - existingImages.length));
+    if (!result.canceled && result.assets.length > 0) {
+      const assets = result.assets.slice(0, remaining);
+      setPendingAssets(
+        assets.map((a) => ({ uri: a.uri, imgW: a.width, imgH: a.height }))
+      );
     }
   };
 
-  const removeExistingImage = (index: number) => {
-    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  const handleAdjustComplete = (editedUris: string[]) => {
+    setImageItems((prev) =>
+      [...prev, ...editedUris.map((uri) => ({ uri, source: "new" as const }))].slice(0, 5)
+    );
+    setPendingAssets([]);
   };
 
-  const removeNewImage = (index: number) => {
-    setNewImages((prev) => prev.filter((_, i) => i !== index));
+  const handleAdjustCancel = () => {
+    setPendingAssets([]);
   };
 
   const reorderImages = (fromIndex: number, toIndex: number) => {
-    const all = [
-      ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
-      ...newImages.map((uri) => ({ uri, type: "new" as const })),
-    ];
-    if (toIndex < 0 || toIndex >= all.length || fromIndex === toIndex) return;
-    const item = all[fromIndex];
-    all.splice(fromIndex, 1);
-    all.splice(toIndex, 0, item);
-    setExistingImages(all.filter((i) => i.type === "existing").map((i) => i.uri));
-    setNewImages(all.filter((i) => i.type === "new").map((i) => i.uri));
+    setImageItems((prev) => {
+      if (
+        fromIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex < 0 ||
+        toIndex >= prev.length ||
+        fromIndex === toIndex
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [item] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, item);
+      return next;
+    });
   };
 
-  const handleRemoveImage = (index: number, type: "existing" | "new") => {
-    if (type === "existing") {
-      const all = allDisplayImages;
-      const existingIdx = existingImages.indexOf(all[index].uri);
-      if (existingIdx >= 0) removeExistingImage(existingIdx);
-    } else {
-      const all = allDisplayImages;
-      const newIdx = newImages.indexOf(all[index].uri);
-      if (newIdx >= 0) removeNewImage(newIdx);
-    }
+  const handleRemoveImage = (index: number) => {
+    setImageItems((prev) => prev.filter((_, i) => i !== index));
   };
 
   const resizeImage = async (uri: string): Promise<string> => {
@@ -188,21 +194,18 @@ export default function EditListingScreen() {
     setLoading(true);
     try {
       const uploadedMap = new Map<string, string>();
-      for (const uri of newImages) {
-        const base64 = await convertToBase64(uri);
+      for (const item of imageItems) {
+        if (item.source !== "new") continue;
+        const base64 = await convertToBase64(item.uri);
         const result = await uploadListingImage({
           imageBase64: base64,
           fileName: `listing_${Date.now()}.jpg`,
         });
-        uploadedMap.set(uri, result.url);
+        uploadedMap.set(item.uri, result.url);
       }
 
-      const displayOrder = [
-        ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
-        ...newImages.map((uri) => ({ uri, type: "new" as const })),
-      ];
-      const allImages = displayOrder.map((img) =>
-        img.type === "new" ? (uploadedMap.get(img.uri) || img.uri) : img.uri
+      const allImages = imageItems.map((item) =>
+        item.source === "new" ? (uploadedMap.get(item.uri) || item.uri) : item.uri
       );
 
       await updateMutation.mutateAsync({
@@ -219,8 +222,8 @@ export default function EditListingScreen() {
         } as any,
       });
 
-      await queryClient.invalidateQueries({ queryKey: [`/api/listings/${listingId}`] });
-      await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+      await queryClient.refetchQueries({ queryKey: [`/api/listings/${listingId}`], type: "all" });
+      await queryClient.refetchQueries({ queryKey: ["/api/listings"], type: "all" });
 
       Alert.alert("Success", "Listing updated successfully", [
         { text: "OK", onPress: () => router.back() },
@@ -241,10 +244,10 @@ export default function EditListingScreen() {
     );
   }
 
-  const allDisplayImages = [
-    ...existingImages.map((uri) => ({ uri, type: "existing" as const })),
-    ...newImages.map((uri) => ({ uri, type: "new" as const })),
-  ];
+  const allDisplayImages = imageItems.map((item) => ({
+    uri: item.uri,
+    type: item.source,
+  }));
 
   return (
     <View style={styles.container}>
@@ -273,7 +276,7 @@ export default function EditListingScreen() {
           <DraggableImageGrid
             images={allDisplayImages}
             onReorder={reorderImages}
-            onRemove={handleRemoveImage}
+            onRemove={(index) => handleRemoveImage(index)}
             onAddPhotos={pickImages}
             onDragStateChange={setIsDraggingImage}
             isDark={isDark}
@@ -440,6 +443,13 @@ export default function EditListingScreen() {
           )}
         </Pressable>
       </View>
+
+      <PhotoAdjustModal
+        assets={pendingAssets}
+        startIndex={imageItems.length}
+        onComplete={handleAdjustComplete}
+        onCancel={handleAdjustCancel}
+      />
     </View>
   );
 }

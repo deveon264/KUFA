@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,8 +9,6 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Modal,
-  Dimensions,
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -18,15 +16,14 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage, getGetListingsQueryKey } from "@workspace/api-client-react";
+import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { useSharedValue, useAnimatedStyle, runOnJS } from "react-native-reanimated";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
 
 export default function PostScreen() {
   const colors = useColors();
@@ -48,70 +45,7 @@ export default function PostScreen() {
   const [priceType, setPriceType] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [editingImage, setEditingImage] = useState<{ uri: string; rotation: number; scale: number; offsetX: number; offsetY: number; imgW: number; imgH: number } | null>(null);
-  const [editingPendingImages, setEditingPendingImages] = useState<{ uri: string; imgW: number; imgH: number }[]>([]);
-
-  const gestureScale = useSharedValue(1);
-  const gestureTransX = useSharedValue(0);
-  const gestureTransY = useSharedValue(0);
-  const savedScale = useSharedValue(1);
-  const savedTransX = useSharedValue(0);
-  const savedTransY = useSharedValue(0);
-
-  const syncGestureToState = useCallback((s: number, tx: number, ty: number) => {
-    setEditingImage((prev) => prev ? { ...prev, scale: s, offsetX: tx, offsetY: ty } : null);
-  }, []);
-
-  const resetGestureValues = useCallback(() => {
-    gestureScale.value = 1;
-    gestureTransX.value = 0;
-    gestureTransY.value = 0;
-    savedScale.value = 1;
-    savedTransX.value = 0;
-    savedTransY.value = 0;
-  }, []);
-
-  useEffect(() => {
-    if (editingImage) {
-      gestureScale.value = editingImage.scale;
-      gestureTransX.value = editingImage.offsetX;
-      gestureTransY.value = editingImage.offsetY;
-      savedScale.value = editingImage.scale;
-      savedTransX.value = editingImage.offsetX;
-      savedTransY.value = editingImage.offsetY;
-    }
-  }, [editingImage?.uri]);
-
-  const pinchGesture = Gesture.Pinch()
-    .onUpdate((e) => {
-      const newScale = Math.min(3, Math.max(0.5, savedScale.value * e.scale));
-      gestureScale.value = newScale;
-    })
-    .onEnd(() => {
-      savedScale.value = gestureScale.value;
-      runOnJS(syncGestureToState)(gestureScale.value, gestureTransX.value, gestureTransY.value);
-    });
-
-  const panGesture = Gesture.Pan()
-    .onUpdate((e) => {
-      gestureTransX.value = savedTransX.value + e.translationX;
-      gestureTransY.value = savedTransY.value + e.translationY;
-    })
-    .onEnd(() => {
-      savedTransX.value = gestureTransX.value;
-      savedTransY.value = gestureTransY.value;
-      runOnJS(syncGestureToState)(gestureScale.value, gestureTransX.value, gestureTransY.value);
-    });
-
-  const composedGesture = Gesture.Simultaneous(pinchGesture, panGesture);
-
-  const animatedImageStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: gestureTransX.value },
-      { translateY: gestureTransY.value },
-      { scale: gestureScale.value },
-    ],
-  }));
+  const [pendingAssets, setPendingAssets] = useState<PendingAsset[]>([]);
 
   const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
@@ -139,100 +73,20 @@ export default function PostScreen() {
 
     if (!result.canceled && result.assets.length > 0) {
       const assets = result.assets.slice(0, remaining);
-      const pending = assets.slice(1).map((a) => ({ uri: a.uri, imgW: a.width, imgH: a.height }));
-      setEditingPendingImages(pending);
-      setEditingImage({ uri: assets[0].uri, rotation: 0, scale: 1, offsetX: 0, offsetY: 0, imgW: assets[0].width, imgH: assets[0].height });
+      setPendingAssets(
+        assets.map((a) => ({ uri: a.uri, imgW: a.width, imgH: a.height }))
+      );
     }
   };
 
-  const CARD_ASPECT = 4 / 3;
-  const PREVIEW_W = Dimensions.get("window").width - 56;
-  const PREVIEW_H = PREVIEW_W / CARD_ASPECT;
+  const handleAdjustComplete = (editedUris: string[]) => {
+    setImages((prev) => [...prev, ...editedUris].slice(0, 5));
+    setPendingAssets([]);
+  };
 
-  const applyImageEdit = useCallback(async () => {
-    if (!editingImage) return;
-    try {
-      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
-      const actions: any[] = [];
-      const rot = ((editingImage.rotation % 360) + 360) % 360;
-      const { scale: userScale, offsetX, offsetY, imgW, imgH } = editingImage;
-      const areaW = PREVIEW_W;
-      const areaH = PREVIEW_H + 60;
-
-      if (imgW > 0 && imgH > 0) {
-        const containScale = Math.min(areaW / imgW, areaH / imgH);
-        const displayW = imgW * containScale;
-        const displayH = imgH * containScale;
-        const padX = (areaW - displayW) / 2;
-        const padY = (areaH - displayH) / 2;
-
-        const rotRad = (rot * Math.PI) / 180;
-        const cosR = Math.cos(rotRad);
-        const sinR = Math.sin(rotRad);
-        const cx = areaW / 2;
-        const cy = areaH / 2;
-
-        const mapScreenToImg = (sx: number, sy: number) => {
-          const vx = (sx - cx - offsetX) / userScale + cx;
-          const vy = (sy - cy - offsetY) / userScale + cy;
-
-          const dx = vx - cx;
-          const dy = vy - cy;
-          const urx = dx * cosR + dy * sinR + cx;
-          const ury = -dx * sinR + dy * cosR + cy;
-
-          return {
-            x: (urx - padX) / containScale,
-            y: (ury - padY) / containScale,
-          };
-        };
-
-        const c0 = mapScreenToImg(0, 0);
-        const c1 = mapScreenToImg(PREVIEW_W, 0);
-        const c2 = mapScreenToImg(PREVIEW_W, PREVIEW_H);
-        const c3 = mapScreenToImg(0, PREVIEW_H);
-
-        const allX = [c0.x, c1.x, c2.x, c3.x];
-        const allY = [c0.y, c1.y, c2.y, c3.y];
-        const minX = Math.min(...allX);
-        const minY = Math.min(...allY);
-        const maxX = Math.max(...allX);
-        const maxY = Math.max(...allY);
-
-        const cropX = Math.max(0, Math.round(minX));
-        const cropY = Math.max(0, Math.round(minY));
-        const cropRight = Math.min(imgW, Math.round(maxX));
-        const cropBottom = Math.min(imgH, Math.round(maxY));
-        const cropW = cropRight - cropX;
-        const cropH = cropBottom - cropY;
-
-        if (cropW > 0 && cropH > 0) {
-          actions.push({ crop: { originX: cropX, originY: cropY, width: cropW, height: cropH } });
-        }
-      }
-
-      if (rot !== 0) actions.push({ rotate: rot });
-      actions.push({ resize: { width: 800 } });
-      const result = await manipulateAsync(editingImage.uri, actions, { compress: 0.6, format: SaveFormat.JPEG });
-      setImages((prev) => [...prev, result.uri].slice(0, 5));
-    } catch {
-      setImages((prev) => [...prev, editingImage.uri].slice(0, 5));
-    }
-
-    if (editingPendingImages.length > 0) {
-      const [next, ...rest] = editingPendingImages;
-      setEditingPendingImages(rest);
-      setEditingImage({ uri: next.uri, rotation: 0, scale: 1, offsetX: 0, offsetY: 0, imgW: next.imgW, imgH: next.imgH });
-    } else {
-      setEditingImage(null);
-      setEditingPendingImages([]);
-    }
-  }, [editingImage, editingPendingImages, PREVIEW_W, PREVIEW_H]);
-
-  const goBackFromEditor = useCallback(() => {
-    setEditingImage(null);
-    setEditingPendingImages([]);
-  }, []);
+  const handleAdjustCancel = () => {
+    setPendingAssets([]);
+  };
 
   const removeImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
@@ -541,107 +395,12 @@ export default function PostScreen() {
         </Pressable>
       </View>
 
-      <Modal visible={!!editingImage} animationType="slide" transparent statusBarTranslucent>
-        <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={styles.editorOverlay}>
-          <View style={styles.editorContainer}>
-            <View style={styles.editorHeader}>
-              <Text style={styles.editorTitle}>Adjust Photo</Text>
-              <Text style={styles.editorSubtitle}>
-                {editingPendingImages.length > 0
-                  ? `Photo ${images.length + 1} of ${images.length + 1 + editingPendingImages.length}`
-                  : `Photo ${images.length + 1}`}
-              </Text>
-            </View>
-
-            <View style={[styles.editorPreviewOuter, { width: PREVIEW_W, height: PREVIEW_H + 60 }]}>
-              <GestureDetector gesture={composedGesture}>
-                <Animated.View style={[styles.editorGestureArea, { width: PREVIEW_W, height: PREVIEW_H + 60 }]}>
-                  {editingImage && (
-                    <Animated.View
-                      style={[
-                        {
-                          width: PREVIEW_W,
-                          height: PREVIEW_H + 60,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        },
-                        animatedImageStyle,
-                      ]}
-                    >
-                      <Image
-                        source={{ uri: editingImage.uri }}
-                        style={{
-                          width: PREVIEW_W,
-                          height: PREVIEW_H + 60,
-                          transform: [{ rotate: `${editingImage.rotation}deg` }],
-                        }}
-                        contentFit="contain"
-                      />
-                    </Animated.View>
-                  )}
-                </Animated.View>
-              </GestureDetector>
-              <View style={[styles.cardFrameBorder, { width: PREVIEW_W, height: PREVIEW_H }]} pointerEvents="none">
-                <View style={styles.cardFrameOverlay}>
-                  <Text style={styles.cardFrameLabel}>Card preview</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.editorHint}>
-              <Feather name="info" size={14} color={colors.textMuted} />
-              <Text style={styles.editorHintText}>Pinch to zoom, drag to position your photo in the card frame</Text>
-            </View>
-
-            <View style={styles.editorControls}>
-              <Pressable
-                style={styles.editorBtn}
-                onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation - 90 })}
-              >
-                <Feather name="rotate-ccw" size={20} color={colors.text} />
-                <Text style={styles.editorBtnText}>Left</Text>
-              </Pressable>
-              <Pressable
-                style={styles.editorBtn}
-                onPress={() => {
-                  resetGestureValues();
-                  editingImage && setEditingImage({ ...editingImage, offsetX: 0, offsetY: 0, scale: 1 });
-                }}
-              >
-                <Feather name="maximize" size={20} color={colors.text} />
-                <Text style={styles.editorBtnText}>Reset</Text>
-              </Pressable>
-              <Pressable
-                style={styles.editorBtn}
-                onPress={() => editingImage && setEditingImage({ ...editingImage, rotation: editingImage.rotation + 90 })}
-              >
-                <Feather name="rotate-cw" size={20} color={colors.text} />
-                <Text style={styles.editorBtnText}>Right</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.editorActions}>
-              <Pressable style={styles.editorSkipBtn} onPress={goBackFromEditor}>
-                <Feather name="arrow-left" size={16} color={colors.textSecondary} />
-                <Text style={styles.editorSkipText}>Back</Text>
-              </Pressable>
-              <Pressable style={styles.editorConfirmBtn} onPress={applyImageEdit}>
-                <LinearGradient
-                  colors={colors.gradient as unknown as string[]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.editorConfirmGradient}
-                >
-                  <Feather name="check" size={18} color={colors.white} />
-                  <Text style={styles.editorConfirmText}>Use Photo</Text>
-                </LinearGradient>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </GestureHandlerRootView>
-      </Modal>
+      <PhotoAdjustModal
+        assets={pendingAssets}
+        startIndex={images.length}
+        onComplete={handleAdjustComplete}
+        onCancel={handleAdjustCancel}
+      />
     </View>
   );
 }

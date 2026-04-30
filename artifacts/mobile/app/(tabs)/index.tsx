@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
-import { router, useNavigation } from "expo-router";
+import { router, useNavigation, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
@@ -175,6 +175,20 @@ export default function HomeScreen() {
     });
     return unsubscribe;
   }, [navigation, refetchFeatured, refetchMain]);
+
+  const focusFirstRender = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusFirstRender.current) {
+        focusFirstRender.current = false;
+        return;
+      }
+      setPage(1);
+      setHasMore(true);
+      refetchFeatured();
+      refetchMain();
+    }, [refetchFeatured, refetchMain])
+  );
 
   const featuredListings = featuredData?.listings ?? [];
   const mainListings = mainData?.listings ?? [];
