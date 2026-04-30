@@ -1062,6 +1062,207 @@ function readExifExtentFromHeic(
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// WebP: EXIF + XMP chunks must be dropped, RIFF size patched, VP8X flags cleared
+// ---------------------------------------------------------------------------
+//
+// WebP is a RIFF container. EXIF lives in an "EXIF" chunk and XMP lives in
+// an "XMP " chunk (note the trailing space — chunk types are always 4
+// ASCII bytes). The stripper must:
+//   1. drop both chunks,
+//   2. patch the RIFF size header (offset 4, little-endian uint32) to
+//      reflect the new payload length, and
+//   3. if a VP8X header is present, clear the EXIF (bit 3) and XMP
+//      (bit 2) feature-flag bits in its first payload byte so decoders
+//      don't go looking for chunks we just removed.
+//
+// A regression in any of those three steps would silently re-leak GPS
+// data or produce a malformed file, so the test pins all three.
+function buildWebpWithExifAndXmp() {
+  function chunk(type: string, data: Buffer): Buffer {
+    const header = Buffer.alloc(8);
+    header.write(type, 0, 4, "ascii");
+    header.writeUInt32LE(data.length, 4);
+    // RIFF chunks are padded to even length; the size field reports the
+    // unpadded length, so the parser knows whether to skip the pad byte.
+    if (data.length % 2 === 1) {
+      return Buffer.concat([header, data, Buffer.from([0x00])]);
+    }
+    return Buffer.concat([header, data]);
+  }
+
+  // VP8X: 10-byte payload. First byte is the feature-flag byte. Set
+  // EXIF (bit 3, 0x08), XMP (bit 2, 0x04), and Alpha (bit 4, 0x10) — the
+  // Alpha bit is unrelated to metadata and must survive the strip,
+  // proving we cleared *only* the metadata bits.
+  const vp8xPayload = Buffer.alloc(10);
+  vp8xPayload[0] = 0b00011100;
+  // bytes 1..3 reserved (zero), bytes 4..6 canvas width-1 (24-bit LE),
+  // bytes 7..9 canvas height-1 (24-bit LE). 1x1 -> zero/zero.
+
+  // VP8L bitstream — minimal, never decoded. Chosen so it does not
+  // coincidentally contain any of the GPS / chunk-type byte sequences
+  // we look for below.
+  const vp8lPayload = Buffer.from([
+    0x2f, 0x00, 0x00, 0x00, 0x00, 0x88, 0x88, 0x08,
+  ]);
+
+  // EXIF payload — TIFF (LE) with a GPSInfo IFD pointer. Same
+  // recognisable marker bytes as the JPEG/PNG/HEIC fixtures so the
+  // assertions read identically.
+  const exifPayload = Buffer.from([
+    // TIFF header (LE), IFD0 at offset 8
+    0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+    // IFD0: 1 entry (GPSInfo pointer = 0x8825) -> offset 26
+    0x01, 0x00,
+    0x25, 0x88, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, // next IFD = 0
+    // GPS IFD: 1 entry, GPSLatitude RATIONAL[3] -> data at offset 44
+    0x01, 0x00,
+    0x02, 0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, // next IFD = 0
+    // GPSLatitude rationals: 37/1, 25/1, 2043/100. The seconds numerator
+    // (2043 = 0x07FB, little-endian -> FB 07 00 00) is the marker we
+    // sniff for after the round-trip.
+    0x25, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0xfb, 0x07, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
+  ]);
+
+  // XMP packet with a recognisable GPSLatitude string. Crafted to be an
+  // odd number of bytes (153) so chunk() has to emit a RIFF pad byte —
+  // exercising the stripper's handling of padded chunks rather than just
+  // even-aligned ones.
+  const xmpPayload = Buffer.from(
+    '<x:xmpmeta xmlns:exif="http://ns.adobe.com/exif/1.0/"> ' +
+      "<exif:GPSLatitude>37.4</exif:GPSLatitude>" +
+      "<exif:GPSLongitude>-122.1</exif:GPSLongitude>" +
+      "</x:xmpmeta>",
+    "utf8",
+  );
+
+  const body = Buffer.concat([
+    chunk("VP8X", vp8xPayload),
+    chunk("VP8L", vp8lPayload),
+    chunk("EXIF", exifPayload),
+    chunk("XMP ", xmpPayload),
+  ]);
+
+  // RIFF "size" field at offset 4 covers the "WEBP" tag plus all chunks
+  // (i.e. file length minus 8).
+  const riff = Buffer.alloc(12);
+  riff.write("RIFF", 0, 4, "ascii");
+  riff.writeUInt32LE(4 + body.length, 4);
+  riff.write("WEBP", 8, 4, "ascii");
+
+  return Buffer.concat([riff, body]);
+}
+
+// Locate a top-level RIFF chunk by its 4-byte ASCII type and return the
+// slice (header + payload + pad) so the assertions can pick it out of the
+// stored bytes without hard-coding offsets that would break if the
+// stripper ever reorders chunks.
+function findWebpChunk(buf: Buffer, type: string): Buffer | null {
+  let i = 12; // skip RIFF header
+  while (i + 8 <= buf.length) {
+    const t = buf.slice(i, i + 4).toString("ascii");
+    const size = buf.readUInt32LE(i + 4);
+    let end = i + 8 + size;
+    if (size % 2 === 1) end++;
+    if (end > buf.length) return null;
+    if (t === type) return buf.slice(i, end);
+    i = end;
+  }
+  return null;
+}
+
+describe("EXIF / GPS metadata is stripped from WebP uploads", () => {
+  it("drops the EXIF and XMP chunks, patches the RIFF size, and clears the VP8X flag bits", async () => {
+    const user = await createUser("WebpExifUploader");
+
+    const webpWithMetadata = buildWebpWithExifAndXmp();
+
+    // Sanity-check the fixture: if the chunk type bytes or GPS marker
+    // bytes are not present in the upload, the post-upload assertions
+    // are trivially true and the test proves nothing.
+    expect(webpWithMetadata.slice(0, 4).toString("ascii")).toBe("RIFF");
+    expect(webpWithMetadata.slice(8, 12).toString("ascii")).toBe("WEBP");
+    expect(webpWithMetadata.includes(Buffer.from("EXIF", "ascii"))).toBe(true);
+    expect(webpWithMetadata.includes(Buffer.from("XMP ", "ascii"))).toBe(true);
+    expect(
+      webpWithMetadata.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+    expect(
+      webpWithMetadata.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00])),
+    ).toBe(true);
+    expect(
+      webpWithMetadata.includes(Buffer.from("GPSLatitude", "ascii")),
+    ).toBe(true);
+
+    // VP8X feature byte starts out with EXIF (bit 3) + XMP (bit 2) +
+    // Alpha (bit 4) set.
+    const vp8xBefore = findWebpChunk(webpWithMetadata, "VP8X");
+    expect(vp8xBefore).not.toBeNull();
+    expect(vp8xBefore![8]).toBe(0b00011100);
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", webpWithMetadata, {
+        filename: "vacation.webp",
+        contentType: "image/webp",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/webp");
+
+    // Still a valid WebP (RIFF / WEBP magic preserved at the head).
+    expect(stored.buffer.slice(0, 4).toString("ascii")).toBe("RIFF");
+    expect(stored.buffer.slice(8, 12).toString("ascii")).toBe("WEBP");
+
+    // The EXIF and XMP chunks must be gone — checking the raw 4-byte
+    // chunk-type strings is sufficient because they are not present
+    // anywhere in the VP8X / VP8L payloads of this fixture.
+    expect(stored.buffer.includes(Buffer.from("EXIF", "ascii"))).toBe(false);
+    expect(stored.buffer.includes(Buffer.from("XMP ", "ascii"))).toBe(false);
+
+    // And the GPS payload bytes themselves — both the binary EXIF
+    // markers and the XMP text — must not survive anywhere in the
+    // stored bytes.
+    expect(
+      stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(false);
+    expect(
+      stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00])),
+    ).toBe(false);
+    expect(stored.buffer.includes(Buffer.from("GPSLatitude", "ascii"))).toBe(
+      false,
+    );
+
+    // The RIFF top-level size header must be recomputed to match the
+    // stripped payload. RIFF size = file length - 8 (the "RIFF" tag
+    // and the size field itself are not counted).
+    const riffSize = stored.buffer.readUInt32LE(4);
+    expect(riffSize).toBe(stored.buffer.length - 8);
+
+    // VP8X is still present, but its feature byte must have the EXIF
+    // (bit 3) and XMP (bit 2) bits cleared. Unrelated bits — here the
+    // Alpha bit (bit 4, 0x10) — must survive untouched, otherwise the
+    // stripper is over-reaching and would corrupt real photos.
+    const vp8xAfter = findWebpChunk(stored.buffer, "VP8X");
+    expect(vp8xAfter).not.toBeNull();
+    expect(vp8xAfter![8] & 0b00001100).toBe(0);
+    expect(vp8xAfter![8] & 0b00010000).toBe(0b00010000);
+
+    // VP8L bitstream chunk must survive — the stripper only touches
+    // metadata chunks.
+    expect(findWebpChunk(stored.buffer, "VP8L")).not.toBeNull();
+  });
+});
+
 describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", () => {
   it("serves back the same bytes and content-type that the listing-image upload returned", async () => {
     const user = await createUser("RoundTrip");
