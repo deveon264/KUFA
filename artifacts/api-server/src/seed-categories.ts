@@ -1,34 +1,6 @@
-import { db } from "@workspace/db";
+import { db, CANONICAL_CATEGORIES, NON_CANONICAL_DISPLAY_ORDER } from "@workspace/db";
 import { categoriesTable, listingsTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-
-const DEFAULT_CATEGORIES = [
-  { name: "Electronics", icon: "monitor" },
-  { name: "Vehicles", icon: "truck" },
-  { name: "Housing", icon: "home" },
-  { name: "Furniture", icon: "grid" },
-  { name: "Smartwatches", icon: "watch" },
-  { name: "Food", icon: "food-outline" },
-  { name: "Drinks", icon: "cup-outline" },
-  { name: "Clothing", icon: "tshirt-crew-outline" },
-  { name: "Shoes", icon: "shoe-formal" },
-  { name: "Accessories", icon: "shopping-bag" },
-  { name: "Wigs", icon: "face-woman" },
-  { name: "Cosmetics", icon: "lipstick" },
-  { name: "Home Appliances", icon: "microwave" },
-  { name: "Gaming", icon: "gamepad-variant-outline" },
-  { name: "Fitness", icon: "dumbbell" },
-  { name: "Books", icon: "book-open" },
-  { name: "Equipment", icon: "settings" },
-  { name: "Kids Stuff", icon: "baby-carriage" },
-  { name: "Pets", icon: "paw" },
-  { name: "Livestock", icon: "cow" },
-  { name: "Plants", icon: "flower-outline" },
-  { name: "Art", icon: "palette" },
-  { name: "Services", icon: "tool" },
-  { name: "Jobs", icon: "briefcase" },
-  { name: "Other", icon: "package" },
-];
+import { and, eq, lt, notInArray } from "drizzle-orm";
 
 export async function seedCategories() {
   try {
@@ -59,12 +31,28 @@ export async function seedCategories() {
       }
     }
 
-    for (const cat of DEFAULT_CATEGORIES) {
+    for (let i = 0; i < CANONICAL_CATEGORIES.length; i++) {
+      const cat = CANONICAL_CATEGORIES[i];
+      const displayOrder = i;
       await db
         .insert(categoriesTable)
-        .values(cat)
-        .onConflictDoNothing({ target: categoriesTable.name });
+        .values({ name: cat.name, icon: cat.icon, displayOrder })
+        .onConflictDoUpdate({
+          target: categoriesTable.name,
+          set: { icon: cat.icon, displayOrder },
+        });
     }
+
+    const canonicalNames = CANONICAL_CATEGORIES.map((c) => c.name);
+    await db
+      .update(categoriesTable)
+      .set({ displayOrder: NON_CANONICAL_DISPLAY_ORDER })
+      .where(
+        and(
+          notInArray(categoriesTable.name, canonicalNames),
+          lt(categoriesTable.displayOrder, NON_CANONICAL_DISPLAY_ORDER),
+        ),
+      );
 
     console.log("Categories seeded successfully");
   } catch (error) {

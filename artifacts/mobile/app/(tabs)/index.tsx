@@ -114,21 +114,7 @@ export default function HomeScreen() {
   }, [headerAnim]);
 
   const { data: rawCategories } = useGetCategories();
-  const CATEGORY_ORDER = [
-    "Electronics", "Vehicles", "Housing", "Jobs", "Phones",
-    "Smartwatches", "Food", "Drinks", "Furniture", "Clothing",
-    "Shoes", "Accessories", "Wigs", "Cosmetics", "Home Appliances",
-    "Services", "Gaming", "Fitness", "Books", "Equipment",
-    "Kids Stuff", "Pets", "Livestock", "Plants", "Art", "Other",
-  ];
-  const categories = useMemo(() => {
-    const cats = rawCategories ?? [];
-    return [...cats].sort((a, b) => {
-      const ai = CATEGORY_ORDER.indexOf(a.name);
-      const bi = CATEGORY_ORDER.indexOf(b.name);
-      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-    });
-  }, [rawCategories]);
+  const categories = useMemo(() => rawCategories ?? [], [rawCategories]);
 
   useEffect(() => {
     setPage(1);

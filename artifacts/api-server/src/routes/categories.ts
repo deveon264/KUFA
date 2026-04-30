@@ -1,13 +1,16 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { categoriesTable, listingsTable } from "@workspace/db/schema";
-import { eq, count, and } from "drizzle-orm";
+import { eq, count, and, asc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 router.get("/categories", async (_req, res) => {
   try {
-    const categories = await db.select().from(categoriesTable);
+    const categories = await db
+      .select()
+      .from(categoriesTable)
+      .orderBy(asc(categoriesTable.displayOrder), asc(categoriesTable.name));
 
     const result = await Promise.all(
       categories.map(async (cat) => {

@@ -1,4 +1,4 @@
-import { pgTable, serial, text } from "drizzle-orm/pg-core";
+import { integer, pgTable, serial, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -6,6 +6,7 @@ export const categoriesTable = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   icon: text("icon").notNull(),
+  displayOrder: integer("display_order").notNull().default(9999),
 });
 
 export const insertCategorySchema = createInsertSchema(categoriesTable).omit({ id: true });
