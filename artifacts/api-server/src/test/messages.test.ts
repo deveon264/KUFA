@@ -404,6 +404,158 @@ describe("GET /api/messages/unread-count", () => {
   });
 });
 
+describe("per-user conversation actions fan out to the caller's other devices", () => {
+  it("POST /messages/conversations/:id/pin publishes conversation:updated to the caller's own user id", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(buyer.id, {
+      type: "conversation:updated",
+      conversationId: convId,
+    });
+  });
+
+  it("POST /messages/conversations/:id/pin stays silent when the conversation is already pinned (no-op replay)", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    realtimeMock.publishToUser.mockClear();
+
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    const selfUpdates = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id &&
+        (ev as { type: string }).type === "conversation:updated",
+    );
+    expect(selfUpdates).toHaveLength(0);
+  });
+
+  it("DELETE /messages/conversations/:id/pin publishes conversation:updated to the caller, but stays silent if no pin existed", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    // Unpin with no existing pin → no broadcast.
+    await request(app)
+      .delete(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    let selfUpdates = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id &&
+        (ev as { type: string }).type === "conversation:updated",
+    );
+    expect(selfUpdates).toHaveLength(0);
+
+    // Pin first, then unpin → unpin should broadcast.
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    realtimeMock.publishToUser.mockClear();
+
+    await request(app)
+      .delete(`/api/messages/conversations/${convId}/pin`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(buyer.id, {
+      type: "conversation:updated",
+      conversationId: convId,
+    });
+  });
+
+  it("POST /messages/conversations/:id/soft-delete publishes conversation:updated to the caller's own user id, and stays silent on replay", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/soft-delete`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(buyer.id, {
+      type: "conversation:updated",
+      conversationId: convId,
+    });
+
+    realtimeMock.publishToUser.mockClear();
+
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/soft-delete`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    const selfUpdates = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id &&
+        (ev as { type: string }).type === "conversation:updated",
+    );
+    expect(selfUpdates).toHaveLength(0);
+  });
+
+  it("DELETE /messages/conversations/:id/soft-delete publishes conversation:updated to the caller when restoring, but not when nothing was deleted", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    // Restore with no soft-delete in place → no broadcast.
+    await request(app)
+      .delete(`/api/messages/conversations/${convId}/soft-delete`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    let selfUpdates = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id &&
+        (ev as { type: string }).type === "conversation:updated",
+    );
+    expect(selfUpdates).toHaveLength(0);
+
+    // Soft-delete then restore → restore should broadcast.
+    await request(app)
+      .post(`/api/messages/conversations/${convId}/soft-delete`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    realtimeMock.publishToUser.mockClear();
+
+    await request(app)
+      .delete(`/api/messages/conversations/${convId}/soft-delete`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(buyer.id, {
+      type: "conversation:updated",
+      conversationId: convId,
+    });
+  });
+});
+
 describe("realtime broadcasts on each read path", () => {
   it("GET /messages/:id and POST /messages/conversations/:id/read both fire message:read with the matching pointer", async () => {
     const buyer = await createUser("Buyer");

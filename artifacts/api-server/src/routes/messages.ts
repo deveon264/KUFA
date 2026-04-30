@@ -363,6 +363,15 @@ router.post("/messages/conversations/:id/pin", authMiddleware, async (req: AuthR
       .limit(1);
     if (!existing) {
       await db.insert(conversationPinsTable).values({ conversationId: convId, userId: req.userId! });
+      // Self-targeted broadcast so the caller's other signed-in devices
+      // reorder the conversation list (pinned threads float to the top)
+      // without waiting for the next refetch. Mirrors the read-pointer
+      // multi-device sync added in task #144. Only fired when the pin
+      // actually changed state to keep no-op replays silent.
+      publishToUser(req.userId!, {
+        type: "conversation:updated",
+        conversationId: convId,
+      });
     }
     res.json({ success: true });
   } catch (error) {
@@ -378,8 +387,19 @@ router.delete("/messages/conversations/:id/pin", authMiddleware, async (req: Aut
       res.status(400).json({ error: "Invalid conversation ID" });
       return;
     }
-    await db.delete(conversationPinsTable)
+    const result = await db.delete(conversationPinsTable)
       .where(and(eq(conversationPinsTable.conversationId, convId), eq(conversationPinsTable.userId, req.userId!)));
+    const removed = (result as unknown as { rowCount?: number }).rowCount ?? 0;
+    if (removed > 0) {
+      // Self-targeted broadcast so the caller's other signed-in devices
+      // drop the pin (and re-sort the list) without polling. We only
+      // emit when an actual row was deleted to avoid no-op chatter on
+      // repeat unpin attempts.
+      publishToUser(req.userId!, {
+        type: "conversation:updated",
+        conversationId: convId,
+      });
+    }
     res.json({ success: true });
   } catch (error) {
     console.error("Unpin conversation error:", error);
@@ -404,6 +424,14 @@ router.post("/messages/conversations/:id/soft-delete", authMiddleware, async (re
       .limit(1);
     if (!existing) {
       await db.insert(conversationSoftDeletesTable).values({ conversationId: convId, userId: req.userId! });
+      // Tell the caller's other signed-in devices to drop this thread
+      // from their active list (and surface it under "deleted") within
+      // a second, instead of waiting for a refetch. Only fires on a
+      // real state change to keep no-op replays silent.
+      publishToUser(req.userId!, {
+        type: "conversation:updated",
+        conversationId: convId,
+      });
     }
     res.json({ success: true });
   } catch (error) {
@@ -419,8 +447,19 @@ router.delete("/messages/conversations/:id/soft-delete", authMiddleware, async (
       res.status(400).json({ error: "Invalid conversation ID" });
       return;
     }
-    await db.delete(conversationSoftDeletesTable)
+    const result = await db.delete(conversationSoftDeletesTable)
       .where(and(eq(conversationSoftDeletesTable.conversationId, convId), eq(conversationSoftDeletesTable.userId, req.userId!)));
+    const removed = (result as unknown as { rowCount?: number }).rowCount ?? 0;
+    if (removed > 0) {
+      // Self-targeted broadcast so the caller's other signed-in devices
+      // bring the restored thread back into the active list within a
+      // second. Only fires on a real state change to keep no-op replays
+      // silent.
+      publishToUser(req.userId!, {
+        type: "conversation:updated",
+        conversationId: convId,
+      });
+    }
     res.json({ success: true });
   } catch (error) {
     console.error("Restore conversation error:", error);
