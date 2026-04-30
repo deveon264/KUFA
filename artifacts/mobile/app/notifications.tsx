@@ -14,6 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import { Swipeable } from "react-native-gesture-handler";
 import { useQueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -152,59 +153,91 @@ function NotificationRow({
   const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const cfg = getTypeConfig(item.type, colors, isDark);
+  const swipeableRef = useRef<Swipeable>(null);
 
-  return (
+  const renderRightActions = () => (
     <Pressable
       style={({ pressed }) => [
-        styles.row,
-        !item.isRead && styles.rowUnread,
-        pressed && { opacity: 0.75 },
+        styles.swipeAction,
+        pressed && { opacity: 0.85 },
       ]}
-      onPress={() => onPress(item.id)}
-      onLongPress={() => onLongPress(item)}
-      delayLongPress={350}
+      accessibilityRole="button"
+      accessibilityLabel={`Mute ${item.title}`}
+      onPress={() => {
+        swipeableRef.current?.close();
+        onLongPress(item);
+      }}
     >
-      <View style={[styles.iconWrap, { backgroundColor: cfg.bg }]}>
-        <Feather name={cfg.icon as any} size={20} color={cfg.color} />
-      </View>
-
-      <View style={styles.rowContent}>
-        <View style={styles.rowTop}>
-          <Text style={[styles.rowTitle, !item.isRead && styles.rowTitleUnread]} numberOfLines={expanded ? undefined : 1}>
-            {item.title}
-          </Text>
-          <Text style={styles.rowTime}>{timeAgo(item.createdAt)}</Text>
-        </View>
-        <Text style={styles.rowBody} numberOfLines={expanded ? undefined : 3}>
-          {item.body}
-        </Text>
-        {expanded && (
-          <View style={styles.expandedActions}>
-            <Pressable
-              onPress={(e) => {
-                // Stop the press from bubbling to the row Pressable, which
-                // would toggle the row collapsed and cancel the navigation.
-                e.stopPropagation?.();
-                onManageInSettings(item);
-              }}
-              hitSlop={6}
-              accessibilityRole="link"
-              accessibilityLabel="Manage notifications in Settings"
-              style={({ pressed }) => [
-                styles.manageLinkBtn,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Feather name="settings" size={13} color={colors.accent} />
-              <Text style={styles.manageLinkText}>Manage in Settings</Text>
-            </Pressable>
-            <Text style={styles.tapHint}>Long-press to mute</Text>
-          </View>
-        )}
-      </View>
-
-      {!item.isRead && <View style={styles.unreadDot} />}
+      <Feather name="bell-off" size={20} color="#FFFFFF" />
+      <Text style={styles.swipeActionText}>Mute</Text>
     </Pressable>
+  );
+
+  return (
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      friction={2}
+      rightThreshold={40}
+      overshootRight={false}
+      enableTrackpadTwoFingerGesture
+    >
+      <Pressable
+        style={({ pressed }) => [
+          styles.row,
+          !item.isRead && styles.rowUnread,
+          pressed && { opacity: 0.75 },
+        ]}
+        onPress={() => onPress(item.id)}
+        onLongPress={() => onLongPress(item)}
+        delayLongPress={350}
+      >
+        <View style={[styles.iconWrap, { backgroundColor: cfg.bg }]}>
+          <Feather name={cfg.icon as any} size={20} color={cfg.color} />
+        </View>
+
+        <View style={styles.rowContent}>
+          <View style={styles.rowTop}>
+            <Text style={[styles.rowTitle, !item.isRead && styles.rowTitleUnread]} numberOfLines={expanded ? undefined : 1}>
+              {item.title}
+            </Text>
+            <Text style={styles.rowTime}>{timeAgo(item.createdAt)}</Text>
+          </View>
+          <Text style={styles.rowBody} numberOfLines={expanded ? undefined : 3}>
+            {item.body}
+          </Text>
+          {expanded && (
+            <View style={styles.expandedActions}>
+              <Pressable
+                onPress={(e) => {
+                  // Stop the press from bubbling to the row Pressable, which
+                  // would toggle the row collapsed and cancel the navigation.
+                  e.stopPropagation?.();
+                  onManageInSettings(item);
+                }}
+                hitSlop={6}
+                accessibilityRole="link"
+                accessibilityLabel="Manage notifications in Settings"
+                style={({ pressed }) => [
+                  styles.manageLinkBtn,
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Feather name="settings" size={13} color={colors.accent} />
+                <Text style={styles.manageLinkText}>Manage in Settings</Text>
+              </Pressable>
+              <Text style={styles.tapHint}>
+                {Platform.OS === "web"
+                  ? "Long-press to mute"
+                  : "Swipe left or long-press to mute"}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {!item.isRead && <View style={styles.unreadDot} />}
+      </Pressable>
+    </Swipeable>
   );
 }
 
@@ -717,6 +750,20 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     backgroundColor: c.accent,
     marginTop: 6,
     flexShrink: 0,
+  },
+  swipeAction: {
+    backgroundColor: c.error,
+    width: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "column",
+    gap: 4,
+    paddingHorizontal: 12,
+  },
+  swipeActionText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
   },
   emptyState: {
     alignItems: "center",
