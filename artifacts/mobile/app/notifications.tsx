@@ -501,19 +501,30 @@ export default function NotificationsScreen() {
           <Feather name="arrow-left" size={22} color={colors.white} />
         </Pressable>
         <Text style={styles.navTitle}>Notifications</Text>
-        <Pressable
-          style={styles.markAllBtn}
-          onPress={markAllRead}
-          disabled={unreadCount === 0 || markingAll}
-        >
-          {markingAll ? (
-            <ActivityIndicator size="small" color={colors.white} />
-          ) : (
-            <Text style={styles.markAllText}>
-              Mark all read
-            </Text>
-          )}
-        </Pressable>
+        <View style={styles.navActions}>
+          <Pressable
+            style={styles.markAllBtn}
+            onPress={markAllRead}
+            disabled={unreadCount === 0 || markingAll}
+          >
+            {markingAll ? (
+              <ActivityIndicator size="small" color={colors.white} />
+            ) : (
+              <Text style={styles.markAllText}>
+                Mark all read
+              </Text>
+            )}
+          </Pressable>
+          <Pressable
+            style={styles.settingsBtn}
+            onPress={() => router.push("/notification-preferences")}
+            accessibilityRole="button"
+            accessibilityLabel="Notification settings"
+            hitSlop={6}
+          >
+            <Feather name="settings" size={16} color={colors.white} />
+          </Pressable>
+        </View>
       </LinearGradient>
 
       {loading ? (
@@ -637,10 +648,30 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: c.white,
   },
+  navActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   markAllBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     minWidth: 80,
+    alignItems: "center",
+    justifyContent: "center",
+    ...(isDark ? {
+      backgroundColor: "rgba(58,67,64,0.6)",
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.15)",
+      borderRadius: 14,
+    } : {
+      backgroundColor: "rgba(255,255,255,0.15)",
+      borderRadius: 14,
+    }),
+  },
+  settingsBtn: {
+    width: 28,
+    height: 28,
     alignItems: "center",
     justifyContent: "center",
     ...(isDark ? {
