@@ -88,6 +88,7 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
     - `expo-image` for efficient image caching.
 - **Database Schema:** Includes tables for users (with soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications, password_reset_codes, user_reports, and blocked_users.
 - **TypeScript Composite Projects:** Leverages `composite: true` and project references for efficient type checking and dependency graph management across packages.
+- **CI/Validation:** A `typecheck` validation runs `pnpm --filter @workspace/mobile --filter @workspace/api-server -r typecheck` on every push, failing the build on any TypeScript error in the mobile app or api-server.
 
 # External Dependencies
 
