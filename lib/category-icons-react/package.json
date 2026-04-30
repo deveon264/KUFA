@@ -1,0 +1,17 @@
+{
+  "name": "@workspace/category-icons-react",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
+    "react-feather": "^2.0.10"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  }
+}

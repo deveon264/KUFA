@@ -13,6 +13,9 @@
       "path": "./lib/api-client-react"
     },
     {
+      "path": "./lib/category-icons-react"
+    },
+    {
       "path": "./lib/api-spec"
     },
     {
