@@ -8,6 +8,7 @@ import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/a
 import { getCityCoordinates } from "../city-coordinates";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
+import { stripImageMetadata } from "../lib/imageMetadata";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -429,8 +430,13 @@ router.post(
 
       const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "image.jpg";
 
+      // Scrub EXIF / XMP / GPS metadata before the bytes leave this
+      // process. Phone cameras embed home-address-precision GPS in
+      // JPEG / HEIC EXIF; we don't want that to land in Object Storage.
+      const scrubbedBuffer = stripImageMetadata(req.file.buffer, sniffedMime);
+
       const { objectId } = await objectStorageService.uploadBuffer({
-        buffer: req.file.buffer,
+        buffer: scrubbedBuffer,
         contentType: sniffedMime,
       });
 

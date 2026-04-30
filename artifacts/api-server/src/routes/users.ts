@@ -8,6 +8,7 @@ import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
+import { stripImageMetadata } from "../lib/imageMetadata";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -115,8 +116,13 @@ router.post(
 
       const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "profile.jpg";
 
+      // Scrub EXIF / XMP / GPS metadata before persisting. Profile
+      // photos are typically taken on phones and would otherwise leak
+      // the user's home coordinates to anyone who downloads them.
+      const scrubbedBuffer = stripImageMetadata(req.file.buffer, sniffedMime);
+
       const { objectId } = await objectStorageService.uploadBuffer({
-        buffer: req.file.buffer,
+        buffer: scrubbedBuffer,
         contentType: sniffedMime,
       });
 

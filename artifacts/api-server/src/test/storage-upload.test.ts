@@ -286,6 +286,168 @@ describe("POST /api/users/me/profile-photo", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// EXIF stripping
+// ---------------------------------------------------------------------------
+//
+// Build a synthetic JPEG that carries an APP1/EXIF segment with a GPS IFD
+// pointing at recognisable lat/lng rationals. The bytes are not a decodable
+// photo — they're just enough JPEG marker structure for the metadata
+// stripper to walk and the upload route to accept (the route only sniffs
+// the magic prefix `FF D8 FF`). The GPS tag id (0x8825) and the GPS
+// payload values give us specific byte sequences to look for after the
+// round-trip; if any survive the upload, EXIF stripping silently failed.
+function buildJpegWithGpsExif() {
+  const SOI = Buffer.from([0xff, 0xd8]);
+
+  // TIFF header (little-endian, IFD0 at offset 8)
+  const tiffHeader = Buffer.from([
+    0x49, 0x49, 0x2a, 0x00,
+    0x08, 0x00, 0x00, 0x00,
+  ]);
+
+  // IFD0: 1 entry pointing at the GPS IFD at offset 0x1a (26).
+  // IFD0 size = 2 (count) + 12 (entry) + 4 (next-IFD) = 18, so GPS IFD
+  // begins at TIFF offset 8 + 18 = 26.
+  const ifd0 = Buffer.from([
+    0x01, 0x00,
+    0x25, 0x88, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+
+  // GPS IFD: 4 entries (LatRef, Lat, LngRef, Lng).
+  // GPS IFD size = 2 + 4*12 + 4 = 54, so the rational data sits at
+  // offset 26 + 54 = 80. Lat takes 24 bytes, so Lng starts at 104.
+  const gpsIfd = Buffer.from([
+    0x04, 0x00,
+    // GPSLatitudeRef = "N"
+    0x01, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x00, 0x4e, 0x00, 0x00, 0x00,
+    // GPSLatitude (RATIONAL[3]) -> offset 80
+    0x02, 0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x50, 0x00, 0x00, 0x00,
+    // GPSLongitudeRef = "W"
+    0x03, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x00, 0x57, 0x00, 0x00, 0x00,
+    // GPSLongitude (RATIONAL[3]) -> offset 104
+    0x04, 0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x68, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+
+  // GPSLatitude: 37/1, 25/1, 2043/100  (Mountain View, CA-ish)
+  const gpsLatData = Buffer.from([
+    0x25, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0xfb, 0x07, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
+  ]);
+  // GPSLongitude: 122/1, 5/1, 594/100
+  const gpsLngData = Buffer.from([
+    0x7a, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x05, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x52, 0x02, 0x00, 0x00, 0x64, 0x00, 0x00, 0x00,
+  ]);
+
+  const exifPayload = Buffer.concat([
+    Buffer.from("Exif\0\0", "ascii"),
+    tiffHeader,
+    ifd0,
+    gpsIfd,
+    gpsLatData,
+    gpsLngData,
+  ]);
+
+  // APP1 length covers itself (the 2-byte length field) plus the payload.
+  const app1Length = exifPayload.length + 2;
+  const app1Header = Buffer.from([
+    0xff, 0xe1,
+    (app1Length >> 8) & 0xff,
+    app1Length & 0xff,
+  ]);
+
+  const EOI = Buffer.from([0xff, 0xd9]);
+
+  return Buffer.concat([SOI, app1Header, exifPayload, EOI]);
+}
+
+describe("EXIF / GPS metadata is stripped from uploads", () => {
+  it("removes EXIF, GPS coordinates, and the APP1 marker from a listing image", async () => {
+    const user = await createUser("ExifUploader");
+
+    const jpegWithGps = buildJpegWithGpsExif();
+    // Sanity-check the test fixture itself: GPS payload bytes must
+    // appear in the raw upload, otherwise the assertion below is
+    // trivially true and the test proves nothing.
+    expect(jpegWithGps.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(true);
+    // GPS IFD pointer tag (0x8825, little-endian -> 0x25 0x88).
+    expect(
+      jpegWithGps.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+    // 2043 (= 0x07FB) appears as the latitude seconds numerator.
+    expect(jpegWithGps.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      true,
+    );
+
+    const res = await request(app)
+      .post("/api/listings/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", jpegWithGps, {
+        filename: "vacation.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/jpeg");
+
+    // Still a JPEG (starts with SOI + a marker prefix, ends with EOI).
+    expect(stored.buffer[0]).toBe(0xff);
+    expect(stored.buffer[1]).toBe(0xd8);
+    expect(stored.buffer[stored.buffer.length - 2]).toBe(0xff);
+    expect(stored.buffer[stored.buffer.length - 1]).toBe(0xd9);
+
+    // No APP1/APP* segments left, no "Exif\0\0" header, no GPS IFD
+    // pointer tag, and none of the GPS payload byte runs.
+    expect(stored.buffer.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      false,
+    );
+
+    // Spot-check: no FF E1 (APP1) marker remains. (FF E1 inside entropy
+    // data would need a preceding non-stuffed marker context, which our
+    // synthetic JPEG does not have, so a plain `includes` is safe here.)
+    expect(stored.buffer.includes(Buffer.from([0xff, 0xe1]))).toBe(false);
+  });
+
+  it("removes EXIF metadata from a profile photo upload too", async () => {
+    const user = await createUser("ExifProfile");
+
+    const jpegWithGps = buildJpegWithGpsExif();
+
+    const res = await request(app)
+      .post("/api/users/me/profile-photo")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", jpegWithGps, {
+        filename: "selfie.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.buffer.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+  });
+});
+
 describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", () => {
   it("serves back the same bytes and content-type that the listing-image upload returned", async () => {
     const user = await createUser("RoundTrip");
