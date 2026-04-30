@@ -704,29 +704,20 @@ export default function ChatScreen() {
       const localPath = `${FileSystem.cacheDirectory}${safeName}`;
       let mimeType = "application/octet-stream";
 
-      if (uri.startsWith("data:")) {
-        // Legacy path: the file came back as a base64 data URI on the
-        // message row. Decode the payload locally before sharing.
-        const base64Data = uri.split(",")[1] ?? "";
-        mimeType = uri.split(";")[0].split(":")[1] || mimeType;
-        await FileSystem.writeAsStringAsync(localPath, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-      } else {
-        // New path: the URL points at the API's object-storage serve
-        // route. Resolve relative paths against the configured API base
-        // URL, then download the bytes locally so we can hand them off
-        // to the OS share sheet.
-        const absoluteUrl = resolveImageUri(uri) || uri;
-        const downloaded = await FileSystem.downloadAsync(
-          absoluteUrl,
-          localPath,
-        );
-        mimeType =
-          (downloaded.headers["content-type"] as string | undefined) ||
-          (downloaded.headers["Content-Type"] as string | undefined) ||
-          mimeType;
-      }
+      // Document attachments are now always served from object storage:
+      // resolve relative paths against the configured API base URL, then
+      // download the bytes locally so we can hand them off to the OS
+      // share sheet. The legacy `data:` data-URI fallback was removed
+      // after the historical base64 rows were migrated.
+      const absoluteUrl = resolveImageUri(uri) || uri;
+      const downloaded = await FileSystem.downloadAsync(
+        absoluteUrl,
+        localPath,
+      );
+      mimeType =
+        (downloaded.headers["content-type"] as string | undefined) ||
+        (downloaded.headers["Content-Type"] as string | undefined) ||
+        mimeType;
 
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
