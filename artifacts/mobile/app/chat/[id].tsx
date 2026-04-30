@@ -49,6 +49,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 
 import {
+  buildUploadRetryAlertButtons,
   formatSendFileAlert,
   formatSendVideoErrorMessage,
   validateChatFile,
@@ -803,92 +804,136 @@ export default function ChatScreen() {
     [queryClient],
   );
 
-  const confirmSendImage = useCallback(async () => {
+  // The actual photo upload work, parameterised by the picked asset +
+  // captured replyId so the failure alert's "Try again" button can
+  // re-run the same upload without forcing the user to re-pick the
+  // file or re-quote the same message. Each call generates a fresh
+  // tempId / AbortController so retries get their own optimistic
+  // bubble and progress bar (task-209). A ref to this callback is
+  // kept below so the retry always invokes the latest closure even
+  // if the component re-rendered while the failure alert was on
+  // screen (so the freshest convId is picked up).
+  const performImageUpload = useCallback(
+    async (
+      picked: { uri: string; mimeType?: string | null; fileName?: string | null },
+      replyId: number | null,
+    ) => {
+      const tempId = -Date.now();
+      const controller = new AbortController();
+      const currentConvId = convId;
+      const filename = picked.fileName?.trim() || "image.jpg";
+      const mimeType = picked.mimeType?.trim() || "image/jpeg";
+
+      if (currentConvId) {
+        const tempMsg: ChatMessage = {
+          id: tempId,
+          conversationId: currentConvId,
+          senderId: user?.id ?? 0,
+          text: "📷 Photo",
+          // The picker URI (file:// / ph:// / content://) is recognised as
+          // already-absolute by resolveImageUri and rendered directly by
+          // <Image>, so the local preview shows up instantly.
+          imageUrl: picked.uri,
+          replyToId: replyId ?? null,
+          createdAt: new Date().toISOString(),
+        };
+        queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+          if (!old) return [tempMsg];
+          return [...(old as ChatMessage[]), tempMsg];
+        });
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }
+      setPendingUploads((prev) => ({
+        ...prev,
+        [tempId]: { kind: "image", progress: 0, controller },
+      }));
+
+      try {
+        const newMessage = await sendImageMessage(
+          {
+            image: {
+              uri: picked.uri,
+              name: filename,
+              type: mimeType,
+            } as unknown as Blob,
+            text: "📷 Photo",
+            conversationId: currentConvId ? String(currentConvId) : undefined,
+            receiverId: String(receiverId || ""),
+            listingId: String(listingId || ""),
+            replyToId: replyId ? String(replyId) : undefined,
+          },
+          buildUploadOptionsForTemp(tempId, controller),
+        );
+
+        if (!currentConvId && newMessage.conversationId) {
+          setConvId(newMessage.conversationId);
+        }
+        const resolvedConvId = currentConvId || newMessage.conversationId;
+        if (resolvedConvId) {
+          replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
+          // Refetch in the background so any other server-side mutations
+          // (e.g. the conversation row's lastMessage* columns getting bumped)
+          // still flow through, but the bubble is already showing the real
+          // message so there's no visual blink.
+          queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+        } else {
+          removeTempMessage(currentConvId, tempId);
+        }
+        // Same "first outbound chat artifact" trigger as text sends.
+        void triggerContextualPrompt("firstMessage");
+      } catch (e) {
+        removeTempMessage(currentConvId, tempId);
+        if (isAbortError(e)) {
+          // User-initiated cancel — silent. The server-side handler validates
+          // conv membership BEFORE writing to object storage, so an in-flight
+          // abort never leaves an orphan blob (the body never finishes
+          // streaming, so the upload to object storage never starts).
+        } else {
+          console.error("Send image error:", e);
+          // Offer a one-tap retry that re-runs the same upload with the
+          // same picked payload + replyId (task-209). The picker URI is
+          // still valid and the captured replyId preserves the original
+          // quoted message even though the live `replyingTo` was cleared
+          // when the user tapped Send. Going through the ref keeps the
+          // retry bound to the latest closure so it picks up the freshest
+          // convId if the component re-rendered while the alert was up.
+          Alert.alert(
+            "Error",
+            "Failed to send image",
+            buildUploadRetryAlertButtons(() => {
+              void performImageUploadRef.current(picked, replyId);
+            }),
+          );
+        }
+      }
+    },
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+  );
+
+  // Latest-closure ref so the failure alert's "Try again" button always
+  // picks up the freshest convId / receiverId / listingId even when the
+  // user sat on the alert for a while before tapping. The picked bytes
+  // and replyId themselves are snapshotted at first attempt and passed
+  // back in as args so retry uses the exact same payload.
+  const performImageUploadRef = useRef(performImageUpload);
+  useEffect(() => {
+    performImageUploadRef.current = performImageUpload;
+  }, [performImageUpload]);
+
+  const confirmSendImage = useCallback(() => {
     if (!pendingImage) return;
     const picked = pendingImage;
     // Tear the preview modal down right away so the user is dropped back
     // into the conversation while the bytes upload in the background. The
-    // optimistic bubble inserted below carries the live progress UI.
+    // optimistic bubble inserted by performImageUpload carries the live
+    // progress UI.
     setPendingImage(null);
-    const replyId = replyingTo?.id;
+    // Snapshot the replyId BEFORE clearing so a later "Try again" still
+    // quotes the message the user originally chose to reply to.
+    const replyId = replyingTo?.id ?? null;
     setReplyingTo(null);
-
-    const tempId = -Date.now();
-    const controller = new AbortController();
-    const currentConvId = convId;
-    const filename = picked.fileName?.trim() || "image.jpg";
-    const mimeType = picked.mimeType?.trim() || "image/jpeg";
-
-    if (currentConvId) {
-      const tempMsg: ChatMessage = {
-        id: tempId,
-        conversationId: currentConvId,
-        senderId: user?.id ?? 0,
-        text: "📷 Photo",
-        // The picker URI (file:// / ph:// / content://) is recognised as
-        // already-absolute by resolveImageUri and rendered directly by
-        // <Image>, so the local preview shows up instantly.
-        imageUrl: picked.uri,
-        replyToId: replyId ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
-        if (!old) return [tempMsg];
-        return [...(old as ChatMessage[]), tempMsg];
-      });
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-    }
-    setPendingUploads((prev) => ({
-      ...prev,
-      [tempId]: { kind: "image", progress: 0, controller },
-    }));
-
-    try {
-      const newMessage = await sendImageMessage(
-        {
-          image: {
-            uri: picked.uri,
-            name: filename,
-            type: mimeType,
-          } as unknown as Blob,
-          text: "📷 Photo",
-          conversationId: currentConvId ? String(currentConvId) : undefined,
-          receiverId: String(receiverId || ""),
-          listingId: String(listingId || ""),
-          replyToId: replyId ? String(replyId) : undefined,
-        },
-        buildUploadOptionsForTemp(tempId, controller),
-      );
-
-      if (!currentConvId && newMessage.conversationId) {
-        setConvId(newMessage.conversationId);
-      }
-      const resolvedConvId = currentConvId || newMessage.conversationId;
-      if (resolvedConvId) {
-        replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
-        // Refetch in the background so any other server-side mutations
-        // (e.g. the conversation row's lastMessage* columns getting bumped)
-        // still flow through, but the bubble is already showing the real
-        // message so there's no visual blink.
-        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
-      } else {
-        removeTempMessage(currentConvId, tempId);
-      }
-      // Same "first outbound chat artifact" trigger as text sends.
-      void triggerContextualPrompt("firstMessage");
-    } catch (e) {
-      removeTempMessage(currentConvId, tempId);
-      if (isAbortError(e)) {
-        // User-initiated cancel — silent. The server-side handler validates
-        // conv membership BEFORE writing to object storage, so an in-flight
-        // abort never leaves an orphan blob (the body never finishes
-        // streaming, so the upload to object storage never starts).
-      } else {
-        console.error("Send image error:", e);
-        Alert.alert("Error", "Failed to send image");
-      }
-    }
-  }, [pendingImage, convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
+    void performImageUpload(picked, replyId);
+  }, [pendingImage, replyingTo, performImageUpload]);
 
   const handleCamera = useCallback(async () => {
     setShowAttachMenu(false);
@@ -955,88 +1000,212 @@ export default function ChatScreen() {
     }
   }, []);
 
-  const confirmSendVideo = useCallback(async () => {
+  // Same shape as performImageUpload — the actual video send work is
+  // extracted out so the failure alert's "Try again" button can re-run
+  // the upload with the original picked clip + the captured replyId
+  // (task-209). Each call gets a fresh tempId / AbortController so
+  // retries see their own optimistic bubble + progress bar.
+  const performVideoUpload = useCallback(
+    async (picked: { uri: string }, replyId: number | null) => {
+      const tempId = -Date.now();
+      const controller = new AbortController();
+      const currentConvId = convId;
+
+      if (currentConvId) {
+        const tempMsg: ChatMessage = {
+          id: tempId,
+          conversationId: currentConvId,
+          senderId: user?.id ?? 0,
+          text: "🎥 Video",
+          // The bubble renderer detects videos by the trailing `#video`
+          // fragment, so tag the local picker URI with it. ChatVideoPlayer
+          // strips the fragment before resolving and the local file:// /
+          // ph:// URI plays directly via the native video view.
+          imageUrl: `${picked.uri}#video`,
+          replyToId: replyId ?? null,
+          createdAt: new Date().toISOString(),
+        };
+        queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+          if (!old) return [tempMsg];
+          return [...(old as ChatMessage[]), tempMsg];
+        });
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }
+      setPendingUploads((prev) => ({
+        ...prev,
+        [tempId]: { kind: "video", progress: 0, controller },
+      }));
+
+      try {
+        const newMessage = await sendVideoMessage(
+          {
+            video: {
+              uri: picked.uri,
+              name: "video.mp4",
+              type: "video/mp4",
+            } as unknown as Blob,
+            conversationId: currentConvId ? String(currentConvId) : undefined,
+            receiverId: String(receiverId || ""),
+            listingId: String(listingId || ""),
+            replyToId: replyId ? String(replyId) : undefined,
+          },
+          buildUploadOptionsForTemp(tempId, controller),
+        );
+
+        if (!currentConvId && newMessage.conversationId) {
+          setConvId(newMessage.conversationId);
+        }
+        const resolvedConvId = currentConvId || newMessage.conversationId;
+        if (resolvedConvId) {
+          replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
+          queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+        } else {
+          removeTempMessage(currentConvId, tempId);
+        }
+        // Same "first outbound chat artifact" trigger as text sends.
+        void triggerContextualPrompt("firstMessage");
+      } catch (e) {
+        removeTempMessage(currentConvId, tempId);
+        if (isAbortError(e)) {
+          // User-initiated cancel — silent. Same orphan-blob safety as the
+          // photo path (see performImageUpload).
+        } else {
+          console.error("Send video error:", e);
+          // Mirror the file-attachment path: if the API surfaced a specific
+          // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
+          // show that to the user instead of the generic fallback so they know
+          // exactly why the send was rejected. Pinned by
+          // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
+          // The "Try again" button re-runs the same upload (task-209).
+          Alert.alert(
+            "Error",
+            formatSendVideoErrorMessage(e),
+            buildUploadRetryAlertButtons(() => {
+              void performVideoUploadRef.current(picked, replyId);
+            }),
+          );
+        }
+      }
+    },
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+  );
+
+  const performVideoUploadRef = useRef(performVideoUpload);
+  useEffect(() => {
+    performVideoUploadRef.current = performVideoUpload;
+  }, [performVideoUpload]);
+
+  const confirmSendVideo = useCallback(() => {
     if (!pendingVideo) return;
     const picked = pendingVideo;
     // Drop the modal immediately and let the placeholder bubble carry the
     // upload progress (see confirmSendImage for the rationale).
     setPendingVideo(null);
-    const replyId = replyingTo?.id;
+    const replyId = replyingTo?.id ?? null;
     setReplyingTo(null);
+    void performVideoUpload(picked, replyId);
+  }, [pendingVideo, replyingTo, performVideoUpload]);
 
-    const tempId = -Date.now();
-    const controller = new AbortController();
-    const currentConvId = convId;
+  // Same shape as performImageUpload / performVideoUpload — extracted
+  // out of handlePickFile so the failure alert's "Try again" button can
+  // re-run the same file upload without forcing the user to re-open the
+  // document picker. The picked file's uri / name / mimeType + the
+  // captured replyId are passed in directly so retry uses the exact same
+  // payload + reply context the user chose. See task-209.
+  const performFileUpload = useCallback(
+    async (
+      file: { uri: string; name: string; mimeType: string | null },
+      replyId: number | null,
+    ) => {
+      const tempId = -Date.now();
+      const controller = new AbortController();
+      const currentConvId = convId;
 
-    if (currentConvId) {
-      const tempMsg: ChatMessage = {
-        id: tempId,
-        conversationId: currentConvId,
-        senderId: user?.id ?? 0,
-        text: "🎥 Video",
-        // The bubble renderer detects videos by the trailing `#video`
-        // fragment, so tag the local picker URI with it. ChatVideoPlayer
-        // strips the fragment before resolving and the local file:// /
-        // ph:// URI plays directly via the native video view.
-        imageUrl: `${picked.uri}#video`,
-        replyToId: replyId ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
-        if (!old) return [tempMsg];
-        return [...(old as ChatMessage[]), tempMsg];
-      });
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-    }
-    setPendingUploads((prev) => ({
-      ...prev,
-      [tempId]: { kind: "video", progress: 0, controller },
-    }));
-
-    try {
-      const newMessage = await sendVideoMessage(
-        {
-          video: {
-            uri: picked.uri,
-            name: "video.mp4",
-            type: "video/mp4",
-          } as unknown as Blob,
-          conversationId: currentConvId ? String(currentConvId) : undefined,
-          receiverId: String(receiverId || ""),
-          listingId: String(listingId || ""),
-          replyToId: replyId ? String(replyId) : undefined,
-        },
-        buildUploadOptionsForTemp(tempId, controller),
-      );
-
-      if (!currentConvId && newMessage.conversationId) {
-        setConvId(newMessage.conversationId);
+      if (currentConvId) {
+        const tempMsg: ChatMessage = {
+          id: tempId,
+          conversationId: currentConvId,
+          senderId: user?.id ?? 0,
+          text: `${FILE_TEXT_PREFIX}${file.name}`,
+          // The bubble renderer keys file detection on `imageUrl` being
+          // truthy + the "📎 File: " prefix, so we stash the picker URI
+          // here. The bubble disables tap-to-open while the upload is in
+          // flight (see renderMessage) so we don't try to share a local
+          // cache file the user can't actually open yet.
+          imageUrl: file.uri,
+          replyToId: replyId ?? null,
+          createdAt: new Date().toISOString(),
+        };
+        queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+          if (!old) return [tempMsg];
+          return [...(old as ChatMessage[]), tempMsg];
+        });
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       }
-      const resolvedConvId = currentConvId || newMessage.conversationId;
-      if (resolvedConvId) {
-        replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
-        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
-      } else {
+      setPendingUploads((prev) => ({
+        ...prev,
+        [tempId]: { kind: "file", progress: 0, controller },
+      }));
+
+      try {
+        const newMessage = await sendFileMessage(
+          {
+            file: {
+              uri: file.uri,
+              name: file.name,
+              type: file.mimeType || "application/octet-stream",
+            } as unknown as Blob,
+            fileName: file.name,
+            conversationId: currentConvId ? String(currentConvId) : undefined,
+            receiverId: String(receiverId || ""),
+            listingId: String(listingId || ""),
+            replyToId: replyId ? String(replyId) : undefined,
+          },
+          buildUploadOptionsForTemp(tempId, controller),
+        );
+
+        if (!currentConvId && newMessage.conversationId) {
+          setConvId(newMessage.conversationId);
+        }
+        const resolvedConvId = currentConvId || newMessage.conversationId;
+        if (resolvedConvId) {
+          replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
+          queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+        } else {
+          removeTempMessage(currentConvId, tempId);
+        }
+        // Same "first outbound chat artifact" trigger as text sends.
+        void triggerContextualPrompt("firstMessage");
+      } catch (e) {
         removeTempMessage(currentConvId, tempId);
+        if (isAbortError(e)) {
+          // User-initiated cancel from the bubble — drop quietly.
+        } else {
+          console.error("Send file error:", e);
+          // The API returns a friendly `error` string for 413 (too large)
+          // and 400 (unsupported type) responses — surface it so the sender
+          // understands exactly why the upload was rejected instead of
+          // seeing a generic "Failed to send file" toast. Pinned by
+          // `chatFileLimits.test.ts` → `formatSendFileAlert`.
+          // The "Try again" button re-runs the same upload (task-209).
+          const { title, message } = formatSendFileAlert(e);
+          Alert.alert(
+            title,
+            message,
+            buildUploadRetryAlertButtons(() => {
+              void performFileUploadRef.current(file, replyId);
+            }),
+          );
+        }
       }
-      // Same "first outbound chat artifact" trigger as text sends.
-      void triggerContextualPrompt("firstMessage");
-    } catch (e) {
-      removeTempMessage(currentConvId, tempId);
-      if (isAbortError(e)) {
-        // User-initiated cancel — silent. Same orphan-blob safety as the
-        // photo path (see confirmSendImage).
-      } else {
-        console.error("Send video error:", e);
-        // Mirror the file-attachment path: if the API surfaced a specific
-        // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
-        // show that to the user instead of the generic fallback so they know
-        // exactly why the send was rejected. Pinned by
-        // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
-        Alert.alert("Error", formatSendVideoErrorMessage(e));
-      }
-    }
-  }, [pendingVideo, convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
+    },
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+  );
+
+  const performFileUploadRef = useRef(performFileUpload);
+  useEffect(() => {
+    performFileUploadRef.current = performFileUpload;
+  }, [performFileUpload]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -1060,89 +1229,25 @@ export default function ChatScreen() {
           return;
         }
 
-        const replyId = replyingTo?.id;
+        // Snapshot the active replyId BEFORE clearing so a later
+        // "Try again" still quotes the message the user originally
+        // chose to reply to.
+        const replyId = replyingTo?.id ?? null;
         setReplyingTo(null);
-
-        const tempId = -Date.now();
-        const controller = new AbortController();
-        const currentConvId = convId;
-
-        if (currentConvId) {
-          const tempMsg: ChatMessage = {
-            id: tempId,
-            conversationId: currentConvId,
-            senderId: user?.id ?? 0,
-            text: `${FILE_TEXT_PREFIX}${file.name}`,
-            // The bubble renderer keys file detection on `imageUrl` being
-            // truthy + the "📎 File: " prefix, so we stash the picker URI
-            // here. The bubble disables tap-to-open while the upload is in
-            // flight (see renderMessage) so we don't try to share a local
-            // cache file the user can't actually open yet.
-            imageUrl: file.uri,
-            replyToId: replyId ?? null,
-            createdAt: new Date().toISOString(),
-          };
-          queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
-            if (!old) return [tempMsg];
-            return [...(old as ChatMessage[]), tempMsg];
-          });
-          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-        }
-        setPendingUploads((prev) => ({
-          ...prev,
-          [tempId]: { kind: "file", progress: 0, controller },
-        }));
-
-        try {
-          const newMessage = await sendFileMessage(
-            {
-              file: {
-                uri: file.uri,
-                name: file.name,
-                type: file.mimeType || "application/octet-stream",
-              } as unknown as Blob,
-              fileName: file.name,
-              conversationId: currentConvId ? String(currentConvId) : undefined,
-              receiverId: String(receiverId || ""),
-              listingId: String(listingId || ""),
-              replyToId: replyId ? String(replyId) : undefined,
-            },
-            buildUploadOptionsForTemp(tempId, controller),
-          );
-
-          if (!currentConvId && newMessage.conversationId) {
-            setConvId(newMessage.conversationId);
-          }
-          const resolvedConvId = currentConvId || newMessage.conversationId;
-          if (resolvedConvId) {
-            replaceTempMessage(resolvedConvId, tempId, newMessage as ChatMessage);
-            queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
-          } else {
-            removeTempMessage(currentConvId, tempId);
-          }
-          // Same "first outbound chat artifact" trigger as text sends.
-          void triggerContextualPrompt("firstMessage");
-        } catch (e) {
-          removeTempMessage(currentConvId, tempId);
-          if (isAbortError(e)) {
-            // User-initiated cancel from the bubble — drop quietly.
-          } else {
-            console.error("Send file error:", e);
-            // The API returns a friendly `error` string for 413 (too large)
-            // and 400 (unsupported type) responses — surface it so the sender
-            // understands exactly why the upload was rejected instead of
-            // seeing a generic "Failed to send file" toast. Pinned by
-            // `chatFileLimits.test.ts` → `formatSendFileAlert`.
-            const { title, message } = formatSendFileAlert(e);
-            Alert.alert(title, message);
-          }
-        }
+        await performFileUpload(
+          {
+            uri: file.uri,
+            name: file.name,
+            mimeType: file.mimeType ?? null,
+          },
+          replyId,
+        );
       }
     } catch (e) {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [convId, receiverId, listingId, replyingTo, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage]);
+  }, [replyingTo, performFileUpload]);
 
   // Identify file/document attachments by the marker the server prefixes
   // onto every send-file message ("📎 File: <name>"). This deliberately

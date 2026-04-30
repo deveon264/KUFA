@@ -159,3 +159,35 @@ export function formatSendFileAlert(err: unknown): SendFileAlert {
     message: SEND_FILE_FALLBACK_MESSAGE,
   };
 }
+
+// Button labels used in the upload-failure retry alert added in
+// task-209. Kept as named exports so the chat composer and its tests
+// share the exact same strings.
+export const UPLOAD_RETRY_CANCEL_LABEL = "Cancel";
+export const UPLOAD_RETRY_TRY_AGAIN_LABEL = "Try again";
+
+// Minimal subset of react-native's `AlertButton` shape — we keep our
+// own type here so this helper (and its tests) don't need to import
+// react-native, which would pull the whole RN runtime into the unit
+// test environment.
+export interface UploadRetryAlertButton {
+  text: string;
+  style?: "default" | "cancel" | "destructive";
+  onPress?: () => void;
+}
+
+// Builds the `[Cancel, Try again]` button pair the chat composer hands
+// to `Alert.alert` when a photo / video / file upload fails for a
+// non-cancel reason. The chat screen's `performImageUpload`,
+// `performVideoUpload`, and `performFileUpload` catch handlers all call
+// this so the button shape (and labels) stay in lockstep across all
+// three media types — and so the tests can exercise the exact same
+// helper the screen uses without re-mounting the chat component.
+export function buildUploadRetryAlertButtons(
+  onRetry: () => void,
+): UploadRetryAlertButton[] {
+  return [
+    { text: UPLOAD_RETRY_CANCEL_LABEL, style: "cancel" },
+    { text: UPLOAD_RETRY_TRY_AGAIN_LABEL, onPress: onRetry },
+  ];
+}

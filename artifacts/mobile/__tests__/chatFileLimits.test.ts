@@ -7,6 +7,9 @@ import {
   SEND_FILE_FALLBACK_TITLE,
   SEND_FILE_REJECTED_TITLE,
   SEND_VIDEO_FALLBACK_MESSAGE,
+  UPLOAD_RETRY_CANCEL_LABEL,
+  UPLOAD_RETRY_TRY_AGAIN_LABEL,
+  buildUploadRetryAlertButtons,
   extractApiErrorMessage,
   formatSendFileAlert,
   formatSendVideoErrorMessage,
@@ -348,6 +351,275 @@ describe("handlePickFile error mapping", () => {
     }
   });
 });
+
+// Pins the "Try again" retry affordance added in task-209: when an
+// image / video / file upload fails for any non-cancel reason, the
+// chat composer's failure alert must include both a Cancel button AND
+// a "Try again" button whose handler re-runs the same upload with the
+// same payload (so the user doesn't have to re-pick the file).
+//
+// To keep the test exercising the same code the chat screen actually
+// runs (rather than re-mirroring the shape inline), the chat screen
+// imports the `buildUploadRetryAlertButtons` helper from
+// `@/lib/chatFileLimits` and calls it from each catch handler — these
+// tests then exercise that helper directly. If the chat screen ever
+// drops the import or builds the button list itself with a different
+// shape, the corresponding "wired into chat" assertion below catches
+// it.
+describe("buildUploadRetryAlertButtons (task-209)", () => {
+  it("returns a [Cancel, Try again] pair using the canonical labels", () => {
+    const onRetry = vi.fn();
+    const buttons = buildUploadRetryAlertButtons(onRetry);
+
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toEqual({
+      text: UPLOAD_RETRY_CANCEL_LABEL,
+      style: "cancel",
+    });
+    expect(buttons[1]).toMatchObject({ text: UPLOAD_RETRY_TRY_AGAIN_LABEL });
+    // The button labels themselves haven't drifted from the strings the
+    // chat screen's UX copy assumes.
+    expect(UPLOAD_RETRY_CANCEL_LABEL).toBe("Cancel");
+    expect(UPLOAD_RETRY_TRY_AGAIN_LABEL).toBe("Try again");
+  });
+
+  it("only fires the retry callback when the Try again button is pressed", () => {
+    const onRetry = vi.fn();
+    const buttons = buildUploadRetryAlertButtons(onRetry);
+
+    // Cancel must NOT trigger a retry (no onPress wired).
+    expect(buttons[0].onPress).toBeUndefined();
+    expect(onRetry).not.toHaveBeenCalled();
+
+    buttons[1].onPress?.();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // Subsequent presses re-fire — the helper doesn't gate retries.
+    buttons[1].onPress?.();
+    expect(onRetry).toHaveBeenCalledTimes(2);
+  });
+
+  it("is actually wired into the chat screen's three upload catch handlers", () => {
+    // Static guarantee that the chat screen still calls the helper for
+    // photo / video / file uploads. If a future refactor inlines the
+    // button list (or stops importing the helper), the count drops to
+    // zero and this assertion fails — flagging the behavioural drift
+    // before it ships.
+    const fs = require("node:fs") as typeof import("node:fs");
+    const path = require("node:path") as typeof import("node:path");
+    const screen = fs.readFileSync(
+      path.resolve(__dirname, "../app/chat/[id].tsx"),
+      "utf8",
+    );
+    expect(screen).toContain(
+      'import {\n  buildUploadRetryAlertButtons,',
+    );
+    const callCount = (screen.match(/buildUploadRetryAlertButtons\(/g) ?? [])
+      .length;
+    // 3 call sites in the chat screen (image, video, file catch handlers).
+    expect(callCount).toBe(3);
+  });
+});
+
+describe("upload failure retry alert (task-209)", () => {
+  // Drives the same Alert.alert(...) call the chat screen makes from its
+  // image / video / file catch handlers — using the real
+  // `buildUploadRetryAlertButtons` helper that the chat screen imports —
+  // so any future refactor that swaps the button shape (e.g. drops the
+  // Cancel button, renames "Try again", or stops re-running the upload)
+  // breaks these tests.
+  type AlertSpy = (
+    title: string,
+    message: string,
+    buttons: ReturnType<typeof buildUploadRetryAlertButtons>,
+  ) => void;
+
+  async function runImageRetryHandler(
+    upload: (picked: { uri: string }) => Promise<unknown>,
+    picked: { uri: string },
+    alert: AlertSpy,
+  ): Promise<void> {
+    try {
+      await upload(picked);
+    } catch (e) {
+      void e;
+      alert(
+        "Error",
+        "Failed to send image",
+        buildUploadRetryAlertButtons(() => {
+          void upload(picked);
+        }),
+      );
+    }
+  }
+
+  it("image upload: shows Cancel + Try again, and Try again re-runs the same upload", async () => {
+    const picked = { uri: "file:///tmp/photo.jpg" };
+    const upload = vi
+      .fn<(p: { uri: string }) => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ id: 1 });
+    const alert = vi.fn<AlertSpy>();
+
+    await runImageRetryHandler(upload, picked, alert);
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledWith(picked);
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe("Error");
+    expect(message).toBe("Failed to send image");
+    expect(buttons.map((b) => b.text)).toEqual([
+      UPLOAD_RETRY_CANCEL_LABEL,
+      UPLOAD_RETRY_TRY_AGAIN_LABEL,
+    ]);
+
+    // Tapping Try again re-runs the upload with the same picked payload —
+    // no re-pick required.
+    buttons[1].onPress?.();
+    await Promise.resolve();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenNthCalledWith(2, picked);
+  });
+
+  async function runVideoRetryHandler(
+    upload: (picked: { uri: string }) => Promise<unknown>,
+    picked: { uri: string },
+    alert: AlertSpy,
+  ): Promise<void> {
+    try {
+      await upload(picked);
+    } catch (e) {
+      alert(
+        "Error",
+        formatSendVideoErrorMessage(e),
+        buildUploadRetryAlertButtons(() => {
+          void upload(picked);
+        }),
+      );
+    }
+  }
+
+  it("video upload: shows Cancel + Try again, preserves the API error message, and Try again re-runs", async () => {
+    const picked = { uri: "file:///tmp/clip.mp4" };
+    const upload = vi
+      .fn<(p: { uri: string }) => Promise<unknown>>()
+      .mockRejectedValueOnce(
+        new FakeApiError(413, { error: "Video too large. Maximum size is 50 MB." }),
+      )
+      .mockResolvedValueOnce({ id: 2 });
+    const alert = vi.fn<AlertSpy>();
+
+    await runVideoRetryHandler(upload, picked, alert);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe("Error");
+    // The retry alert must NOT swallow the API's specific reason — the
+    // sender still needs to know exactly why the upload was rejected.
+    expect(message).toBe("Video too large. Maximum size is 50 MB.");
+    expect(buttons.map((b) => b.text)).toEqual([
+      UPLOAD_RETRY_CANCEL_LABEL,
+      UPLOAD_RETRY_TRY_AGAIN_LABEL,
+    ]);
+
+    buttons[1].onPress?.();
+    await Promise.resolve();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenNthCalledWith(2, picked);
+  });
+
+  it("video upload: still shows Cancel + Try again on a generic network failure", async () => {
+    const picked = { uri: "file:///tmp/clip.mp4" };
+    const upload = vi
+      .fn<(p: { uri: string }) => Promise<unknown>>()
+      .mockRejectedValue(new Error("network down"));
+    const alert = vi.fn<AlertSpy>();
+
+    await runVideoRetryHandler(upload, picked, alert);
+
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe("Error");
+    expect(message).toBe(SEND_VIDEO_FALLBACK_MESSAGE);
+    expect(buttons.map((b) => b.text)).toEqual([
+      UPLOAD_RETRY_CANCEL_LABEL,
+      UPLOAD_RETRY_TRY_AGAIN_LABEL,
+    ]);
+  });
+
+  async function runFileRetryHandler(
+    upload: (file: { uri: string; name: string; mimeType: string | null }) => Promise<unknown>,
+    file: { uri: string; name: string; mimeType: string | null },
+    alert: AlertSpy,
+  ): Promise<void> {
+    try {
+      await upload(file);
+    } catch (e) {
+      const { title, message } = formatSendFileAlert(e);
+      alert(
+        title,
+        message,
+        buildUploadRetryAlertButtons(() => {
+          void upload(file);
+        }),
+      );
+    }
+  }
+
+  it("file upload: surfaces the API rejection title/message and offers Try again that re-runs", async () => {
+    const file: { uri: string; name: string; mimeType: string | null } = {
+      uri: "file:///tmp/doc.pdf",
+      name: "doc.pdf",
+      mimeType: "application/pdf",
+    };
+    const upload = vi
+      .fn<(f: typeof file) => Promise<unknown>>()
+      .mockRejectedValueOnce(
+        new FakeApiError(413, { error: "File too large. Maximum size is 25 MB." }),
+      )
+      .mockResolvedValueOnce({ id: 3 });
+    const alert = vi.fn<AlertSpy>();
+
+    await runFileRetryHandler(upload, file, alert);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe(SEND_FILE_REJECTED_TITLE);
+    expect(message).toBe("File too large. Maximum size is 25 MB.");
+    expect(buttons.map((b) => b.text)).toEqual([
+      UPLOAD_RETRY_CANCEL_LABEL,
+      UPLOAD_RETRY_TRY_AGAIN_LABEL,
+    ]);
+
+    buttons[1].onPress?.();
+    await Promise.resolve();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenNthCalledWith(2, file);
+  });
+
+  it("file upload: generic-failure path still shows Cancel + Try again under the fallback title", async () => {
+    const file: { uri: string; name: string; mimeType: string | null } = {
+      uri: "file:///tmp/doc.pdf",
+      name: "doc.pdf",
+      mimeType: "application/pdf",
+    };
+    const upload = vi
+      .fn<(f: typeof file) => Promise<unknown>>()
+      .mockRejectedValue(new Error("network down"));
+    const alert = vi.fn<AlertSpy>();
+
+    await runFileRetryHandler(upload, file, alert);
+
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe(SEND_FILE_FALLBACK_TITLE);
+    expect(message).toBe(SEND_FILE_FALLBACK_MESSAGE);
+    expect(buttons.map((b) => b.text)).toEqual([
+      UPLOAD_RETRY_CANCEL_LABEL,
+      UPLOAD_RETRY_TRY_AGAIN_LABEL,
+    ]);
+  });
+});
+
 
 describe("formatSendFileAlert", () => {
   it("returns the rejected title with the API error string when present", () => {
