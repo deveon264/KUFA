@@ -337,11 +337,3 @@ export async function setAppBadge(count: number): Promise<void> {
   }
 }
 
-/**
- * Clear the OS-level app icon badge (e.g. when the user opens a
- * conversation or marks all messages as read). Safely no-ops on platforms
- * that don't support badges or when the call fails.
- */
-export async function clearAppBadge(): Promise<void> {
-  await setAppBadge(0);
-}

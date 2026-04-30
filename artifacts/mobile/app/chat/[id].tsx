@@ -52,7 +52,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 import ImageViewer from "@/components/ImageViewer";
 import { RatingModal } from "@/components/RatingModal";
-import { clearAppBadge } from "@/lib/pushNotifications";
 import {
   useConversationLastRead,
   useConversationTyping,
@@ -205,11 +204,12 @@ export default function ChatScreen() {
     markedReadRef.current = convId;
     queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
-    // Opening a conversation marks its messages as read on the server, so
-    // clear the OS-level app icon badge to mirror the in-app state. The
-    // next push will set it back to the correct count if other unread
-    // conversations remain.
-    void clearAppBadge();
+    // The OS-level app icon badge is kept in sync from the unread-count
+    // query (and realtime `message:new` payloads) — see the badge sync in
+    // `RealtimeContext`. We deliberately do NOT optimistically clear the
+    // badge to 0 here, because that would briefly show "0" on the icon
+    // when other conversations still have unread messages, before the
+    // refetch re-applies the correct count.
   }, [convId, token, messagesLoaded, queryClient]);
 
   useFocusEffect(
