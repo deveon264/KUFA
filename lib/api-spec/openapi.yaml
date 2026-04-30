@@ -23,6 +23,8 @@ tags:
     description: Saved listings
   - name: reports
     description: Reports
+  - name: reviews
+    description: Reviews
   - name: push-tokens
     description: Mobile push notification tokens
 
@@ -179,6 +181,72 @@ paths:
                 $ref: "#/components/schemas/PublicUser"
         "404":
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}/block:
+    post:
+      operationId: blockUser
+      tags: [users]
+      summary: Block another user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Already blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "201":
+          description: Blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}/report:
+    post:
+      operationId: reportUser
+      tags: [users]
+      summary: Report another user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportUserRequest"
+      responses:
+        "201":
+          description: Report submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Invalid request
           content:
             application/json:
               schema:
@@ -494,6 +562,40 @@ paths:
                 items:
                   $ref: "#/components/schemas/Conversation"
 
+  /messages/conversations/{id}:
+    delete:
+      operationId: deleteConversation
+      tags: [messages]
+      summary: Soft-delete a conversation for the current user
+      description: Marks the conversation as deleted for the current user only. Equivalent to softDeleteConversation but exposed under the canonical RESTful path.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "403":
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /messages/conversations/{id}/pin:
     post:
       operationId: pinConversation
@@ -645,6 +747,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
 
+  /messages/send-video:
+    post:
+      operationId: sendVideoMessage
+      tags: [messages]
+      summary: Send a video message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SendVideoMessageBody"
+      responses:
+        "201":
+          description: Video message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /messages/send-file:
+    post:
+      operationId: sendFileMessage
+      tags: [messages]
+      summary: Send a file message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SendFileMessageBody"
+      responses:
+        "201":
+          description: File message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reviews/check/{conversationId}:
+    get:
+      operationId: checkReviewEligibility
+      tags: [reviews]
+      summary: Check whether the current user can review the other party in a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Review eligibility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewEligibilityResponse"
+
   /push-tokens:
     post:
       operationId: registerPushToken
@@ -759,14 +936,6 @@ components:
           type: integer
       required:
         - unreadCount
-
-    SuccessResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-      required:
-        - success
 
     RegisterPushTokenRequest:
       type: object
@@ -1271,3 +1440,65 @@ components:
       required:
         - listingId
         - reason
+
+    ReportUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - reason
+
+    SendVideoMessageBody:
+      type: object
+      properties:
+        video:
+          type: string
+          format: binary
+        conversationId:
+          type: string
+        receiverId:
+          type: string
+        listingId:
+          type: string
+        replyToId:
+          type: string
+      required:
+        - video
+        - receiverId
+        - listingId
+
+    SendFileMessageBody:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        fileName:
+          type: string
+        conversationId:
+          type: string
+        receiverId:
+          type: string
+        listingId:
+          type: string
+        replyToId:
+          type: string
+      required:
+        - file
+        - receiverId
+        - listingId
+
+    ReviewEligibilityResponse:
+      type: object
+      properties:
+        canReview:
+          type: boolean
+        alreadyReviewed:
+          type: boolean
+      required:
+        - canReview
+        - alreadyReviewed

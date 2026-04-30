@@ -25,10 +25,6 @@ export interface UnreadCountResponse {
   unreadCount: number;
 }
 
-export interface SuccessResponse {
-  success: boolean;
-}
-
 export type RegisterPushTokenRequestPlatform =
   (typeof RegisterPushTokenRequestPlatform)[keyof typeof RegisterPushTokenRequestPlatform];
 
@@ -293,6 +289,33 @@ export interface SendMessageRequest {
 export interface CreateReportRequest {
   listingId: number;
   reason: string;
+}
+
+export interface ReportUserRequest {
+  reason: string;
+  description?: string | null;
+}
+
+export interface SendVideoMessageBody {
+  video: Blob;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+}
+
+export interface SendFileMessageBody {
+  file: Blob;
+  fileName?: string;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+}
+
+export interface ReviewEligibilityResponse {
+  canReview: boolean;
+  alreadyReviewed: boolean;
 }
 
 export type GetListingsParams = {

@@ -41,8 +41,12 @@ import type {
   PublicUser,
   RegisterPushTokenRequest,
   RegisterRequest,
+  ReportUserRequest,
   ResetPasswordRequest,
+  ReviewEligibilityResponse,
+  SendFileMessageBody,
   SendMessageRequest,
+  SendVideoMessageBody,
   SuccessResponse,
   UnreadCountResponse,
   UnregisterPushTokenRequest,
@@ -907,6 +911,183 @@ export function useGetUserById<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Block another user
+ */
+export const getBlockUserUrl = (id: number) => {
+  return `/api/users/${id}/block`;
+};
+
+export const blockUser = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getBlockUserUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getBlockUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof blockUser>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof blockUser>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["blockUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof blockUser>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return blockUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BlockUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof blockUser>>
+>;
+
+export type BlockUserMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Block another user
+ */
+export const useBlockUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof blockUser>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof blockUser>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getBlockUserMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Report another user
+ */
+export const getReportUserUrl = (id: number) => {
+  return `/api/users/${id}/report`;
+};
+
+export const reportUser = async (
+  id: number,
+  reportUserRequest: ReportUserRequest,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getReportUserUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reportUserRequest),
+  });
+};
+
+export const getReportUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reportUser>>,
+    TError,
+    { id: number; data: BodyType<ReportUserRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reportUser>>,
+  TError,
+  { id: number; data: BodyType<ReportUserRequest> },
+  TContext
+> => {
+  const mutationKey = ["reportUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reportUser>>,
+    { id: number; data: BodyType<ReportUserRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return reportUser(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReportUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reportUser>>
+>;
+export type ReportUserMutationBody = BodyType<ReportUserRequest>;
+export type ReportUserMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Report another user
+ */
+export const useReportUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof reportUser>>,
+      TError,
+      { id: number; data: BodyType<ReportUserRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof reportUser>>,
+  TError,
+  { id: number; data: BodyType<ReportUserRequest> },
+  TContext
+> => {
+  return useMutation(getReportUserMutationOptions(options), queryClient);
+};
 
 /**
  * @summary Get all categories
@@ -2295,6 +2476,97 @@ export function useGetConversations<
 }
 
 /**
+ * Marks the conversation as deleted for the current user only. Equivalent to softDeleteConversation but exposed under the canonical RESTful path.
+ * @summary Soft-delete a conversation for the current user
+ */
+export const getDeleteConversationUrl = (id: number) => {
+  return `/api/messages/conversations/${id}`;
+};
+
+export const deleteConversation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getDeleteConversationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteConversationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteConversation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteConversation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteConversation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteConversation>>
+>;
+
+export type DeleteConversationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Soft-delete a conversation for the current user
+ */
+export const useDeleteConversation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteConversation>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(
+    getDeleteConversationMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
  * @summary Pin a conversation
  */
 export const getPinConversationUrl = (id: number) => {
@@ -3017,6 +3289,383 @@ export const useSendMessage = <TError = ErrorType<unknown>, TContext = unknown>(
 > => {
   return useMutation(getSendMessageMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary Send a video message
+ */
+export const getSendVideoMessageUrl = () => {
+  return `/api/messages/send-video`;
+};
+
+export const sendVideoMessage = async (
+  sendVideoMessageBody: SendVideoMessageBody,
+  options?: RequestInit,
+): Promise<Message> => {
+  const formData = new FormData();
+  formData.append(`video`, sendVideoMessageBody.video);
+  if (sendVideoMessageBody.conversationId !== undefined) {
+    formData.append(`conversationId`, sendVideoMessageBody.conversationId);
+  }
+  formData.append(`receiverId`, sendVideoMessageBody.receiverId);
+  formData.append(`listingId`, sendVideoMessageBody.listingId);
+  if (sendVideoMessageBody.replyToId !== undefined) {
+    formData.append(`replyToId`, sendVideoMessageBody.replyToId);
+  }
+
+  return customFetch<Message>(getSendVideoMessageUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getSendVideoMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendVideoMessage>>,
+    TError,
+    { data: BodyType<SendVideoMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendVideoMessage>>,
+  TError,
+  { data: BodyType<SendVideoMessageBody> },
+  TContext
+> => {
+  const mutationKey = ["sendVideoMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendVideoMessage>>,
+    { data: BodyType<SendVideoMessageBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendVideoMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendVideoMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendVideoMessage>>
+>;
+export type SendVideoMessageMutationBody = BodyType<SendVideoMessageBody>;
+export type SendVideoMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a video message
+ */
+export const useSendVideoMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof sendVideoMessage>>,
+      TError,
+      { data: BodyType<SendVideoMessageBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof sendVideoMessage>>,
+  TError,
+  { data: BodyType<SendVideoMessageBody> },
+  TContext
+> => {
+  return useMutation(getSendVideoMessageMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Send a file message
+ */
+export const getSendFileMessageUrl = () => {
+  return `/api/messages/send-file`;
+};
+
+export const sendFileMessage = async (
+  sendFileMessageBody: SendFileMessageBody,
+  options?: RequestInit,
+): Promise<Message> => {
+  const formData = new FormData();
+  formData.append(`file`, sendFileMessageBody.file);
+  if (sendFileMessageBody.fileName !== undefined) {
+    formData.append(`fileName`, sendFileMessageBody.fileName);
+  }
+  if (sendFileMessageBody.conversationId !== undefined) {
+    formData.append(`conversationId`, sendFileMessageBody.conversationId);
+  }
+  formData.append(`receiverId`, sendFileMessageBody.receiverId);
+  formData.append(`listingId`, sendFileMessageBody.listingId);
+  if (sendFileMessageBody.replyToId !== undefined) {
+    formData.append(`replyToId`, sendFileMessageBody.replyToId);
+  }
+
+  return customFetch<Message>(getSendFileMessageUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getSendFileMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendFileMessage>>,
+    TError,
+    { data: BodyType<SendFileMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendFileMessage>>,
+  TError,
+  { data: BodyType<SendFileMessageBody> },
+  TContext
+> => {
+  const mutationKey = ["sendFileMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendFileMessage>>,
+    { data: BodyType<SendFileMessageBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendFileMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendFileMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendFileMessage>>
+>;
+export type SendFileMessageMutationBody = BodyType<SendFileMessageBody>;
+export type SendFileMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a file message
+ */
+export const useSendFileMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof sendFileMessage>>,
+      TError,
+      { data: BodyType<SendFileMessageBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof sendFileMessage>>,
+  TError,
+  { data: BodyType<SendFileMessageBody> },
+  TContext
+> => {
+  return useMutation(getSendFileMessageMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Check whether the current user can review the other party in a conversation
+ */
+export const getCheckReviewEligibilityUrl = (conversationId: number) => {
+  return `/api/reviews/check/${conversationId}`;
+};
+
+export const checkReviewEligibility = async (
+  conversationId: number,
+  options?: RequestInit,
+): Promise<ReviewEligibilityResponse> => {
+  return customFetch<ReviewEligibilityResponse>(
+    getCheckReviewEligibilityUrl(conversationId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getCheckReviewEligibilityQueryKey = (conversationId: number) => {
+  return [`/api/reviews/check/${conversationId}`] as const;
+};
+
+export const getCheckReviewEligibilityQueryOptions = <
+  TData = Awaited<ReturnType<typeof checkReviewEligibility>>,
+  TError = ErrorType<unknown>,
+>(
+  conversationId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkReviewEligibility>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getCheckReviewEligibilityQueryKey(conversationId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof checkReviewEligibility>>
+  > = ({ signal }) =>
+    checkReviewEligibility(conversationId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!conversationId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof checkReviewEligibility>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CheckReviewEligibilityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof checkReviewEligibility>>
+>;
+export type CheckReviewEligibilityQueryError = ErrorType<unknown>;
+
+export function useCheckReviewEligibility<
+  TData = Awaited<ReturnType<typeof checkReviewEligibility>>,
+  TError = ErrorType<unknown>,
+>(
+  conversationId: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkReviewEligibility>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkReviewEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof checkReviewEligibility>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCheckReviewEligibility<
+  TData = Awaited<ReturnType<typeof checkReviewEligibility>>,
+  TError = ErrorType<unknown>,
+>(
+  conversationId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkReviewEligibility>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkReviewEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof checkReviewEligibility>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCheckReviewEligibility<
+  TData = Awaited<ReturnType<typeof checkReviewEligibility>>,
+  TError = ErrorType<unknown>,
+>(
+  conversationId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkReviewEligibility>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Check whether the current user can review the other party in a conversation
+ */
+
+export function useCheckReviewEligibility<
+  TData = Awaited<ReturnType<typeof checkReviewEligibility>>,
+  TError = ErrorType<unknown>,
+>(
+  conversationId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkReviewEligibility>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getCheckReviewEligibilityQueryOptions(
+    conversationId,
+    options,
+  );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Register an Expo push notification token for the current device

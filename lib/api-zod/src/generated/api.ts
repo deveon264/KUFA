@@ -134,6 +134,29 @@ export const GetUserByIdResponse = zod
   .describe("Public user profile (no PII like email\/phone)");
 
 /**
+ * @summary Block another user
+ */
+export const BlockUserParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const BlockUserResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Report another user
+ */
+export const ReportUserParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ReportUserBody = zod.object({
+  reason: zod.string(),
+  description: zod.string().nullish(),
+});
+
+/**
  * @summary Get all categories
  */
 export const GetCategoriesResponseItem = zod.object({
@@ -437,6 +460,18 @@ export const GetConversationsResponseItem = zod.object({
 export const GetConversationsResponse = zod.array(GetConversationsResponseItem);
 
 /**
+ * Marks the conversation as deleted for the current user only. Equivalent to softDeleteConversation but exposed under the canonical RESTful path.
+ * @summary Soft-delete a conversation for the current user
+ */
+export const DeleteConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteConversationResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
  * @summary Pin a conversation
  */
 export const PinConversationParams = zod.object({
@@ -529,6 +564,41 @@ export const SendMessageBody = zod.object({
   locationLng: zod.string().optional(),
   locationName: zod.string().optional(),
   replyToId: zod.number().optional(),
+});
+
+/**
+ * @summary Send a video message
+ */
+export const SendVideoMessageBody = zod.object({
+  video: zod.instanceof(File),
+  conversationId: zod.string().optional(),
+  receiverId: zod.string(),
+  listingId: zod.string(),
+  replyToId: zod.string().optional(),
+});
+
+/**
+ * @summary Send a file message
+ */
+export const SendFileMessageBody = zod.object({
+  file: zod.instanceof(File),
+  fileName: zod.string().optional(),
+  conversationId: zod.string().optional(),
+  receiverId: zod.string(),
+  listingId: zod.string(),
+  replyToId: zod.string().optional(),
+});
+
+/**
+ * @summary Check whether the current user can review the other party in a conversation
+ */
+export const CheckReviewEligibilityParams = zod.object({
+  conversationId: zod.coerce.number(),
+});
+
+export const CheckReviewEligibilityResponse = zod.object({
+  canReview: zod.boolean(),
+  alreadyReviewed: zod.boolean(),
 });
 
 /**

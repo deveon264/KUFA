@@ -27,9 +27,16 @@ import {
   useGetMessages,
   useSendMessage,
   useGetConversations,
+  useSendVideoMessage,
+  useSendFileMessage,
+  useBlockUser,
+  useReportUser,
+  useDeleteConversation,
+  useCheckReviewEligibility,
   getGetMessagesQueryKey,
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
+  getCheckReviewEligibilityQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
@@ -42,7 +49,6 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
-import { API_BASE } from "@/constants/api";
 import { RatingModal } from "@/components/RatingModal";
 import {
   useConversationLastRead,
@@ -131,8 +137,6 @@ export default function ChatScreen() {
   const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [canReview, setCanReview] = useState(false);
-  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
@@ -164,23 +168,14 @@ export default function ChatScreen() {
     }
   }, [id, convId, conversations, receiverId, listingId]);
 
-  useEffect(() => {
-    if (!convId || !token) return;
-    fetch(`${API_BASE}/reviews/check/${convId}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.canReview === true) {
-          setCanReview(true);
-          setAlreadyReviewed(false);
-        } else if (data.canReview === false && data.alreadyReviewed) {
-          setCanReview(false);
-          setAlreadyReviewed(true);
-        }
-      })
-      .catch(() => {});
-  }, [convId, token]);
+  const { data: reviewEligibility } = useCheckReviewEligibility(convId ?? 0, {
+    query: {
+      enabled: !!convId && !!token,
+    },
+  });
+  const canReview = reviewEligibility?.canReview === true;
+  const alreadyReviewed =
+    reviewEligibility?.canReview === false && reviewEligibility?.alreadyReviewed === true;
 
   const { data: fetchedMessages = [], isLoading: loading, isSuccess: messagesLoaded, refetch: refetchMessages } = useGetMessages(convId ?? 0, {
     query: {
@@ -237,6 +232,11 @@ export default function ChatScreen() {
   }, [token, convId, refetchMessages]);
 
   const sendMessageMutation = useSendMessage();
+  const sendVideoMutation = useSendVideoMessage();
+  const sendFileMutation = useSendFileMessage();
+  const blockUserMutation = useBlockUser();
+  const reportUserMutation = useReportUser();
+  const deleteConversationMutation = useDeleteConversation();
 
   const { sendTyping } = useRealtime();
 
@@ -409,30 +409,20 @@ export default function ChatScreen() {
     setPendingVideo(null);
     try {
       const currentConvId = convId;
-      const formData = new FormData();
-      formData.append("video", {
-        uri: pendingVideo.uri,
-        name: "video.mp4",
-        type: "video/mp4",
-      } as any);
-      if (currentConvId) formData.append("conversationId", String(currentConvId));
-      if (receiverId) formData.append("receiverId", String(receiverId));
-      if (listingId) formData.append("listingId", String(listingId));
-      if (replyingTo) formData.append("replyToId", String(replyingTo.id));
-
-      const response = await fetch(`${API_BASE}/messages/send-video`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
+      const newMessage = await sendVideoMutation.mutateAsync({
+        data: {
+          video: {
+            uri: pendingVideo.uri,
+            name: "video.mp4",
+            type: "video/mp4",
+          } as unknown as Blob,
+          conversationId: currentConvId ? String(currentConvId) : undefined,
+          receiverId: String(receiverId || ""),
+          listingId: String(listingId || ""),
+          replyToId: replyingTo ? String(replyingTo.id) : undefined,
+        },
       });
 
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        Alert.alert("Error", err.error || "Failed to send video");
-        return;
-      }
-
-      const newMessage = await response.json();
       if (!currentConvId && newMessage.conversationId) {
         setConvId(newMessage.conversationId);
       }
@@ -448,7 +438,7 @@ export default function ChatScreen() {
     } finally {
       setSending(false);
     }
-  }, [pendingVideo, convId, receiverId, listingId, replyingTo, token, queryClient]);
+  }, [pendingVideo, convId, receiverId, listingId, replyingTo, sendVideoMutation, queryClient]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -462,31 +452,21 @@ export default function ChatScreen() {
         setSending(true);
         try {
           const currentConvId = convId;
-          const formData = new FormData();
-          formData.append("file", {
-            uri: file.uri,
-            name: file.name,
-            type: file.mimeType || "application/octet-stream",
-          } as any);
-          formData.append("fileName", file.name);
-          if (currentConvId) formData.append("conversationId", String(currentConvId));
-          if (receiverId) formData.append("receiverId", String(receiverId));
-          if (listingId) formData.append("listingId", String(listingId));
-          if (replyingTo) formData.append("replyToId", String(replyingTo.id));
-
-          const response = await fetch(`${API_BASE}/messages/send-file`, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${token}` },
-            body: formData,
+          const newMessage = await sendFileMutation.mutateAsync({
+            data: {
+              file: {
+                uri: file.uri,
+                name: file.name,
+                type: file.mimeType || "application/octet-stream",
+              } as unknown as Blob,
+              fileName: file.name,
+              conversationId: currentConvId ? String(currentConvId) : undefined,
+              receiverId: String(receiverId || ""),
+              listingId: String(listingId || ""),
+              replyToId: replyingTo ? String(replyingTo.id) : undefined,
+            },
           });
 
-          if (!response.ok) {
-            const err = await response.json().catch(() => ({}));
-            Alert.alert("Error", err.error || "Failed to send file");
-            return;
-          }
-
-          const newMessage = await response.json();
           if (!currentConvId && newMessage.conversationId) {
             setConvId(newMessage.conversationId);
           }
@@ -496,6 +476,9 @@ export default function ChatScreen() {
           if (resolvedConvId) {
             queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
           }
+        } catch (e) {
+          console.error("Send file error:", e);
+          Alert.alert("Error", "Failed to send file");
         } finally {
           setSending(false);
         }
@@ -504,7 +487,7 @@ export default function ChatScreen() {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [convId, receiverId, listingId, replyingTo, token, queryClient]);
+  }, [convId, receiverId, listingId, replyingTo, sendFileMutation, queryClient]);
 
   const isFileUrl = (url: string) =>
     url.startsWith("data:") && !url.startsWith("data:image/") && !url.startsWith("data:video/");
@@ -746,11 +729,7 @@ export default function ChatScreen() {
               return;
             }
             try {
-              const res = await fetch(`${API_BASE}/users/${otherUserId}/block`, {
-                method: "POST",
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (!res.ok) throw new Error("Failed");
+              await blockUserMutation.mutateAsync({ id: otherUserId });
               Alert.alert("Blocked", `${otherUserName || "User"} has been blocked.`);
               queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
               queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
@@ -780,11 +759,7 @@ export default function ChatScreen() {
               return;
             }
             try {
-              const res = await fetch(`${API_BASE}/messages/conversations/${convId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (!res.ok) throw new Error("Failed");
+              await deleteConversationMutation.mutateAsync({ id: convId });
               queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
               queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
               router.back();
@@ -808,23 +783,15 @@ export default function ChatScreen() {
     if (!reportReason || !otherUserId || !token) return;
     setSubmittingReport(true);
     try {
-      const res = await fetch(`${API_BASE}/users/${otherUserId}/report`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      await reportUserMutation.mutateAsync({
+        id: otherUserId,
+        data: {
           reason: reportReason,
           description: reportReason === "Other" ? reportDescription.trim() : null,
-        }),
+        },
       });
-      if (res.ok) {
-        setShowReportModal(false);
-        Alert.alert("Report Submitted", "Thank you. We will review your report.");
-      } else {
-        Alert.alert("Error", "Failed to submit report");
-      }
+      setShowReportModal(false);
+      Alert.alert("Report Submitted", "Thank you. We will review your report.");
     } catch {
       Alert.alert("Error", "Failed to submit report");
     } finally {
@@ -1199,8 +1166,11 @@ export default function ChatScreen() {
         onClose={() => setShowRatingModal(false)}
         onSubmitted={() => {
           setShowRatingModal(false);
-          setCanReview(false);
-          setAlreadyReviewed(true);
+          if (convId) {
+            queryClient.invalidateQueries({
+              queryKey: getCheckReviewEligibilityQueryKey(convId),
+            });
+          }
           Alert.alert("Thank you!", "Your review has been submitted.");
         }}
         conversationId={convId ?? 0}
