@@ -26,6 +26,10 @@ author = "agent"
 task = "workflow.run"
 args = "typecheck"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "codegen-stable"
+
 [[workflows.workflow]]
 name = "typecheck"
 author = "agent"
@@ -36,6 +40,18 @@ isValidation = true
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm run typecheck:libs && pnpm --filter @workspace/mobile --filter @workspace/api-server -r typecheck"
+
+[[workflows.workflow]]
+name = "codegen-stable"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/api-spec run codegen && git diff --exit-code -- lib/api-client-react/src/generated lib/api-zod/src/generated"
+
+[workflows.workflow.metadata]
+isValidation = true
+
 
 [agent]
 stack = "PNPM_WORKSPACE"

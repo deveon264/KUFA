@@ -37,13 +37,16 @@ export default defineConfig({
           path: path.resolve(apiClientReactSrc, "custom-fetch.ts"),
           name: "customFetch",
         },
+        // Pin the React Query version so codegen output is stable. Without
+        // this, orval inspects `lib/api-spec/package.json` to guess which
+        // @tanstack/react-query major is in use; that file does not depend on
+        // react-query, so the guess silently flips between v4 and v5 styles
+        // (e.g. `Partial<UseQueryOptions<...>>` vs `UseQueryOptions<...>`),
+        // which breaks every `useGet*` callsite in `artifacts/mobile`. Forcing
+        // v5 here means generated hook options use `Partial<UseQueryOptions>`
+        // so callers don't need to pass `queryKey` (the hook fills it in via
+        // `getXxxQueryOptions`).
         query: {
-          // Force the React Query v5 code path so generated hook options use
-          // `Partial<UseQueryOptions<...>>` and don't require callers to pass
-          // `queryKey` (the hook fills it in via `getXxxQueryOptions`).
-          // We set this explicitly because `@workspace/api-spec`'s package.json
-          // doesn't declare `@tanstack/react-query`, so Orval can't auto-detect
-          // the installed v5.
           version: 5,
         },
       },

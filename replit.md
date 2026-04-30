@@ -31,6 +31,11 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
 - `lib/`: Houses shared libraries (`api-spec`, `api-client-react`, `api-zod`, `db`).
 - `scripts/`: Utility scripts.
 
+**API Codegen (`lib/api-spec`):**
+- `pnpm --filter @workspace/api-spec run codegen` runs orval (pinned to exact `8.5.3` for reproducibility), then `tsc -b ../api-client-react --force` to refresh `lib/api-client-react/dist/*.d.ts`. The `.d.ts` rebuild is required because consumers (e.g. `artifacts/mobile`) read the typed surface via TS project references; if it is skipped, callers see stale, un-`Partial<>`'d signatures even though `src/generated/api.ts` has been refreshed.
+- `orval.config.ts` pins `override.query.version: 5` for the `api-client-react` output; without it, orval inspects `lib/api-spec/package.json`, finds no `@tanstack/react-query` dep, and silently emits v4-style signatures (`UseQueryOptions` instead of `Partial<UseQueryOptions>`), which breaks every `useGet*` callsite in `artifacts/mobile`.
+- A `codegen-stable` validation runs codegen and `git diff --exit-code -- lib/api-client-react/src/generated lib/api-zod/src/generated` to catch drift; commit regenerated files together so the check passes against `HEAD`.
+
 **UI/UX Decisions (Mobile App - KUFA Marketplace):**
 - **Theme & Branding:**
     - Teal/peach-orange gradient header (`["#4A9FA0", "#E8A76F"]`).

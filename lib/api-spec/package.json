@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "codegen": "orval --config ./orval.config.ts"
+    "codegen": "orval --config ./orval.config.ts && tsc -b ../api-client-react --force"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "orval": "^8.5.2"
+    "orval": "8.5.3",
+    "typescript": "~5.9.2"
   }
 }
