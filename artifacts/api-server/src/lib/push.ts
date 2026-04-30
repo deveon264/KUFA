@@ -214,3 +214,16 @@ export async function getPushTokensForUser(userId: number): Promise<string[]> {
     .where(eq(pushTokensTable.userId, userId));
   return rows.map((r) => r.token);
 }
+
+/**
+ * Lookup all stored Expo push tokens for the given users in a single query.
+ * Returns a flat list of tokens (de-duplicated by Expo when sending).
+ */
+export async function getPushTokensForUsers(userIds: number[]): Promise<string[]> {
+  if (userIds.length === 0) return [];
+  const rows = await db
+    .select({ token: pushTokensTable.token })
+    .from(pushTokensTable)
+    .where(inArray(pushTokensTable.userId, userIds));
+  return rows.map((r) => r.token);
+}

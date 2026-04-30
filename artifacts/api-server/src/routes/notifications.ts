@@ -3,8 +3,67 @@ import { db } from "@workspace/db";
 import { notificationsTable, usersTable, savedListingsTable, listingsTable } from "@workspace/db/schema";
 import { eq, and, desc, count, inArray, isNull } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+import {
+  type ExpoPushMessage,
+  getPushTokensForUser,
+  getPushTokensForUsers,
+  sendExpoPush,
+} from "../lib/push";
 
 const router: IRouter = Router();
+
+/**
+ * Build the Expo push payload for a notification of the given type. The
+ * `data` field carries deep-link hints that PushNotificationHandler in the
+ * mobile app uses to route the user to the right screen when the push is
+ * tapped.
+ */
+function buildNotificationPushPayload(
+  type: string,
+  title: string,
+  body: string,
+  metadata: Record<string, unknown> | null | undefined,
+  options: { recipientId?: number } = {},
+): Omit<ExpoPushMessage, "to"> {
+  // Layer metadata first so canonical keys (`type`, `recipientId`) cannot
+  // be clobbered by a caller passing them in metadata.
+  const data: Record<string, unknown> = {};
+  if (metadata && typeof metadata === "object") {
+    Object.assign(data, metadata);
+  }
+  data.type = type;
+  if (options.recipientId != null) {
+    data.recipientId = options.recipientId;
+  }
+
+  let channelId = "default";
+  if (type === "message:new") channelId = "messages";
+
+  return { title, body, data, channelId };
+}
+
+/**
+ * Send a push for a single in-app notification. Failures are swallowed so
+ * push delivery never breaks the originating request.
+ */
+async function sendPushForNotification(
+  userId: number,
+  type: string,
+  title: string,
+  body: string,
+  metadata?: Record<string, unknown> | null,
+): Promise<void> {
+  try {
+    const tokens = await getPushTokensForUser(userId);
+    if (tokens.length === 0) return;
+    const payload = buildNotificationPushPayload(type, title, body, metadata, {
+      recipientId: userId,
+    });
+    await sendExpoPush(tokens, payload);
+  } catch (err) {
+    console.error("[notifications] push send failed:", err);
+  }
+}
 
 router.get("/notifications", authMiddleware, async (req: AuthRequest, res) => {
   try {
@@ -154,6 +213,20 @@ router.post("/notifications/admin/send", authMiddleware, async (req: AuthRequest
       await db.insert(notificationsTable).values(values.slice(i, i + BATCH_SIZE));
     }
 
+    // Fire push to every recipient that has registered a device. The same
+    // title/body goes to everyone, so we can fan out in a single call.
+    try {
+      const tokens = await getPushTokensForUsers(targetUserIds);
+      if (tokens.length > 0) {
+        const normalizedMetadata: Record<string, unknown> | null =
+          metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : null;
+        const payload = buildNotificationPushPayload(type, title, body, normalizedMetadata);
+        await sendExpoPush(tokens, payload);
+      }
+    } catch (err) {
+      console.error("[notifications] admin broadcast push failed:", err);
+    }
+
     res.json({ sent: targetUserIds.length, message: `Notification sent to ${targetUserIds.length} user(s)` });
   } catch (error) {
     console.error("Admin send notification error:", error);
@@ -168,11 +241,38 @@ export async function createNotification(
   type: string,
   title: string,
   body: string,
-  metadata?: Record<string, any>,
+  metadata?: Record<string, unknown>,
 ) {
   try {
     await db.insert(notificationsTable).values({ userId, type, title, body, metadata: metadata ?? null });
   } catch (error) {
     console.error("Create notification error:", error);
+    return;
   }
+
+  await sendPushForNotification(userId, type, title, body, metadata);
+}
+
+/**
+ * Send pushes for a list of already-inserted notifications. Used by the
+ * scheduler so safety reminders and recommendations also reach the device
+ * immediately (not just when the user reopens the app).
+ */
+export interface PushableNotification {
+  userId: number;
+  type: string;
+  title: string;
+  body: string;
+  metadata?: Record<string, unknown> | null;
+}
+
+export async function sendPushesForNotifications(
+  notifications: PushableNotification[],
+): Promise<void> {
+  if (notifications.length === 0) return;
+  await Promise.all(
+    notifications.map((n) =>
+      sendPushForNotification(n.userId, n.type, n.title, n.body, n.metadata ?? null),
+    ),
+  );
 }

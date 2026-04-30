@@ -39,6 +39,13 @@ export async function configurePushNotifications(): Promise<void> {
         lightColor: "#F49B4D",
         sound: "default",
       });
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "Updates",
+        importance: Notifications.AndroidImportance.DEFAULT,
+        vibrationPattern: [0, 200, 200, 200],
+        lightColor: "#F49B4D",
+        sound: "default",
+      });
     } catch (err) {
       console.warn("[push] failed to set Android channel:", err);
     }

@@ -14,6 +14,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
 import { recomputeSellerRating } from "./lib/seller-rating";
+import { sendPushesForNotifications } from "./routes/notifications";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -40,9 +41,15 @@ const SAFETY_TIPS = [
   },
 ];
 
-async function insertNotificationsBatched(
-  values: { userId: number; type: string; title: string; body: string; metadata?: unknown }[],
-) {
+type ScheduledNotification = {
+  userId: number;
+  type: string;
+  title: string;
+  body: string;
+  metadata?: Record<string, unknown> | null;
+};
+
+async function insertNotificationsBatched(values: ScheduledNotification[]) {
   for (let i = 0; i < values.length; i += BATCH_SIZE) {
     const chunk = values.slice(i, i + BATCH_SIZE);
     await db.insert(notificationsTable).values(
@@ -120,7 +127,7 @@ async function sendRecommendations() {
 
   const alreadyNotified = new Set(recentNotifications.map((r) => r.userId));
 
-  const toInsert: { userId: number; type: string; title: string; body: string; metadata: unknown }[] = [];
+  const toInsert: ScheduledNotification[] = [];
 
   for (const [userId, categories] of interestMap) {
     if (alreadyNotified.has(userId)) continue;
@@ -155,6 +162,7 @@ async function sendRecommendations() {
 
   if (toInsert.length > 0) {
     await insertNotificationsBatched(toInsert);
+    await sendPushesForNotifications(toInsert);
   }
 
   console.log(`[Scheduler] Sent ${toInsert.length} recommendation notifications`);
@@ -185,7 +193,7 @@ async function sendSafetyReminders() {
 
   const alreadyNotified = new Set(recentSafety.map((r) => r.userId));
 
-  const toInsert: { userId: number; type: string; title: string; body: string }[] = [];
+  const toInsert: ScheduledNotification[] = [];
 
   for (const user of activeUsers) {
     if (alreadyNotified.has(user.id)) continue;
@@ -203,6 +211,7 @@ async function sendSafetyReminders() {
 
   if (toInsert.length > 0) {
     await insertNotificationsBatched(toInsert);
+    await sendPushesForNotifications(toInsert);
   }
 
   console.log(`[Scheduler] Sent ${toInsert.length} safety reminders`);
