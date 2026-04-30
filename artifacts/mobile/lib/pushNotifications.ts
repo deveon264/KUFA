@@ -193,15 +193,25 @@ export async function unregisterPushTokenWithServer(token: string): Promise<void
 }
 
 /**
+ * Set the OS-level app icon badge to a specific count. Negative or
+ * non-finite values are coerced to 0. Safely no-ops on platforms that
+ * don't support badges or when the call fails.
+ */
+export async function setAppBadge(count: number): Promise<void> {
+  if (Platform.OS === "web") return;
+  const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  try {
+    await Notifications.setBadgeCountAsync(safe);
+  } catch (err) {
+    console.warn("[push] failed to set app badge:", err);
+  }
+}
+
+/**
  * Clear the OS-level app icon badge (e.g. when the user opens a
  * conversation or marks all messages as read). Safely no-ops on platforms
  * that don't support badges or when the call fails.
  */
 export async function clearAppBadge(): Promise<void> {
-  if (Platform.OS === "web") return;
-  try {
-    await Notifications.setBadgeCountAsync(0);
-  } catch (err) {
-    console.warn("[push] failed to clear app badge:", err);
-  }
+  await setAppBadge(0);
 }

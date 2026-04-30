@@ -95,6 +95,7 @@ async function sendMessagePush(
   conversationId: number,
   messageId: number,
   messageText: string | null,
+  precomputedBadge?: number,
 ) {
   try {
     // Honor each device's per-category preference for "messages"
@@ -121,12 +122,16 @@ async function sendMessagePush(
     // Compute the receiver's current unread count and ship it as the push
     // payload's `badge` field so the OS-level app icon badge mirrors the
     // in-app unread total. Falls back to omitting the badge if the count
-    // cannot be computed for any reason.
-    let badge: number | undefined;
-    try {
-      badge = await computeUnreadMessageCount(receiverId);
-    } catch (err) {
-      console.error("[messages] failed to compute badge count:", err);
+    // cannot be computed for any reason. The caller may pass a
+    // precomputed value (e.g. when the realtime broadcaster already
+    // computed it) to avoid querying twice.
+    let badge: number | undefined = precomputedBadge;
+    if (typeof badge !== "number") {
+      try {
+        badge = await computeUnreadMessageCount(receiverId);
+      } catch (err) {
+        console.error("[messages] failed to compute badge count:", err);
+      }
     }
 
     await sendExpoPush(tokens, {
@@ -168,12 +173,27 @@ async function broadcastNewMessage(
       .limit(1);
     if (!conv) return;
     const receiverId = conv.buyerId === senderId ? conv.sellerId : conv.buyerId;
+
+    // Compute the receiver's current total unread count once, so the
+    // mobile client can keep the OS app icon badge in sync from the
+    // realtime stream (no push fires when the receiver has a live
+    // WebSocket, so the badge would otherwise lag behind in-app state).
+    let receiverUnreadCount: number | undefined;
+    try {
+      receiverUnreadCount = await computeUnreadMessageCount(receiverId);
+    } catch (err) {
+      console.error("[messages] failed to compute receiver unread count:", err);
+    }
+
     publishToUser(receiverId, {
       type: "message:new",
       conversationId,
       senderId,
       receiverId,
       messageId,
+      ...(typeof receiverUnreadCount === "number"
+        ? { receiverUnreadCount }
+        : {}),
     });
     publishToUsers([conv.buyerId, conv.sellerId], {
       type: "conversation:updated",
@@ -184,7 +204,14 @@ async function broadcastNewMessage(
     // live WebSocket connection, so backgrounded/closed app users still
     // know they got a new message.
     if (!hasActiveSocket(receiverId)) {
-      void sendMessagePush(receiverId, senderId, conversationId, messageId, messageText);
+      void sendMessagePush(
+        receiverId,
+        senderId,
+        conversationId,
+        messageId,
+        messageText,
+        receiverUnreadCount,
+      );
     }
   } catch (err) {
     console.error("[messages] broadcast failed:", err);

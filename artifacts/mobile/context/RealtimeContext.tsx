@@ -6,11 +6,13 @@ import {
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
   useGetConversations,
+  useGetUnreadCount,
 } from "@workspace/api-client-react";
 import type { Conversation } from "@workspace/api-client-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { buildWsUrl } from "@/lib/wsUrl";
+import { setAppBadge } from "@/lib/pushNotifications";
 
 type RealtimeStatus = "idle" | "connecting" | "open" | "closed";
 
@@ -58,6 +60,25 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     undefined,
     { query: { enabled: Boolean(token) } },
   );
+
+  // Subscribe to the unread-count query so we can mirror its value to the
+  // OS app icon badge whenever it changes. This is the safety net that
+  // catches every path that updates the unread count — message:new,
+  // conversation:updated, manual refetches, polling — so the badge stays
+  // accurate while the app is open and connected, even though no push
+  // (which carries the `badge` field) fires in that case.
+  const { data: unreadData } = useGetUnreadCount({
+    query: { enabled: Boolean(token) },
+  });
+  const lastSyncedBadgeRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    const count = unreadData?.unreadCount;
+    if (typeof count !== "number") return;
+    if (lastSyncedBadgeRef.current === count) return;
+    lastSyncedBadgeRef.current = count;
+    void setAppBadge(count);
+  }, [token, unreadData?.unreadCount]);
 
   useEffect(() => {
     if (!conversationsData || conversationsData.length === 0) return;
@@ -164,6 +185,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(t);
       }
       typingClearTimersRef.current.clear();
+      // Forget the previously synced badge value so the next signed-in
+      // user's first unread-count read re-applies the badge instead of
+      // being suppressed by the stale ref.
+      lastSyncedBadgeRef.current = null;
+      void setAppBadge(0);
       return;
     }
 
@@ -249,12 +275,22 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           userId?: number;
           readerId?: number;
           lastReadMessageId?: number;
+          receiverUnreadCount?: number;
         };
         if (msg.type === "message:new") {
           if (typeof msg.conversationId === "number") {
             queryClient.invalidateQueries({
               queryKey: getGetMessagesQueryKey(msg.conversationId),
             });
+          }
+          // Server includes the receiver's freshly-computed total unread
+          // count on the `message:new` payload. Apply it to the OS app
+          // icon badge immediately so the badge updates the instant the
+          // event arrives, without waiting for the unread-count query to
+          // refetch. The query subscription above is the safety net.
+          if (typeof msg.receiverUnreadCount === "number") {
+            lastSyncedBadgeRef.current = msg.receiverUnreadCount;
+            void setAppBadge(msg.receiverUnreadCount);
           }
           queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
