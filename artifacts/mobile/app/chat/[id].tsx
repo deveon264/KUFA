@@ -49,6 +49,7 @@ import * as Sharing from "expo-sharing";
 import {
   extractApiErrorMessage,
   validateChatFile,
+  validateChatVideo,
 } from "@/lib/chatFileLimits";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
@@ -534,6 +535,31 @@ export default function ChatScreen() {
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
         if (asset.type === "video") {
+          // Pre-check the recorded clip against the server's size & mime
+          // allowlist so a too-big recording is caught before we burn
+          // bandwidth on an upload the API would reject anyway. The picker
+          // sometimes omits fileSize, in which case we fall back to the
+          // file system to read the on-disk byte length.
+          let videoSize: number | null =
+            typeof asset.fileSize === "number" ? asset.fileSize : null;
+          if (videoSize === null && asset.uri) {
+            try {
+              const info = await FileSystem.getInfoAsync(asset.uri);
+              if (info.exists && typeof info.size === "number") {
+                videoSize = info.size;
+              }
+            } catch {
+              // Ignore — we'll let the server be the source of truth.
+            }
+          }
+          const validation = validateChatVideo({
+            size: videoSize,
+            mimeType: asset.mimeType,
+          });
+          if (!validation.ok) {
+            Alert.alert("Can't send this video", validation.message);
+            return;
+          }
           setPendingVideo({ uri: asset.uri });
         } else {
           let base64Data = asset.base64;
@@ -586,7 +612,12 @@ export default function ChatScreen() {
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
       console.error("Send video error:", e);
-      Alert.alert("Error", "Failed to send video");
+      // Mirror the file-attachment path: if the API surfaced a specific
+      // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
+      // show that to the user instead of the generic fallback so they know
+      // exactly why the send was rejected.
+      const serverMessage = extractApiErrorMessage(e);
+      Alert.alert("Error", serverMessage || "Failed to send video");
     } finally {
       setSending(false);
     }

@@ -53,6 +53,46 @@ export function validateChatFile(file: ChatFileLike): ChatFileValidation {
   return { ok: true };
 }
 
+export const CHAT_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+
+export const CHAT_VIDEO_MAX_MB = Math.round(
+  CHAT_VIDEO_MAX_BYTES / (1024 * 1024),
+);
+
+export const CHAT_VIDEO_ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set([
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+]);
+
+export const CHAT_VIDEO_ALLOWED_TYPES_LABEL =
+  "MP4, QuickTime (.mov), and WebM";
+
+export function validateChatVideo(file: ChatFileLike): ChatFileValidation {
+  const size = typeof file.size === "number" ? file.size : null;
+  if (size !== null && size > CHAT_VIDEO_MAX_BYTES) {
+    return {
+      ok: false,
+      message: `Video too large. Maximum size is ${CHAT_VIDEO_MAX_MB} MB.`,
+    };
+  }
+
+  // Unlike documents, the picker often omits a mime type for camera
+  // recordings, and the upload itself is always tagged as video/mp4 on the
+  // wire. Only reject when we have a concrete mime that the server is known
+  // to refuse, so we don't block legitimate recordings just because the
+  // OS didn't surface a type.
+  const mimeType = (file.mimeType || "").toLowerCase();
+  if (mimeType && !CHAT_VIDEO_ALLOWED_MIME_TYPES.has(mimeType)) {
+    return {
+      ok: false,
+      message: `Unsupported video type "${mimeType}". Allowed types: ${CHAT_VIDEO_ALLOWED_TYPES_LABEL}.`,
+    };
+  }
+
+  return { ok: true };
+}
+
 export function extractApiErrorMessage(err: unknown): string | null {
   if (!err || typeof err !== "object") return null;
   const data = (err as { data?: unknown }).data;

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   CHAT_FILE_MAX_BYTES,
+  CHAT_VIDEO_MAX_BYTES,
   extractApiErrorMessage,
   validateChatFile,
+  validateChatVideo,
 } from "@/lib/chatFileLimits";
 
 describe("validateChatFile", () => {
@@ -47,6 +49,53 @@ describe("validateChatFile", () => {
   it("does not block uploads when the picker omits a size", () => {
     expect(
       validateChatFile({ size: null, mimeType: "text/plain" }),
+    ).toEqual({ ok: true });
+  });
+});
+
+describe("validateChatVideo", () => {
+  it("accepts an in-bounds mp4 recording", () => {
+    expect(
+      validateChatVideo({ size: 5_000_000, mimeType: "video/mp4" }),
+    ).toEqual({ ok: true });
+  });
+
+  it("accepts a recording when the picker omits the mime type", () => {
+    expect(
+      validateChatVideo({ size: 5_000_000, mimeType: null }),
+    ).toEqual({ ok: true });
+  });
+
+  it("rejects oversized videos with the same wording the server uses", () => {
+    const result = validateChatVideo({
+      size: CHAT_VIDEO_MAX_BYTES + 1,
+      mimeType: "video/mp4",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toBe(
+        "Video too large. Maximum size is 50 MB.",
+      );
+    }
+  });
+
+  it("rejects unsupported mime types and lists allowed types", () => {
+    const result = validateChatVideo({
+      size: 100,
+      mimeType: "video/x-matroska",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toContain(
+        'Unsupported video type "video/x-matroska"',
+      );
+      expect(result.message).toContain("MP4, QuickTime");
+    }
+  });
+
+  it("does not block uploads when the picker omits a size", () => {
+    expect(
+      validateChatVideo({ size: null, mimeType: "video/mp4" }),
     ).toEqual({ ok: true });
   });
 });
