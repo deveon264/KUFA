@@ -141,34 +141,33 @@ function scheduleReceiptPoll(ticketIds: string[]): void {
 }
 
 /**
- * Send a single push notification to all of `tokens`. Tokens reported as
- * invalid by Expo (DeviceNotRegistered / InvalidCredentials / etc.) are
- * removed from the database so we stop trying to send to them.
+ * Send a batch of pre-built Expo push messages. Each message can carry its
+ * own title/body/data — used by fan-outs (scheduled recommendations, safety
+ * reminders) where every recipient gets a different `recipientId` (and
+ * sometimes a different payload).
  *
- * Some invalid-token errors come back synchronously in the ticket response;
- * others (commonly DeviceNotRegistered for tokens that were valid at send
- * time but have since been revoked) are only reported later via the
+ * Tokens reported as invalid by Expo are removed from the database. Some
+ * invalid-token errors come back synchronously in the ticket response;
+ * others (commonly DeviceNotRegistered) are only reported later via the
  * getReceipts endpoint, which we poll on a short delay.
  */
-export async function sendExpoPush(
-  tokens: string[],
-  payload: Omit<ExpoPushMessage, "to">,
+export async function sendExpoPushMessages(
+  messages: ExpoPushMessage[],
 ): Promise<void> {
-  const valid = Array.from(new Set(tokens.filter(isExpoPushToken)));
-  if (valid.length === 0) return;
-
-  const messages: ExpoPushMessage[] = valid.map((to) => ({
-    to,
-    sound: "default",
-    priority: "high",
-    ...payload,
-  }));
+  const prepared = messages
+    .filter((m) => isExpoPushToken(m.to))
+    .map((m) => ({
+      sound: "default" as const,
+      priority: "high" as const,
+      ...m,
+    }));
+  if (prepared.length === 0) return;
 
   const invalidTokens: string[] = [];
   const ticketIdsToPoll: string[] = [];
 
-  for (let i = 0; i < messages.length; i += EXPO_BATCH_SIZE) {
-    const batch = messages.slice(i, i + EXPO_BATCH_SIZE);
+  for (let i = 0; i < prepared.length; i += EXPO_BATCH_SIZE) {
+    const batch = prepared.slice(i, i + EXPO_BATCH_SIZE);
     const response = await postJson<ExpoPushSendResponse>(EXPO_PUSH_ENDPOINT, batch);
     if (!response) continue;
 
@@ -205,6 +204,19 @@ export async function sendExpoPush(
 }
 
 /**
+ * Send a single push notification to all of `tokens` (same payload for
+ * everyone). Convenience wrapper around `sendExpoPushMessages`.
+ */
+export async function sendExpoPush(
+  tokens: string[],
+  payload: Omit<ExpoPushMessage, "to">,
+): Promise<void> {
+  const valid = Array.from(new Set(tokens.filter(isExpoPushToken)));
+  if (valid.length === 0) return;
+  await sendExpoPushMessages(valid.map((to) => ({ ...payload, to })));
+}
+
+/**
  * One registered push device for a user. `pushTokenId` is the database id
  * of the row in `push_tokens` and is what callers need to look up
  * per-device notification preferences.
@@ -234,7 +246,8 @@ export async function getRecipientTokensForUser(
 
 /**
  * Lookup all registered Expo push devices for the given users in a single
- * query.
+ * query. Use this for fan-outs (admin broadcasts, scheduled batches) so we
+ * touch the push_tokens table once instead of once per recipient.
  */
 export async function getRecipientTokensForUsers(
   userIds: number[],

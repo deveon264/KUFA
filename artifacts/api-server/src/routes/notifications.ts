@@ -8,6 +8,7 @@ import {
   getRecipientTokensForUser,
   getRecipientTokensForUsers,
   sendExpoPush,
+  sendExpoPushMessages,
 } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
 
@@ -287,11 +288,74 @@ export async function sendPushesForNotifications(
   notifications: PushableNotification[],
 ): Promise<void> {
   if (notifications.length === 0) return;
-  // sendPushForNotification consults the per-user preference for the given
-  // notification type, so muted users are skipped automatically here.
+
+  // Group notifications by their underlying `type`. `filterTokensAllowingPush`
+  // operates per-type (it derives the user-facing category internally and
+  // also applies quiet-hours), so issuing ONE call per distinct type is
+  // enough — instead of one preference query per recipient as the old
+  // sequential `sendPushForNotification` loop did.
+  const byType = new Map<string, PushableNotification[]>();
+  for (const n of notifications) {
+    const bucket = byType.get(n.type);
+    if (bucket) bucket.push(n);
+    else byType.set(n.type, [n]);
+  }
+
+  // Bulk-fetch every recipient device in a single query, then index by
+  // userId so each notification can pick out the right tokens cheaply.
+  const allUserIds = Array.from(new Set(notifications.map((n) => n.userId)));
+  const allRecipients = await getRecipientTokensForUsers(allUserIds);
+  if (allRecipients.length === 0) return;
+  const recipientsByUser = new Map<number, typeof allRecipients>();
+  for (const r of allRecipients) {
+    const existing = recipientsByUser.get(r.userId);
+    if (existing) existing.push(r);
+    else recipientsByUser.set(r.userId, [r]);
+  }
+
+  // For each type-group, ask the preferences layer once which (user,
+  // device) pairs are allowed to receive a push of that type. The result
+  // is a Set of "userId:pushTokenId" pair keys, used below to filter
+  // tokens per notification while preserving per-recipient payloads.
+  const allowedByType = new Map<string, Set<string>>();
   await Promise.all(
-    notifications.map((n) =>
-      sendPushForNotification(n.userId, n.type, n.title, n.body, n.metadata ?? null),
-    ),
+    Array.from(byType.entries()).map(async ([type, items]) => {
+      const userIds = Array.from(new Set(items.map((n) => n.userId)));
+      const recipients = userIds.flatMap((uid) => recipientsByUser.get(uid) ?? []);
+      if (recipients.length === 0) {
+        allowedByType.set(type, new Set());
+        return;
+      }
+      const allowed = await filterTokensAllowingPush(recipients, type);
+      allowedByType.set(
+        type,
+        new Set(allowed.map((r) => `${r.userId}:${r.pushTokenId}`)),
+      );
+    }),
   );
+
+  // Build one Expo message per (allowed device, notification) pair so
+  // each recipient still gets their own `recipientId` deep-link hint.
+  const messages: ExpoPushMessage[] = [];
+  for (const n of notifications) {
+    const recipients = recipientsByUser.get(n.userId);
+    if (!recipients || recipients.length === 0) continue;
+    const allowedKeys = allowedByType.get(n.type);
+    if (!allowedKeys || allowedKeys.size === 0) continue;
+    const payload = buildNotificationPushPayload(n.type, n.title, n.body, n.metadata ?? null, {
+      recipientId: n.userId,
+    });
+    for (const r of recipients) {
+      if (!allowedKeys.has(`${r.userId}:${r.pushTokenId}`)) continue;
+      messages.push({ to: r.token, ...payload });
+    }
+  }
+
+  if (messages.length === 0) return;
+
+  try {
+    await sendExpoPushMessages(messages);
+  } catch (err) {
+    console.error("[notifications] bulk push send failed:", err);
+  }
 }
