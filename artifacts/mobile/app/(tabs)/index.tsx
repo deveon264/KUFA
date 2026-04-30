@@ -408,7 +408,7 @@ export default function HomeScreen() {
           )}
         </View>
         {selectedCategory && (
-          <Pressable onPress={clearCategory} style={styles.clearCategoryBtn} hitSlop={6}>
+          <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
             <Text style={styles.clearCategoryText}>Clear filter</Text>
           </Pressable>
         )}
