@@ -456,6 +456,117 @@ describe("POST /api/messages/send", () => {
     });
   });
 
+  it("strips EXIF/GPS metadata from inline data:image base64 payloads before persisting messages.image_url", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // Hand-rolled minimal JPEG: SOI + APP1/EXIF segment carrying a single
+    // GPS tag + a tiny SOF0/SOS skeleton + EOI. The pixel data is junk —
+    // the test only cares that the server-side scrubber drops the APP1
+    // segment so the GPS bytes never land in messages.image_url.
+    function buildJpegWithExif(): Buffer {
+      const exifId = Buffer.from("Exif\x00\x00", "ascii");
+      const tiff = Buffer.from([
+        0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, // big-endian, IFD0 at 0x08
+        0x00, 0x01, // 1 IFD0 entry
+        0x88, 0x25, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1a, // GPSInfo IFD pointer at 0x1a
+        0x00, 0x00, 0x00, 0x00, // next IFD = 0
+        // GPS IFD at 0x1a (relative to TIFF header start)
+        0x00, 0x01, // 1 GPS entry
+        0x00, 0x02, 0x00, 0x05, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x2c, // GPSLatitude rationals @0x2c
+        0x00, 0x00, 0x00, 0x00, // next IFD = 0
+        // 3 rationals at 0x2c
+        0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00, 0x01, // 22/1 deg
+        0x00, 0x00, 0x00, 0x22, 0x00, 0x00, 0x00, 0x01, // 34/1 min
+        0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x01, // 7/1 sec
+      ]);
+      const exifPayload = Buffer.concat([exifId, tiff]);
+      const app1Len = exifPayload.length + 2;
+      const app1 = Buffer.concat([
+        Buffer.from([0xff, 0xe1, (app1Len >> 8) & 0xff, app1Len & 0xff]),
+        exifPayload,
+      ]);
+      const sof0 = Buffer.from([
+        0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00,
+      ]);
+      const sos = Buffer.from([
+        0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00,
+      ]);
+      const entropy = Buffer.from([0x00]);
+      const eoi = Buffer.from([0xff, 0xd9]);
+      return Buffer.concat([
+        Buffer.from([0xff, 0xd8]),
+        app1,
+        sof0,
+        sos,
+        entropy,
+        eoi,
+      ]);
+    }
+
+    const jpegWithExif = buildJpegWithExif();
+    expect(jpegWithExif.toString("binary")).toContain("Exif\x00\x00");
+    const dataUri = `data:image/jpeg;base64,${jpegWithExif.toString("base64")}`;
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        receiverId: seller.id,
+        listingId,
+        text: "📷 Photo",
+        imageUrl: dataUri,
+      });
+
+    expect(res.status).toBe(201);
+    expect(typeof res.body.imageUrl).toBe("string");
+    expect(res.body.imageUrl.startsWith("data:image/jpeg;base64,")).toBe(true);
+    expect(res.body.imageUrl).not.toBe(dataUri);
+
+    // Decode the returned bytes and prove the EXIF marker is gone — that's
+    // the bytes a recipient would download, so the GPS leak is closed.
+    const returnedBase64 = (res.body.imageUrl as string).slice(
+      "data:image/jpeg;base64,".length,
+    );
+    const returnedBytes = Buffer.from(returnedBase64, "base64");
+    expect(returnedBytes.toString("binary")).not.toContain("Exif\x00\x00");
+    expect(returnedBytes[0]).toBe(0xff);
+    expect(returnedBytes[1]).toBe(0xd8);
+  });
+
+  it("leaves non-image data URIs and object-storage URLs untouched on /messages/send", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const objectUrl = "/api/storage/objects/uploads/abc123";
+    const res1 = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        receiverId: seller.id,
+        listingId,
+        text: "📎 File: doc.pdf",
+        imageUrl: objectUrl,
+      });
+    expect(res1.status).toBe(201);
+    expect(res1.body.imageUrl).toBe(objectUrl);
+
+    const videoDataUri = `data:video/mp4;base64,${Buffer.from("fake-mp4").toString("base64")}`;
+    const res2 = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        receiverId: seller.id,
+        listingId,
+        text: "🎥 Video",
+        imageUrl: videoDataUri,
+      });
+    expect(res2.status).toBe(201);
+    expect(res2.body.imageUrl).toBe(videoDataUri);
+  });
+
   it("ignores replyToId when the referenced message belongs to a different conversation (silent strip, not a 4xx)", async () => {
     const buyer = await createUser("Buyer");
     const seller = await createUser("Seller");

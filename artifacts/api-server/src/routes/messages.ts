@@ -8,6 +8,8 @@ import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime"
 import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { sniffImageMimeType } from "../lib/imageType";
+import { stripImageMetadata } from "../lib/imageMetadata";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -23,6 +25,35 @@ const VIDEO_URL_MARKER = "#video";
 
 function buildChatVideoUrl(objectId: string): string {
   return `${buildPublicObjectPath(objectId)}${VIDEO_URL_MARKER}`;
+}
+
+// The chat composer ships photos to `/messages/send` as inline
+// `data:image/<mime>;base64,<payload>` URIs (see `confirmSendImage` in the
+// mobile app). Those bytes never pass through `/listings/upload-image`, so
+// the EXIF/GPS scrub that route applies wouldn't otherwise run for chat
+// images. To keep new chat photos GPS-free, decode the data URI here, sniff
+// the actual mime by magic bytes, scrub EXIF/XMP/etc, and re-encode. If the
+// payload is not a supported image (or the data URI is malformed), the
+// original string is returned unchanged so non-image data URIs and any
+// future variants pass through untouched.
+const DATA_URI_RE = /^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=]+)$/;
+
+function scrubInlineImageDataUri(value: string): string {
+  const match = value.match(DATA_URI_RE);
+  if (!match) return value;
+  const declaredMime = match[1].toLowerCase();
+  if (!declaredMime.startsWith("image/")) return value;
+  let decoded: Buffer;
+  try {
+    decoded = Buffer.from(match[2], "base64");
+  } catch {
+    return value;
+  }
+  const sniffed = sniffImageMimeType(decoded);
+  if (!sniffed) return value;
+  const scrubbed = stripImageMetadata(decoded, sniffed);
+  if (scrubbed.equals(decoded)) return value;
+  return `data:${sniffed};base64,${scrubbed.toString("base64")}`;
 }
 
 // Upsert the persisted last-read pointer for (conversation, user). Always
@@ -889,11 +920,21 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       }
     }
 
+    // Strip EXIF/GPS from inline `data:image/...;base64,...` payloads
+    // before they land in `messages.image_url`. The chat composer ships
+    // photos this way, and the EXIF would otherwise leak the sender's home
+    // GPS to the other participant. Non-image / non-data-URI values are
+    // returned untouched (e.g. object-storage URLs from other code paths).
+    const scrubbedImageUrl =
+      typeof imageUrl === "string" && imageUrl.length > 0
+        ? scrubInlineImageDataUri(imageUrl)
+        : imageUrl || null;
+
     const [message] = await db.insert(messagesTable).values({
       conversationId: convId,
       senderId: req.userId!,
       text,
-      imageUrl: imageUrl || null,
+      imageUrl: scrubbedImageUrl || null,
       locationLat: locationLat || null,
       locationLng: locationLng || null,
       locationName: locationName || null,
