@@ -485,7 +485,7 @@ export default function HomeScreen() {
             </Pressable>
           </Animated.View>
 
-          <View style={{ paddingBottom: 8 }}>
+          <View style={{ marginTop: 8, paddingBottom: 8 }}>
             <SearchBar
               value={search}
               onChangeText={setSearch}
