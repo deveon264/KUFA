@@ -1,7 +1,6 @@
 import app from "./app";
 import { seedCategories } from "./seed-categories";
 import { startNotificationScheduler } from "./notification-scheduler";
-import { backfillAllSellerRatings } from "./lib/seller-rating";
 import { setupRealtime } from "./lib/realtime";
 
 const rawPort = process.env["PORT"];
@@ -20,14 +19,6 @@ if (Number.isNaN(port) || port <= 0) {
 
 async function start() {
   await seedCategories();
-  try {
-    const updated = await backfillAllSellerRatings();
-    if (updated > 0) {
-      console.log(`Seller rating backfill: synced ${updated} stale row(s).`);
-    }
-  } catch (err) {
-    console.error("Seller rating backfill failed at startup:", err);
-  }
 
   const server = app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
