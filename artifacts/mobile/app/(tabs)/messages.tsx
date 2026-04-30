@@ -32,6 +32,8 @@ import {
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useConversationTyping } from "@/context/RealtimeContext";
+import { TypingDots } from "@/components/TypingDots";
 
 const sortConversations = (list: ConversationItem[]) =>
   [...list].sort((a, b) => {
@@ -85,6 +87,12 @@ function SwipeableConversation({
   const styles = createStyles(colors, isDark);
   const swipeableRef = useRef<Swipeable>(null);
   const isSwipingRef = useRef(false);
+
+  const typingUserIds = useConversationTyping(item.id);
+  const otherUserId = item.otherUser?.id;
+  const isOtherTyping = otherUserId
+    ? typingUserIds.includes(otherUserId)
+    : typingUserIds.length > 0;
 
   const renderRightActions = (
     progress: Animated.AnimatedInterpolation<number>,
@@ -253,13 +261,19 @@ function SwipeableConversation({
               </Text>
             </View>
           </View>
-          {item.lastMessage && (
-            <Text
-              style={[styles.lastMessage, (item.unreadCount ?? 0) > 0 && styles.unreadMessage]}
-              numberOfLines={1}
-            >
-              {item.lastMessage}
-            </Text>
+          {isOtherTyping ? (
+            <View style={styles.typingRow}>
+              <TypingDots color={colors.accent} />
+            </View>
+          ) : (
+            item.lastMessage && (
+              <Text
+                style={[styles.lastMessage, (item.unreadCount ?? 0) > 0 && styles.unreadMessage]}
+                numberOfLines={1}
+              >
+                {item.lastMessage}
+              </Text>
+            )
           )}
         </View>
       </Pressable>
@@ -694,6 +708,12 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: c.textMuted,
     marginTop: 2,
+  },
+  typingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 20,
+    marginTop: 4,
   },
   unreadMessage: {
     color: c.text,
