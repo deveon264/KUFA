@@ -31,6 +31,10 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
 - `lib/`: Houses shared libraries (`api-spec`, `api-client-react`, `api-zod`, `db`).
 - `scripts/`: Utility scripts.
 
+**React Type Resolution:**
+- `pnpm-workspace.yaml` pins `@types/react` and `@types/react-dom` via `overrides` so only one version (`^19.2.0`) resolves across the workspace; without this dedupe, expo's older transitive `@types/react@19.1.x` and the workspace's `^19.2.0` produce TS2322 "Two different types with this name exist" errors in mockup-sandbox UI components (calendar.tsx, spinner.tsx).
+- `.npmrc` uses `public-hoist-pattern[]=@types/react` and `public-hoist-pattern[]=@types/react-dom` to make those type packages reachable from third-party libraries (e.g. `input-otp`, `recharts`) that import `react` types in their bundled `.d.ts` but don't declare `@types/react` as a peer/dep. Without this hoist, TypeScript fails to resolve `React.Context<RenderProps>` / `PureComponent` in those packages and falls back to `unknown`, breaking mockup-sandbox typecheck (input-otp.tsx, chart.tsx).
+
 **API Codegen (`lib/api-spec`):**
 - `pnpm --filter @workspace/api-spec run codegen` runs orval (pinned to exact `8.5.3` for reproducibility), then `tsc -b ../api-client-react --force` to refresh `lib/api-client-react/dist/*.d.ts`. The `.d.ts` rebuild is required because consumers (e.g. `artifacts/mobile`) read the typed surface via TS project references; if it is skipped, callers see stale, un-`Partial<>`'d signatures even though `src/generated/api.ts` has been refreshed.
 - `orval.config.ts` pins `override.query.version: 5` for the `api-client-react` output; without it, orval inspects `lib/api-spec/package.json`, finds no `@tanstack/react-query` dep, and silently emits v4-style signatures (`UseQueryOptions` instead of `Partial<UseQueryOptions>`), which breaks every `useGet*` callsite in `artifacts/mobile`.
