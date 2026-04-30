@@ -191,6 +191,7 @@ export default function ChatScreen() {
     if (markedReadRef.current === convId) return;
     markedReadRef.current = convId;
     queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
   }, [convId, token, messagesLoaded, queryClient]);
 
   useFocusEffect(
