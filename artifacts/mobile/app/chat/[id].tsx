@@ -50,6 +50,7 @@ import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
 import { RatingModal } from "@/components/RatingModal";
+import { clearAppBadge } from "@/lib/pushNotifications";
 import {
   useConversationLastRead,
   useConversationTyping,
@@ -202,6 +203,11 @@ export default function ChatScreen() {
     markedReadRef.current = convId;
     queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+    // Opening a conversation marks its messages as read on the server, so
+    // clear the OS-level app icon badge to mirror the in-app state. The
+    // next push will set it back to the correct count if other unread
+    // conversations remain.
+    void clearAppBadge();
   }, [convId, token, messagesLoaded, queryClient]);
 
   useFocusEffect(

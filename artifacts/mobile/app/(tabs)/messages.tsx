@@ -34,6 +34,7 @@ import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useConversationTyping } from "@/context/RealtimeContext";
 import { TypingDots } from "@/components/TypingDots";
+import { clearAppBadge } from "@/lib/pushNotifications";
 
 const sortConversations = (list: ConversationItem[]) =>
   [...list].sort((a, b) => {
@@ -348,6 +349,10 @@ export default function MessagesScreen() {
         return { unreadCount: Math.max(0, current - prevUnread) };
       }
     );
+    // Clear the OS-level app icon badge to mirror the optimistic in-app
+    // unread state. The server will repaint a non-zero badge on the next
+    // push if other conversations still have unread messages.
+    void clearAppBadge();
   }, [queryClient, mainConversationsQueryKey]);
 
   const [refreshing, setRefreshing] = useState(false);

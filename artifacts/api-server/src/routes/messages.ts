@@ -41,6 +41,53 @@ function buildMessagePreview(text: string | null | undefined): string {
   return `${trimmed.slice(0, 137)}…`;
 }
 
+/**
+ * Compute the total number of unread messages for a user across all of
+ * their conversations. Mirrors the logic used by `/messages/unread-count`
+ * so the iOS/Android app icon badge stays in sync with what the user sees
+ * in-app.
+ */
+async function computeUnreadMessageCount(userId: number): Promise<number> {
+  const conversations = await db
+    .select()
+    .from(conversationsTable)
+    .where(
+      or(
+        eq(conversationsTable.buyerId, userId),
+        eq(conversationsTable.sellerId, userId),
+      ),
+    );
+
+  if (conversations.length === 0) return 0;
+
+  const myReadRows = await db
+    .select()
+    .from(conversationReadsTable)
+    .where(eq(conversationReadsTable.userId, userId));
+  const myReadByConv = new Map<number, number>();
+  for (const r of myReadRows) {
+    myReadByConv.set(r.conversationId, r.lastReadMessageId);
+  }
+
+  let total = 0;
+  for (const conv of conversations) {
+    const otherUserId = conv.buyerId === userId ? conv.sellerId : conv.buyerId;
+    const myLastReadId = myReadByConv.get(conv.id) ?? 0;
+    const [unreadRow] = await db
+      .select({ value: count() })
+      .from(messagesTable)
+      .where(
+        and(
+          eq(messagesTable.conversationId, conv.id),
+          eq(messagesTable.senderId, otherUserId),
+          gt(messagesTable.id, myLastReadId),
+        ),
+      );
+    total += Number(unreadRow?.value ?? 0);
+  }
+  return total;
+}
+
 async function sendMessagePush(
   receiverId: number,
   senderId: number,
@@ -60,6 +107,17 @@ async function sendMessagePush(
 
     const senderName = sender?.name?.trim() || "New message";
 
+    // Compute the receiver's current unread count and ship it as the push
+    // payload's `badge` field so the OS-level app icon badge mirrors the
+    // in-app unread total. Falls back to omitting the badge if the count
+    // cannot be computed for any reason.
+    let badge: number | undefined;
+    try {
+      badge = await computeUnreadMessageCount(receiverId);
+    } catch (err) {
+      console.error("[messages] failed to compute badge count:", err);
+    }
+
     await sendExpoPush(tokens, {
       title: senderName,
       body: buildMessagePreview(messageText),
@@ -71,6 +129,7 @@ async function sendMessagePush(
         messageId,
       },
       channelId: "messages",
+      ...(typeof badge === "number" ? { badge } : {}),
     });
   } catch (err) {
     console.error("[messages] push send failed:", err);
@@ -392,47 +451,7 @@ router.delete("/messages/conversations/:id/soft-delete", authMiddleware, async (
 
 router.get("/messages/unread-count", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const conversations = await db
-      .select()
-      .from(conversationsTable)
-      .where(
-        or(
-          eq(conversationsTable.buyerId, req.userId!),
-          eq(conversationsTable.sellerId, req.userId!)
-        )
-      );
-
-    if (conversations.length === 0) {
-      res.json({ unreadCount: 0 });
-      return;
-    }
-
-    const myReadRows = await db
-      .select()
-      .from(conversationReadsTable)
-      .where(eq(conversationReadsTable.userId, req.userId!));
-    const myReadByConv = new Map<number, number>();
-    for (const r of myReadRows) {
-      myReadByConv.set(r.conversationId, r.lastReadMessageId);
-    }
-
-    let totalUnread = 0;
-    for (const conv of conversations) {
-      const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
-      const myLastReadId = myReadByConv.get(conv.id) ?? 0;
-      const [unreadRow] = await db
-        .select({ value: count() })
-        .from(messagesTable)
-        .where(
-          and(
-            eq(messagesTable.conversationId, conv.id),
-            eq(messagesTable.senderId, otherUserId),
-            gt(messagesTable.id, myLastReadId),
-          ),
-        );
-      totalUnread += Number(unreadRow?.value ?? 0);
-    }
-
+    const totalUnread = await computeUnreadMessageCount(req.userId!);
     res.json({ unreadCount: totalUnread });
   } catch (error) {
     console.error("Get unread count error:", error);

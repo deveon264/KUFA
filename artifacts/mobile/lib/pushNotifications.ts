@@ -32,7 +32,9 @@ export async function configurePushNotifications(): Promise<void> {
         shouldShowBanner: true,
         shouldShowList: true,
         shouldPlaySound: true,
-        shouldSetBadge: false,
+        // Apply the push payload's `badge` count to the app icon even when
+        // the notification arrives while the app is in the foreground.
+        shouldSetBadge: true,
       }),
     });
   }
@@ -164,5 +166,19 @@ export async function unregisterPushTokenWithServer(token: string): Promise<void
     await unregisterPushTokenApi({ token });
   } catch (err) {
     console.warn("[push] failed to unregister token with server:", err);
+  }
+}
+
+/**
+ * Clear the OS-level app icon badge (e.g. when the user opens a
+ * conversation or marks all messages as read). Safely no-ops on platforms
+ * that don't support badges or when the call fails.
+ */
+export async function clearAppBadge(): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    await Notifications.setBadgeCountAsync(0);
+  } catch (err) {
+    console.warn("[push] failed to clear app badge:", err);
   }
 }
