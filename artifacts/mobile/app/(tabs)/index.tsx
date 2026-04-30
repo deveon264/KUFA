@@ -80,7 +80,7 @@ export default function HomeScreen() {
   const headerVisible = useRef(true);
   const headerAnim = useRef(new Animated.Value(0)).current;
 
-  const TOP_BAR_HEIGHT = 46;
+  const TOP_BAR_HEIGHT = 40;
   const headerTranslateY = headerAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, -TOP_BAR_HEIGHT],
