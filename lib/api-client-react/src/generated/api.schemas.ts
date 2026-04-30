@@ -100,6 +100,7 @@ export interface SellerInfo {
   profilePhoto?: string | null;
   isVerified: boolean;
   rating?: number | null;
+  reviewCount: number;
 }
 
 export interface Listing {

@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
-import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable } from "@workspace/db/schema";
-import { eq, and, or, desc, lt } from "drizzle-orm";
+import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
+import { eq, and, or, desc, lt, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 const fileUpload = multer({
@@ -47,6 +47,10 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
         const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
         const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
         const [otherUser] = await db.select().from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
+        const [otherUserReviewCountRow] = await db
+          .select({ value: count() })
+          .from(reviewsTable)
+          .where(eq(reviewsTable.sellerId, otherUserId));
 
         const messages = await db
           .select()
@@ -80,6 +84,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
             profilePhoto: otherUser.profilePhoto,
             isVerified: otherUser.isVerified,
             rating: otherUser.rating,
+            reviewCount: Number(otherUserReviewCountRow?.value ?? 0),
           },
           lastMessage: messages[0]?.text || null,
           lastMessageAt: messages[0]?.createdAt?.toISOString() || null,

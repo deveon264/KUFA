@@ -819,10 +819,13 @@ components:
         rating:
           type: number
           nullable: true
+        reviewCount:
+          type: integer
       required:
         - id
         - name
         - isVerified
+        - reviewCount
 
     CreateListingRequest:
       type: object

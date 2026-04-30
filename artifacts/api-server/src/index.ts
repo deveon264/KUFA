@@ -17,8 +17,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, async () => {
-  console.log(`Server listening on port ${port}`);
+async function start() {
   await seedCategories();
   try {
     const updated = await backfillAllSellerRatings();
@@ -28,5 +27,14 @@ app.listen(port, async () => {
   } catch (err) {
     console.error("Seller rating backfill failed at startup:", err);
   }
-  startNotificationScheduler();
+
+  app.listen(port, () => {
+    console.log(`Server listening on port ${port}`);
+    startNotificationScheduler();
+  });
+}
+
+start().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
 });

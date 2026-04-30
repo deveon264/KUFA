@@ -421,10 +421,12 @@ export default function ListingDetailScreen() {
                   </View>
                 )}
                 <Text style={styles.sellerName}>{listing.seller.name}</Text>
-                {listing.seller.rating != null && (
+                {listing.seller.reviewCount > 0 && listing.seller.rating != null && (
                   <View style={styles.ratingRow}>
                     <Ionicons name="star" size={12} color={colors.warning} />
-                    <Text style={styles.ratingText}>{listing.seller.rating.toFixed(1)} Rating</Text>
+                    <Text style={styles.ratingText}>
+                      {listing.seller.rating.toFixed(1)} · {listing.seller.reviewCount} review{listing.seller.reviewCount === 1 ? "" : "s"}
+                    </Text>
                   </View>
                 )}
               </View>

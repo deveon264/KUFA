@@ -24,9 +24,11 @@ export async function backfillAllSellerRatings(): Promise<number> {
     UPDATE users AS u
     SET rating = sub.avg_rating
     FROM (
-      SELECT seller_id, ROUND(AVG(rating)::numeric, 2)::real AS avg_rating
-      FROM reviews
-      GROUP BY seller_id
+      SELECT u2.id AS seller_id,
+             ROUND(AVG(r.rating)::numeric, 2)::real AS avg_rating
+      FROM users AS u2
+      LEFT JOIN reviews AS r ON r.seller_id = u2.id
+      GROUP BY u2.id
     ) AS sub
     WHERE u.id = sub.seller_id
       AND u.rating IS DISTINCT FROM sub.avg_rating

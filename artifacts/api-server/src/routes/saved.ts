@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { savedListingsTable, listingsTable, usersTable, categoriesTable } from "@workspace/db/schema";
-import { eq, and } from "drizzle-orm";
+import { savedListingsTable, listingsTable, usersTable, categoriesTable, reviewsTable } from "@workspace/db/schema";
+import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -20,6 +20,10 @@ router.get("/saved", authMiddleware, async (req: AuthRequest, res) => {
 
         const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
         const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+        const [sellerReviewCountRow] = await db
+          .select({ value: count() })
+          .from(reviewsTable)
+          .where(eq(reviewsTable.sellerId, listing.userId));
 
         return {
           id: listing.id,
@@ -43,6 +47,7 @@ router.get("/saved", authMiddleware, async (req: AuthRequest, res) => {
             profilePhoto: seller.profilePhoto,
             isVerified: seller.isVerified,
             rating: seller.rating,
+            reviewCount: Number(sellerReviewCountRow?.value ?? 0),
           },
           createdAt: listing.createdAt.toISOString(),
           distance: null,

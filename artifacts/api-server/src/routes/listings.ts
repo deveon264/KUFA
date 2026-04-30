@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { listingsTable, usersTable, categoriesTable, savedListingsTable } from "@workspace/db/schema";
+import { listingsTable, usersTable, categoriesTable, savedListingsTable, reviewsTable } from "@workspace/db/schema";
 import type { Listing } from "@workspace/db/schema";
 import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
@@ -22,6 +22,10 @@ interface SellerRow {
   rating: number | null;
 }
 
+interface SellerWithReviewCount extends SellerRow {
+  reviewCount: number;
+}
+
 function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -39,7 +43,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 function formatListing(
   listing: Listing,
   category: CategoryRow | undefined,
-  seller: SellerRow,
+  seller: SellerWithReviewCount,
   isSaved: boolean,
   userLat?: number,
   userLng?: number
@@ -86,6 +90,7 @@ function formatListing(
       profilePhoto: seller.profilePhoto,
       isVerified: seller.isVerified,
       rating: seller.rating,
+      reviewCount: seller.reviewCount,
     },
     createdAt: listing.createdAt.toISOString(),
     distance,
@@ -103,7 +108,7 @@ async function batchFormatListings(
   const categoryIds = [...new Set(listings.map((l) => l.categoryId))];
   const sellerIds = [...new Set(listings.map((l) => l.userId))];
 
-  const [categories, sellers, savedRows] = await Promise.all([
+  const [categories, sellers, savedRows, reviewCounts] = await Promise.all([
     categoryIds.length > 0
       ? db.select().from(categoriesTable).where(inArray(categoriesTable.id, categoryIds))
       : [],
@@ -121,11 +126,19 @@ async function batchFormatListings(
             )
           )
       : [],
+    sellerIds.length > 0
+      ? db
+          .select({ sellerId: reviewsTable.sellerId, count: count() })
+          .from(reviewsTable)
+          .where(inArray(reviewsTable.sellerId, sellerIds))
+          .groupBy(reviewsTable.sellerId)
+      : [],
   ]);
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
   const sellerMap = new Map(sellers.map((s) => [s.id, s]));
   const savedSet = new Set((savedRows || []).map((s) => s.listingId));
+  const reviewCountMap = new Map((reviewCounts || []).map((r) => [r.sellerId, Number(r.count)]));
 
   return listings
     .map((listing) => {
@@ -133,7 +146,15 @@ async function batchFormatListings(
       if (!seller || seller.deletedAt) return null;
       const category = categoryMap.get(listing.categoryId);
       const isSaved = savedSet.has(listing.id);
-      const formatted = formatListing(listing, category, seller, isSaved, userLat, userLng);
+      const sellerWithCount: SellerWithReviewCount = {
+        id: seller.id,
+        name: seller.name,
+        profilePhoto: seller.profilePhoto,
+        isVerified: seller.isVerified,
+        rating: seller.rating,
+        reviewCount: reviewCountMap.get(seller.id) ?? 0,
+      };
+      const formatted = formatListing(listing, category, sellerWithCount, isSaved, userLat, userLng);
       formatted.images = formatted.images.slice(0, 1);
       return formatted;
     })
@@ -297,7 +318,19 @@ router.get("/listings/:id", optionalAuth, async (req: AuthRequest, res) => {
       isSaved = !!saved;
     }
 
-    res.json(formatListing(listing, category, seller, isSaved));
+    const [reviewCountRow] = await db
+      .select({ value: count() })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.sellerId, seller.id));
+
+    res.json(
+      formatListing(
+        listing,
+        category,
+        { ...seller, reviewCount: Number(reviewCountRow?.value ?? 0) },
+        isSaved,
+      ),
+    );
   } catch (error) {
     console.error("Get listing error:", error);
     res.status(500).json({ error: "Failed to get listing" });
@@ -341,8 +374,19 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
 
     const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
     const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+    const [reviewCountRow] = await db
+      .select({ value: count() })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.sellerId, seller.id));
 
-    res.status(201).json(formatListing(listing, category, seller, false));
+    res.status(201).json(
+      formatListing(
+        listing,
+        category,
+        { ...seller, reviewCount: Number(reviewCountRow?.value ?? 0) },
+        false,
+      ),
+    );
   } catch (error) {
     console.error("Create listing error:", error);
     res.status(500).json({ error: "Failed to create listing" });
@@ -401,8 +445,19 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     const [listing] = await db.update(listingsTable).set(updateData).where(eq(listingsTable.id, id)).returning();
     const [category] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, listing.categoryId)).limit(1);
     const [seller] = await db.select().from(usersTable).where(eq(usersTable.id, listing.userId)).limit(1);
+    const [reviewCountRow] = await db
+      .select({ value: count() })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.sellerId, seller.id));
 
-    res.json(formatListing(listing, category, seller, false));
+    res.json(
+      formatListing(
+        listing,
+        category,
+        { ...seller, reviewCount: Number(reviewCountRow?.value ?? 0) },
+        false,
+      ),
+    );
   } catch (error) {
     console.error("Update listing error:", error);
     res.status(500).json({ error: "Failed to update listing" });
