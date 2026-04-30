@@ -599,6 +599,14 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
         readerId: req.userId!,
         lastReadMessageId: highestOtherMessageId,
       });
+      // Also notify the reader's OWN other sessions so their conversation
+      // list and unread-count badge update instantly across every signed-in
+      // device — without waiting for the next poll tick or app focus
+      // refetch. Mirrors the broadcast in the POST `.../read` handler.
+      publishToUser(req.userId!, {
+        type: "conversation:updated",
+        conversationId,
+      });
     }
 
     const messagesById = new Map(messages.map((m) => [m.id, m]));

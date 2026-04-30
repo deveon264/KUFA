@@ -112,6 +112,44 @@ describe("GET /api/messages/:conversationId", () => {
       ([, ev]) => (ev as { type: string }).type === "message:read",
     );
     expect(reads).toHaveLength(0);
+    // No self-broadcast on a no-op either — nothing changed for the
+    // reader's other devices to react to.
+    const selfUpdates = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id &&
+        (ev as { type: string }).type === "conversation:updated",
+    );
+    expect(selfUpdates).toHaveLength(0);
+  });
+
+  it("also fans out conversation:updated to the reader's own user id so other signed-in devices update their unread badge instantly", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    await insertMessage(convId, seller.id, "ping");
+
+    await request(app)
+      .get(`/api/messages/${convId}`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .expect(200);
+
+    // Self-targeted broadcast lets the reader's other sessions invalidate
+    // their conversations list + unread-count query → badge resyncs.
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(buyer.id, {
+      type: "conversation:updated",
+      conversationId: convId,
+    });
+    // And critically, the reader is NEVER the recipient of message:read —
+    // that event is for the OTHER party's Seen tick. Mixing them up would
+    // either double-count or cause the reader's UI to misread its own
+    // pointer as someone else's.
+    const selfReads = realtimeMock.publishToUser.mock.calls.filter(
+      ([uid, ev]) =>
+        uid === buyer.id && (ev as { type: string }).type === "message:read",
+    );
+    expect(selfReads).toHaveLength(0);
   });
 
   it("returns 404 for a conversation the caller is not a participant of", async () => {
