@@ -217,7 +217,7 @@ const createStyles = (c: ColorPalette, isDark = false) =>
     },
     imageContainer: {
       width: "100%",
-      aspectRatio: 1 / 0.8,
+      aspectRatio: 1 / 0.95,
       backgroundColor: c.surface,
     },
     image: {
@@ -280,14 +280,16 @@ const createStyles = (c: ColorPalette, isDark = false) =>
       zIndex: 10,
     },
     info: {
-      padding: 12,
-      gap: 4,
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 8,
+      gap: 1,
     },
     metaRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: 4,
+      marginTop: 2,
     },
     price: {
       fontSize: 15,
@@ -298,7 +300,7 @@ const createStyles = (c: ColorPalette, isDark = false) =>
       fontSize: 15,
       fontFamily: "Inter_600SemiBold",
       color: c.text,
-      lineHeight: 20,
+      lineHeight: 18,
     },
     meta: {
       flexDirection: "row",
