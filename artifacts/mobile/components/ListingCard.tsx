@@ -217,7 +217,7 @@ const createStyles = (c: ColorPalette, isDark = false) =>
     },
     imageContainer: {
       width: "100%",
-      aspectRatio: 1 / 0.95,
+      aspectRatio: 1 / 0.9,
       backgroundColor: c.surface,
     },
     image: {
