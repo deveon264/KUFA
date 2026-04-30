@@ -229,11 +229,11 @@ async function runScheduledTasks() {
   }
 
   try {
-    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     const expiredDeletes = await db
       .select()
       .from(conversationSoftDeletesTable)
-      .where(lt(conversationSoftDeletesTable.deletedAt, sixtyDaysAgo));
+      .where(lt(conversationSoftDeletesTable.deletedAt, ninetyDaysAgo));
 
     const processedConvIds = new Set<number>();
     let purgedCount = 0;
@@ -256,7 +256,7 @@ async function runScheduledTasks() {
       }
 
       const bothDeleted = allDeletesForConv.length >= 2;
-      const allExpired = allDeletesForConv.every(d => d.deletedAt < sixtyDaysAgo);
+      const allExpired = allDeletesForConv.every(d => d.deletedAt < ninetyDaysAgo);
 
       if (bothDeleted && allExpired) {
         await db.delete(messagesTable).where(eq(messagesTable.conversationId, del.conversationId));
@@ -269,7 +269,7 @@ async function runScheduledTasks() {
       }
     }
     if (purgedCount > 0) {
-      console.log(`[Scheduler] Purged ${purgedCount} expired soft-deleted conversations (both users deleted 60+ days ago)`);
+      console.log(`[Scheduler] Purged ${purgedCount} expired soft-deleted conversations (both users deleted 90+ days ago)`);
     }
   } catch (e) {
     console.error("[Scheduler] Purge soft-deleted conversations error:", e);

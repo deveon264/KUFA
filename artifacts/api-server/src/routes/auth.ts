@@ -8,8 +8,8 @@ import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/
 
 function isAccountPermanentlyDeleted(deletedAt: Date | null): boolean {
   if (!deletedAt) return false;
-  const sixtyDaysMs = 60 * 24 * 60 * 60 * 1000;
-  return Date.now() - deletedAt.getTime() > sixtyDaysMs;
+  const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
+  return Date.now() - deletedAt.getTime() > ninetyDaysMs;
 }
 
 const router: IRouter = Router();

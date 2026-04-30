@@ -396,7 +396,7 @@ export default function MessagesScreen() {
   const handleDelete = useCallback((convId: number) => {
     Alert.alert(
       "Delete Chat",
-      "This chat will be moved to Deleted Chats for 60 days before being permanently removed.",
+      "This chat will be moved to Deleted Chats for 90 days before being permanently removed.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: () => softDeleteChat(convId) },
@@ -482,7 +482,7 @@ export default function MessagesScreen() {
           <View style={styles.deletedBanner}>
             <Feather name="info" size={16} color={isDark ? "#F4AB74" : colors.accent} />
             <Text style={styles.deletedBannerText}>
-              Deleted chats will be permanently removed after 60 days. Swipe right to restore a chat.
+              Deleted chats will be permanently removed after 90 days. Swipe right to restore a chat.
             </Text>
           </View>
         ) : null}
@@ -494,7 +494,7 @@ export default function MessagesScreen() {
             </Text>
             <Text style={styles.emptySubtext}>
               {showDeleted
-                ? "Deleted chats will appear here for 60 days"
+                ? "Deleted chats will appear here for 90 days"
                 : "Start a conversation with a seller"}
             </Text>
           </View>

@@ -217,7 +217,7 @@ router.post("/users/delete-account", authMiddleware, async (req: AuthRequest, re
     await db.update(usersTable).set({ deletedAt: new Date() }).where(eq(usersTable.id, req.userId!));
 
     res.json({
-      message: "Account deletion initiated. You have 60 days to cancel by logging back in.",
+      message: "Account deletion initiated. You have 90 days to cancel by logging back in.",
       deletedAt: new Date().toISOString(),
     });
   } catch (error) {

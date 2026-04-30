@@ -184,7 +184,7 @@ export default function SettingsScreen() {
       setDeletePassword("");
       Alert.alert(
         "Account Deletion Initiated",
-        "Your account will be permanently deleted in 60 days. If you log back in before then, the deletion will be cancelled.",
+        "Your account will be permanently deleted in 90 days. If you log back in before then, the deletion will be cancelled.",
         [
           {
             text: "OK",
@@ -438,10 +438,10 @@ export default function SettingsScreen() {
                     {"\u2022"} Hide your profile and listings from other users
                   </Text>
                   <Text style={styles.deleteInfoItem}>
-                    {"\u2022"} You have 60 days to cancel by logging back in
+                    {"\u2022"} You have 90 days to cancel by logging back in
                   </Text>
                   <Text style={styles.deleteInfoItem}>
-                    {"\u2022"} After 60 days, your account is permanently deleted
+                    {"\u2022"} After 90 days, your account is permanently deleted
                   </Text>
                 </View>
 
