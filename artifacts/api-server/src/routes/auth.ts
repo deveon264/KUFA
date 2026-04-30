@@ -56,7 +56,7 @@ router.post("/auth/register", async (req, res) => {
       user.id,
       "system",
       "How ratings work",
-      "Once you receive 3 or more ratings from buyers, your average star rating will appear publicly on your profile. Ratings help build trust — the more you sell, the stronger your reputation.",
+      "Once you receive your first rating from a buyer, your average star rating will appear publicly on your profile and on every listing you post. Ratings help build trust — the more you sell, the stronger your reputation.",
     );
 
     res.status(201).json({

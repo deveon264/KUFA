@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { reviewsTable, usersTable, conversationsTable } from "@workspace/db/schema";
-import { eq, and, avg, count } from "drizzle-orm";
+import { eq, and, avg } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { createNotification } from "./notifications";
 
@@ -64,11 +64,11 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
     }).returning();
 
     const [agg] = await db
-      .select({ avg: avg(reviewsTable.rating), count: count(reviewsTable.id) })
+      .select({ avg: avg(reviewsTable.rating) })
       .from(reviewsTable)
       .where(eq(reviewsTable.sellerId, conversation.sellerId));
 
-    if (agg?.avg !== null && agg?.avg !== undefined && (agg?.count ?? 0) >= 3) {
+    if (agg?.avg !== null && agg?.avg !== undefined) {
       await db
         .update(usersTable)
         .set({ rating: parseFloat(parseFloat(agg.avg as unknown as string).toFixed(2)) })
@@ -76,18 +76,14 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
     }
 
     const stars = "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
-    const totalReviews = agg?.count ?? 1;
     const ratingBody = comment
       ? `They gave you ${rating} star${rating !== 1 ? "s" : ""} (${stars}) and said: "${comment.slice(0, 80)}${comment.length > 80 ? "…" : ""}"`
       : `They gave you ${rating} star${rating !== 1 ? "s" : ""} (${stars}).`;
-    const thresholdNote = totalReviews < 3
-      ? ` Your profile shows ratings after 3 reviews — you have ${totalReviews} so far.`
-      : "";
     await createNotification(
       conversation.sellerId,
       "rating",
       "You received a new rating",
-      ratingBody + thresholdNote,
+      ratingBody,
       { reviewId: review.id, rating, reviewerId },
     );
 
