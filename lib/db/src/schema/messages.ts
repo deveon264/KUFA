@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, timestamp, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
@@ -46,6 +46,18 @@ export const conversationSoftDeletesTable = pgTable("conversation_soft_deletes",
   userId: integer("user_id").notNull().references(() => usersTable.id),
   deletedAt: timestamp("deleted_at").notNull().defaultNow(),
 });
+
+export const conversationReadsTable = pgTable(
+  "conversation_reads",
+  {
+    id: serial("id").primaryKey(),
+    conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id),
+    userId: integer("user_id").notNull().references(() => usersTable.id),
+    lastReadMessageId: integer("last_read_message_id").notNull().default(0),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [unique("conversation_reads_conv_user_uniq").on(t.conversationId, t.userId)],
+);
 
 export const insertConversationSchema = createInsertSchema(conversationsTable).omit({ id: true, createdAt: true });
 export type InsertConversation = z.infer<typeof insertConversationSchema>;

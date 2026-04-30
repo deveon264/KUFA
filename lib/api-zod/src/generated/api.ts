@@ -428,6 +428,8 @@ export const GetConversationsResponseItem = zod.object({
   lastMessage: zod.string().nullish(),
   lastMessageAt: zod.date().nullish(),
   unreadCount: zod.number(),
+  lastReadMessageId: zod.number(),
+  otherLastReadMessageId: zod.number(),
   isPinned: zod.boolean().optional(),
   isDeleted: zod.boolean().optional(),
   deletedAt: zod.date().nullish(),

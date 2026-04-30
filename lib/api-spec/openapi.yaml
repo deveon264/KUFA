@@ -1164,6 +1164,12 @@ components:
           nullable: true
         unreadCount:
           type: integer
+        lastReadMessageId:
+          type: integer
+          description: Highest message id this user has read in the conversation. Persisted server-side so the unread badge survives app restarts.
+        otherLastReadMessageId:
+          type: integer
+          description: Highest message id the OTHER participant has read. Used by the client to render the 'Seen' tick on outgoing messages on cold start.
         isPinned:
           type: boolean
         isDeleted:
@@ -1178,6 +1184,8 @@ components:
         - listingTitle
         - otherUser
         - unreadCount
+        - lastReadMessageId
+        - otherLastReadMessageId
 
     Message:
       type: object

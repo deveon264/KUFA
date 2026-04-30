@@ -1,12 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, AppStateStatus, Platform } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import {
   getGetMessagesQueryKey,
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
+  useGetConversations,
 } from "@workspace/api-client-react";
-import type { Message } from "@workspace/api-client-react";
+import type { Conversation, Message } from "@workspace/api-client-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
@@ -61,6 +62,35 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const [lastReadByConversation, setLastReadByConversation] = useState<
     Record<number, number>
   >({});
+
+  // Subscribe to the conversations query so we can seed the in-memory
+  // lastReadByConversation map from the persisted server pointer
+  // (`otherLastReadMessageId`). This makes the 'Seen' tick on outgoing
+  // messages render correctly on cold start, before any new
+  // `message:read` WebSocket event arrives. It also unifies the source
+  // of truth: live events still overlay this seed, but the seed
+  // guarantees we never start from 0 after an app restart.
+  const { data: conversationsData } = useGetConversations<Conversation[]>(
+    undefined,
+    { query: { enabled: Boolean(token) } },
+  );
+
+  useEffect(() => {
+    if (!conversationsData || conversationsData.length === 0) return;
+    setLastReadByConversation((prev) => {
+      let mutated = false;
+      const next = { ...prev };
+      for (const conv of conversationsData) {
+        const persisted = conv.otherLastReadMessageId ?? 0;
+        const current = next[conv.id] ?? 0;
+        if (persisted > current) {
+          next[conv.id] = persisted;
+          mutated = true;
+        }
+      }
+      return mutated ? next : prev;
+    });
+  }, [conversationsData]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);

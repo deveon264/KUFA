@@ -1,11 +1,37 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
-import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
-import { eq, and, or, desc, lt, count } from "drizzle-orm";
+import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable } from "@workspace/db/schema";
+import { eq, and, or, desc, lt, count, gt, sql } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
 import { getPushTokensForUser, sendExpoPush } from "../lib/push";
+
+// Upsert the persisted last-read pointer for (conversation, user). Always
+// stores the maximum of the existing value and the new candidate so a stale
+// request can't roll the pointer backwards.
+async function upsertLastReadPointer(
+  conversationId: number,
+  userId: number,
+  candidateMessageId: number,
+): Promise<void> {
+  if (!Number.isFinite(candidateMessageId) || candidateMessageId <= 0) return;
+  await db
+    .insert(conversationReadsTable)
+    .values({
+      conversationId,
+      userId,
+      lastReadMessageId: candidateMessageId,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [conversationReadsTable.conversationId, conversationReadsTable.userId],
+      set: {
+        lastReadMessageId: sql`GREATEST(${conversationReadsTable.lastReadMessageId}, ${candidateMessageId})`,
+        updatedAt: new Date(),
+      },
+    });
+}
 
 function buildMessagePreview(text: string | null | undefined): string {
   if (!text) return "Sent you a message";
@@ -125,6 +151,32 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
       showDeleted ? softDeletedIds.has(conv.id) : !softDeletedIds.has(conv.id)
     );
 
+    // Bulk-load read pointers for all (conversation, participant) pairs we
+    // care about so unreadCount and the Seen-tick fallback are O(1) per row.
+    const readRows = filtered.length === 0
+      ? []
+      : await db
+          .select()
+          .from(conversationReadsTable)
+          .where(
+            or(
+              ...filtered.flatMap((c) => [
+                and(
+                  eq(conversationReadsTable.conversationId, c.id),
+                  eq(conversationReadsTable.userId, c.buyerId),
+                ),
+                and(
+                  eq(conversationReadsTable.conversationId, c.id),
+                  eq(conversationReadsTable.userId, c.sellerId),
+                ),
+              ]),
+            ),
+          );
+    const readByKey = new Map<string, number>();
+    for (const r of readRows) {
+      readByKey.set(`${r.conversationId}:${r.userId}`, r.lastReadMessageId);
+    }
+
     const result = await Promise.all(
       filtered.map(async (conv) => {
         const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
@@ -142,15 +194,18 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           .orderBy(desc(messagesTable.createdAt))
           .limit(1);
 
-        const unreadMessages = await db
-          .select()
+        const myLastReadId = readByKey.get(`${conv.id}:${req.userId}`) ?? 0;
+        const otherLastReadId = readByKey.get(`${conv.id}:${otherUserId}`) ?? 0;
+
+        const [unreadRow] = await db
+          .select({ value: count() })
           .from(messagesTable)
           .where(
             and(
               eq(messagesTable.conversationId, conv.id),
-              eq(messagesTable.isRead, false),
-              eq(messagesTable.senderId, otherUserId)
-            )
+              eq(messagesTable.senderId, otherUserId),
+              gt(messagesTable.id, myLastReadId),
+            ),
           );
 
         const deletedRow = softDeleteRows.find((r) => r.conversationId === conv.id);
@@ -171,7 +226,9 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           },
           lastMessage: messages[0]?.text || null,
           lastMessageAt: messages[0]?.createdAt?.toISOString() || null,
-          unreadCount: unreadMessages.length,
+          unreadCount: Number(unreadRow?.value ?? 0),
+          lastReadMessageId: myLastReadId,
+          otherLastReadMessageId: otherLastReadId,
           isPinned: pinnedIds.has(conv.id),
           isDeleted: softDeletedIds.has(conv.id),
           deletedAt: deletedRow?.deletedAt?.toISOString() || null,
@@ -345,20 +402,35 @@ router.get("/messages/unread-count", authMiddleware, async (req: AuthRequest, re
         )
       );
 
+    if (conversations.length === 0) {
+      res.json({ unreadCount: 0 });
+      return;
+    }
+
+    const myReadRows = await db
+      .select()
+      .from(conversationReadsTable)
+      .where(eq(conversationReadsTable.userId, req.userId!));
+    const myReadByConv = new Map<number, number>();
+    for (const r of myReadRows) {
+      myReadByConv.set(r.conversationId, r.lastReadMessageId);
+    }
+
     let totalUnread = 0;
     for (const conv of conversations) {
       const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
-      const unread = await db
-        .select()
+      const myLastReadId = myReadByConv.get(conv.id) ?? 0;
+      const [unreadRow] = await db
+        .select({ value: count() })
         .from(messagesTable)
         .where(
           and(
             eq(messagesTable.conversationId, conv.id),
-            eq(messagesTable.isRead, false),
-            eq(messagesTable.senderId, otherUserId)
-          )
+            eq(messagesTable.senderId, otherUserId),
+            gt(messagesTable.id, myLastReadId),
+          ),
         );
-      totalUnread += unread.length;
+      totalUnread += Number(unreadRow?.value ?? 0);
     }
 
     res.json({ unreadCount: totalUnread });
@@ -386,13 +458,20 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
 
     const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
 
+    // The reader is now caught up to the highest message id from the OTHER
+    // party in this conversation. Persist that pointer so the unread count
+    // is durable across restarts and consistent with the in-memory state.
+    let highestOtherMessageId = 0;
     const newlyReadIds: number[] = [];
-    let lastReadId = 0;
     for (const m of messages) {
-      if (m.senderId === otherUserId && !m.isRead) {
-        newlyReadIds.push(m.id);
-        if (m.id > lastReadId) lastReadId = m.id;
+      if (m.senderId === otherUserId) {
+        if (m.id > highestOtherMessageId) highestOtherMessageId = m.id;
+        if (!m.isRead) newlyReadIds.push(m.id);
       }
+    }
+
+    if (highestOtherMessageId > 0) {
+      await upsertLastReadPointer(conversationId, req.userId!, highestOtherMessageId);
     }
 
     if (newlyReadIds.length > 0) {
@@ -417,7 +496,7 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
         type: "message:read",
         conversationId,
         readerId: req.userId!,
-        lastReadMessageId: lastReadId,
+        lastReadMessageId: highestOtherMessageId,
       });
     }
 
