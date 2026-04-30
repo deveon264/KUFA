@@ -9,6 +9,12 @@ import {
   getPushTokensForUsers,
   sendExpoPush,
 } from "../lib/push";
+import {
+  type PushCategory,
+  filterUsersByPushCategory,
+  getCategoryForNotificationType,
+  isPushCategoryEnabled,
+} from "../lib/push-preferences";
 
 const router: IRouter = Router();
 
@@ -45,6 +51,10 @@ function buildNotificationPushPayload(
 /**
  * Send a push for a single in-app notification. Failures are swallowed so
  * push delivery never breaks the originating request.
+ *
+ * Honours the recipient's per-category push preference: if the inferred
+ * category (or `categoryOverride`) is muted, the in-app notification still
+ * exists but no push is dispatched.
  */
 async function sendPushForNotification(
   userId: number,
@@ -52,8 +62,11 @@ async function sendPushForNotification(
   title: string,
   body: string,
   metadata?: Record<string, unknown> | null,
+  options: { categoryOverride?: PushCategory } = {},
 ): Promise<void> {
   try {
+    const category = options.categoryOverride ?? getCategoryForNotificationType(type);
+    if (category && !(await isPushCategoryEnabled(userId, category))) return;
     const tokens = await getPushTokensForUser(userId);
     if (tokens.length === 0) return;
     const payload = buildNotificationPushPayload(type, title, body, metadata, {
@@ -213,15 +226,19 @@ router.post("/notifications/admin/send", authMiddleware, async (req: AuthRequest
       await db.insert(notificationsTable).values(values.slice(i, i + BATCH_SIZE));
     }
 
-    // Fire push to every recipient that has registered a device. The same
-    // title/body goes to everyone, so we can fan out in a single call.
+    // Fire push to every recipient that has registered a device AND has not
+    // muted the "admin" push category. The same title/body goes to everyone,
+    // so we can fan out in a single call.
     try {
-      const tokens = await getPushTokensForUsers(targetUserIds);
-      if (tokens.length > 0) {
-        const normalizedMetadata: Record<string, unknown> | null =
-          metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : null;
-        const payload = buildNotificationPushPayload(type, title, body, normalizedMetadata);
-        await sendExpoPush(tokens, payload);
+      const pushableUserIds = await filterUsersByPushCategory(targetUserIds, "admin");
+      if (pushableUserIds.length > 0) {
+        const tokens = await getPushTokensForUsers(pushableUserIds);
+        if (tokens.length > 0) {
+          const normalizedMetadata: Record<string, unknown> | null =
+            metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : null;
+          const payload = buildNotificationPushPayload(type, title, body, normalizedMetadata);
+          await sendExpoPush(tokens, payload);
+        }
       }
     } catch (err) {
       console.error("[notifications] admin broadcast push failed:", err);

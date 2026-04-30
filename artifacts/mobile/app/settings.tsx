@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  Switch,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -54,6 +55,54 @@ function PasswordInput({
   );
 }
 
+type PushCategory = "chat" | "ratings" | "safety" | "recommendations" | "admin";
+
+const PUSH_CATEGORY_META: Array<{
+  key: PushCategory;
+  icon: any;
+  title: string;
+  description: string;
+}> = [
+  {
+    key: "chat",
+    icon: "message-circle",
+    title: "Chat messages",
+    description: "When buyers and sellers send you a new message.",
+  },
+  {
+    key: "ratings",
+    icon: "star",
+    title: "Ratings & reviews",
+    description: "When someone leaves you a rating after a deal.",
+  },
+  {
+    key: "safety",
+    icon: "shield",
+    title: "Safety tips",
+    description: "Occasional reminders about staying safe when meeting buyers and sellers.",
+  },
+  {
+    key: "recommendations",
+    icon: "trending-up",
+    title: "Recommendations",
+    description: "New listings in categories you've shown interest in.",
+  },
+  {
+    key: "admin",
+    icon: "volume-2",
+    title: "KUFA announcements",
+    description: "Important updates and broadcasts from the KUFA team.",
+  },
+];
+
+const DEFAULT_PUSH_PREFS: Record<PushCategory, boolean> = {
+  chat: true,
+  ratings: true,
+  safety: true,
+  recommendations: true,
+  admin: true,
+};
+
 export default function SettingsScreen() {
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -64,6 +113,62 @@ export default function SettingsScreen() {
     promptEnable: promptNotifEnable,
     busy: notifBusy,
   } = useNotificationPermission();
+
+  const [pushPrefs, setPushPrefs] = useState<Record<PushCategory, boolean>>(DEFAULT_PUSH_PREFS);
+  const [pushPrefsLoaded, setPushPrefsLoaded] = useState(false);
+  const [pushPrefSaving, setPushPrefSaving] = useState<PushCategory | null>(null);
+
+  const loadPushPrefs = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE}/push-preferences`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.preferences && typeof data.preferences === "object") {
+        setPushPrefs({ ...DEFAULT_PUSH_PREFS, ...data.preferences });
+      }
+    } catch {
+      // Silently fall back to defaults; the toggles still work locally.
+    } finally {
+      setPushPrefsLoaded(true);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadPushPrefs();
+  }, [loadPushPrefs]);
+
+  const togglePushCategory = async (key: PushCategory, next: boolean) => {
+    const prev = pushPrefs[key];
+    setPushPrefs((p) => ({ ...p, [key]: next }));
+    setPushPrefSaving(key);
+    try {
+      const res = await fetch(`${API_BASE}/push-preferences`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ [key]: next }),
+      });
+      if (!res.ok) {
+        setPushPrefs((p) => ({ ...p, [key]: prev }));
+        Alert.alert("Couldn't save", "We couldn't update that preference. Please try again.");
+        return;
+      }
+      const data = await res.json();
+      if (data?.preferences) {
+        setPushPrefs({ ...DEFAULT_PUSH_PREFS, ...data.preferences });
+      }
+    } catch {
+      setPushPrefs((p) => ({ ...p, [key]: prev }));
+      Alert.alert("Couldn't save", "We couldn't update that preference. Please try again.");
+    } finally {
+      setPushPrefSaving(null);
+    }
+  };
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
@@ -281,6 +386,51 @@ export default function SettingsScreen() {
             <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </Pressable>
         </View>
+
+        {notifStatus && notifStatus !== "unsupported" ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Notification types</Text>
+            <Text style={styles.sectionHint}>
+              {notifStatus === "granted"
+                ? "Choose which kinds of push notifications you want to receive. You'll still see everything in the Notifications screen."
+                : "Preconfigure which categories you want to receive. These take effect as soon as you turn notifications on below."}
+            </Text>
+            {PUSH_CATEGORY_META.map((cat, idx) => {
+              const enabled = pushPrefs[cat.key];
+              const saving = pushPrefSaving === cat.key;
+              return (
+                <View
+                  key={cat.key}
+                  style={[
+                    styles.menuItem,
+                    idx < PUSH_CATEGORY_META.length - 1 && { marginBottom: 1 },
+                  ]}
+                >
+                  <View style={styles.menuLeft}>
+                    <Feather name={cat.icon as any} size={20} color={colors.accent} />
+                    <View style={styles.menuTextWrap}>
+                      <Text style={styles.menuText}>{cat.title}</Text>
+                      <Text style={styles.menuSubtext}>{cat.description}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.toggleWrap}>
+                    {saving ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : null}
+                    <Switch
+                      value={enabled}
+                      onValueChange={(v) => void togglePushCategory(cat.key, v)}
+                      disabled={!pushPrefsLoaded || saving}
+                      trackColor={{ false: colors.border, true: colors.accent }}
+                      thumbColor={Platform.OS === "android" ? colors.white : undefined}
+                      ios_backgroundColor={colors.border}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {notifStatus && notifStatus !== "unsupported" ? (
           <View style={styles.section}>
@@ -613,6 +763,19 @@ const createStyles = (c: ColorPalette) => StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 10,
+  },
+  sectionHint: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: c.textMuted,
+    lineHeight: 17,
+    marginTop: -4,
+    marginBottom: 12,
+  },
+  toggleWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   menuItem: {
     flexDirection: "row",

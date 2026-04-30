@@ -6,6 +6,7 @@ import { eq, and, or, desc, lt, count, gt, sql } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
 import { getPushTokensForUser, sendExpoPush } from "../lib/push";
+import { isPushCategoryEnabled } from "../lib/push-preferences";
 
 // Upsert the persisted last-read pointer for (conversation, user). Always
 // stores the maximum of the existing value and the new candidate so a stale
@@ -96,6 +97,7 @@ async function sendMessagePush(
   messageText: string | null,
 ) {
   try {
+    if (!(await isPushCategoryEnabled(receiverId, "chat"))) return;
     const tokens = await getPushTokensForUser(receiverId);
     if (tokens.length === 0) return;
 
