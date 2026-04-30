@@ -11,16 +11,19 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   PUSH_TOKEN_STORAGE_KEY,
+  type ExplainerContextualTrigger,
+  type ExplainerState,
   type PushPermissionStatus,
+  canShowExplainerNow,
   getExpoPushTokenIfGranted,
   getPushPermissionStatus,
+  loadExplainerState,
   recordPermissionEvent,
   registerPushTokenWithServer,
   requestPushPermissionAndGetToken,
+  saveExplainerState,
 } from "@/lib/pushNotifications";
 import { useAuth } from "@/context/AuthContext";
-
-const EXPLAINER_SHOWN_STORAGE_KEY = "kufa_notif_explainer_shown_v1";
 
 interface NotificationPermissionContextValue {
   /** Current OS permission status. `null` while unknown / loading. */
@@ -50,10 +53,26 @@ interface NotificationPermissionContextValue {
   refreshStatus: () => Promise<void>;
   /** Open the OS-level app settings page. */
   openSystemSettings: () => Promise<void>;
+  /**
+   * Re-show the explainer at a high-intent "aha" moment (first listing,
+   * first chat message, …). Only fires once per trigger per install, only
+   * when permission is still `undetermined`, only when we haven't hit the
+   * per-install cap, and only when the cooldown since the last prompt has
+   * elapsed. Safe to call unconditionally from product flows.
+   */
+  triggerContextualPrompt: (
+    trigger: ExplainerContextualTrigger,
+  ) => Promise<void>;
 }
 
 const NotificationPermissionContext =
   createContext<NotificationPermissionContextValue | null>(null);
+
+const INITIAL_EXPLAINER_STATE: ExplainerState = {
+  shownCount: 0,
+  lastShownAt: null,
+  triggers: {},
+};
 
 export function NotificationPermissionProvider({
   children,
@@ -62,15 +81,25 @@ export function NotificationPermissionProvider({
 }) {
   const { user, token } = useAuth();
   const [status, setStatus] = useState<PushPermissionStatus | null>(null);
-  const [explainerShown, setExplainerShown] = useState<boolean>(false);
-  // Tracks whether we've finished reading the explainer-shown flag from
+  const [explainerState, setExplainerState] = useState<ExplainerState>(
+    INITIAL_EXPLAINER_STATE,
+  );
+  // Tracks whether we've finished reading the explainer state from
   // AsyncStorage. We MUST NOT make any "should we auto-show?" decisions
-  // until this is true, otherwise the default `false` value can cause us
+  // until this is true, otherwise the default empty state can cause us
   // to re-show the explainer to a returning user before storage hydrates.
   const [explainerStateLoaded, setExplainerStateLoaded] =
     useState<boolean>(false);
   const [explainerVisible, setExplainerVisible] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
+
+  // Mirror of `explainerState` for use inside callbacks that fire across
+  // async boundaries (e.g. `triggerContextualPrompt`) so they always read
+  // the most recent value, not a captured stale one.
+  const explainerStateRef = useRef<ExplainerState>(INITIAL_EXPLAINER_STATE);
+  useEffect(() => {
+    explainerStateRef.current = explainerState;
+  }, [explainerState]);
 
   // Avoid re-running the silent-register flow for the same user multiple
   // times within a single app session.
@@ -79,24 +108,34 @@ export function NotificationPermissionProvider({
   // if the storage write hasn't landed yet.
   const promptedThisSessionRef = useRef<boolean>(false);
 
-  // Load the explainer-shown flag once on mount.
+  const explainerShown = explainerState.shownCount > 0;
+
+  // Load the explainer state once on mount.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(EXPLAINER_SHOWN_STORAGE_KEY);
-        if (cancelled) return;
-        setExplainerShown(raw === "1");
-      } catch {
-        // ignore — assume not shown
-      } finally {
-        if (!cancelled) setExplainerStateLoaded(true);
-      }
+      const loaded = await loadExplainerState();
+      if (cancelled) return;
+      setExplainerState(loaded);
+      setExplainerStateLoaded(true);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const updateExplainerState = useCallback(
+    (mutator: (prev: ExplainerState) => ExplainerState) => {
+      setExplainerState((prev) => {
+        const next = mutator(prev);
+        if (next === prev) return prev;
+        explainerStateRef.current = next;
+        void saveExplainerState(next);
+        return next;
+      });
+    },
+    [],
+  );
 
   const refreshStatus = useCallback(async () => {
     const next = await getPushPermissionStatus();
@@ -120,8 +159,10 @@ export function NotificationPermissionProvider({
   // When we have a logged-in user AND we know the permission status, do
   // one of three things:
   //  - granted     → silently fetch the token and register it server-side
-  //  - undetermined & !explainerShown → show the in-app explainer
-  //  - denied / explainerShown / unsupported → do nothing automatically
+  //  - undetermined & shownCount === 0 → show the in-app explainer once
+  //    on first install (contextual re-prompts after that are driven by
+  //    `triggerContextualPrompt`, not this effect)
+  //  - denied / already-shown / unsupported → do nothing automatically
   useEffect(() => {
     if (!user || !token) {
       lastSilentRegisterUserIdRef.current = null;
@@ -151,13 +192,13 @@ export function NotificationPermissionProvider({
       };
     }
 
-    // Wait until we've actually read the explainer-shown flag from storage
-    // before deciding whether to auto-show. Otherwise the default `false`
-    // value can race ahead of hydration and re-prompt a returning user.
+    // Wait until we've actually read the explainer state from storage
+    // before deciding whether to auto-show. Otherwise the default empty
+    // state can race ahead of hydration and re-prompt a returning user.
     if (
       explainerStateLoaded &&
       status === "undetermined" &&
-      !explainerShown &&
+      explainerState.shownCount === 0 &&
       !promptedThisSessionRef.current &&
       !explainerVisible
     ) {
@@ -165,22 +206,28 @@ export function NotificationPermissionProvider({
       setExplainerVisible(true);
       void recordPermissionEvent("explainer_shown");
     }
-  }, [user, token, status, explainerShown, explainerStateLoaded, explainerVisible]);
+  }, [
+    user,
+    token,
+    status,
+    explainerState.shownCount,
+    explainerStateLoaded,
+    explainerVisible,
+  ]);
 
-  const markExplainerShown = useCallback(async () => {
-    setExplainerShown(true);
-    try {
-      await AsyncStorage.setItem(EXPLAINER_SHOWN_STORAGE_KEY, "1");
-    } catch {
-      // ignore — worst case it shows again next launch
-    }
-  }, []);
+  const recordExplainerShown = useCallback(() => {
+    updateExplainerState((prev) => ({
+      ...prev,
+      shownCount: prev.shownCount + 1,
+      lastShownAt: Date.now(),
+    }));
+  }, [updateExplainerState]);
 
   const dismissExplainer = useCallback(async () => {
     setExplainerVisible(false);
     void recordPermissionEvent("explainer_decline");
-    await markExplainerShown();
-  }, [markExplainerShown]);
+    recordExplainerShown();
+  }, [recordExplainerShown]);
 
   const openSystemSettings = useCallback(async () => {
     try {
@@ -219,16 +266,17 @@ export function NotificationPermissionProvider({
         if (user) lastSilentRegisterUserIdRef.current = user.id;
       }
     } finally {
-      await markExplainerShown();
+      recordExplainerShown();
       setExplainerVisible(false);
       setBusy(false);
     }
-  }, [busy, explainerVisible, markExplainerShown, user]);
+  }, [busy, explainerVisible, recordExplainerShown, user]);
 
   const openExplainer = useCallback(() => {
-    // Explainer is shown at most once per install. If we've already shown
-    // it (and the user dismissed), don't open it again — callers should
-    // fall back to the direct OS prompt instead.
+    // Once we've already shown the explainer to this install, callers
+    // (Settings) should fall back to the direct OS prompt rather than
+    // re-showing the modal. Contextual re-prompts go through
+    // `triggerContextualPrompt`, which has its own gating.
     if (explainerShown) return;
     promptedThisSessionRef.current = true;
     setExplainerVisible(true);
@@ -254,6 +302,63 @@ export function NotificationPermissionProvider({
     openExplainer();
   }, [status, explainerShown, openExplainer, openSystemSettings, confirmEnable]);
 
+  const triggerContextualPrompt = useCallback(
+    async (trigger: ExplainerContextualTrigger) => {
+      // Wait for storage hydration so we don't double-fire a trigger.
+      if (!explainerStateLoaded) return;
+
+      const current = explainerStateRef.current;
+      if (current.triggers[trigger]) return;
+
+      const burnTrigger = () => {
+        updateExplainerState((prev) => {
+          if (prev.triggers[trigger]) return prev;
+          return {
+            ...prev,
+            triggers: { ...prev.triggers, [trigger]: true },
+          };
+        });
+      };
+
+      // Permission must still be undetermined; if the user already
+      // granted / denied / is on a platform without push, there's nothing
+      // for the explainer to do — burn the trigger so we never re-attempt.
+      const liveStatus = await getPushPermissionStatus();
+      if (liveStatus !== status) setStatus(liveStatus);
+      if (liveStatus !== "undetermined") {
+        burnTrigger();
+        return;
+      }
+
+      // Soft-blocked: cap reached, cooldown still in effect, the
+      // explainer is already on screen, or we already prompted earlier
+      // in this session. Do NOT burn the trigger — leave the intent
+      // armed so the *next* qualifying action (the user's next listing
+      // post or message send, in a future session / after cooldown
+      // elapses) gets the prompt. Burning here would silently waste the
+      // re-engagement opportunity, which is exactly what this feature
+      // exists to prevent.
+      if (
+        !canShowExplainerNow(current) ||
+        explainerVisible ||
+        promptedThisSessionRef.current
+      ) {
+        return;
+      }
+
+      // Eligible: open the explainer and consume the trigger.
+      promptedThisSessionRef.current = true;
+      burnTrigger();
+      setExplainerVisible(true);
+    },
+    [
+      explainerStateLoaded,
+      explainerVisible,
+      status,
+      updateExplainerState,
+    ],
+  );
+
   const value: NotificationPermissionContextValue = {
     status,
     explainerShown,
@@ -265,6 +370,7 @@ export function NotificationPermissionProvider({
     confirmEnable,
     refreshStatus,
     openSystemSettings,
+    triggerContextualPrompt,
   };
 
   return (

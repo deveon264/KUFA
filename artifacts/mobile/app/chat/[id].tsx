@@ -49,6 +49,7 @@ import * as Sharing from "expo-sharing";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 import ImageViewer from "@/components/ImageViewer";
 import { RatingModal } from "@/components/RatingModal";
 import { clearAppBadge } from "@/lib/pushNotifications";
@@ -128,6 +129,7 @@ export default function ChatScreen() {
     }>();
   const insets = useSafeAreaInsets();
   const { token, user } = useAuth();
+  const { triggerContextualPrompt } = useNotificationPermission();
   const queryClient = useQueryClient();
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -456,6 +458,13 @@ export default function ChatScreen() {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
       }
       setReplyingTo(null);
+
+      // High-intent "aha" moment: the user has just sent a chat message,
+      // so a notification reminder ("get pinged when they reply") is now
+      // very tangible. The trigger is gated/cooldown-checked inside the
+      // context, so calling it on every send is safe — it only fires
+      // once per install.
+      void triggerContextualPrompt("firstMessage");
     } catch (e) {
       console.error("Failed to send message:", e);
       if (convId) {
@@ -468,7 +477,7 @@ export default function ChatScreen() {
     } finally {
       setSending(false);
     }
-  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping]);
+  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping, triggerContextualPrompt]);
 
   const handlePickImage = useCallback(async () => {
     setShowAttachMenu(false);
@@ -569,13 +578,15 @@ export default function ChatScreen() {
       if (resolvedConvId) {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
       }
+      // Same "first outbound chat artifact" trigger as text sends.
+      void triggerContextualPrompt("firstMessage");
     } catch (e) {
       console.error("Send video error:", e);
       Alert.alert("Error", "Failed to send video");
     } finally {
       setSending(false);
     }
-  }, [pendingVideo, convId, receiverId, listingId, replyingTo, sendVideoMutation, queryClient]);
+  }, [pendingVideo, convId, receiverId, listingId, replyingTo, sendVideoMutation, queryClient, triggerContextualPrompt]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -613,6 +624,8 @@ export default function ChatScreen() {
           if (resolvedConvId) {
             queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
           }
+          // Same "first outbound chat artifact" trigger as text sends.
+          void triggerContextualPrompt("firstMessage");
         } catch (e) {
           console.error("Send file error:", e);
           Alert.alert("Error", "Failed to send file");
@@ -624,7 +637,7 @@ export default function ChatScreen() {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [convId, receiverId, listingId, replyingTo, sendFileMutation, queryClient]);
+  }, [convId, receiverId, listingId, replyingTo, sendFileMutation, queryClient, triggerContextualPrompt]);
 
   const isFileUrl = (url: string) =>
     url.startsWith("data:") && !url.startsWith("data:image/") && !url.startsWith("data:video/");

@@ -2,6 +2,7 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   recordNotificationPermissionEvent,
@@ -14,6 +15,135 @@ let handlerConfigured = false;
 let androidChannelConfigured = false;
 
 export const PUSH_TOKEN_STORAGE_KEY = "kufa_push_token";
+
+/**
+ * Storage / configuration for the in-app notification explainer.
+ *
+ * We re-prompt users at high-intent "aha" moments (their first listing,
+ * their first chat message) — but never more than `MAX_EXPLAINER_PROMPTS`
+ * times total per install, and never closer than `EXPLAINER_COOLDOWN_DAYS`
+ * apart, so we don't nag.
+ */
+export const EXPLAINER_STATE_STORAGE_KEY = "kufa_notif_explainer_state_v1";
+/**
+ * Legacy boolean flag used before contextual re-prompts existed. Kept here
+ * so we can migrate returning users into the new state object without
+ * re-prompting them on next launch.
+ */
+export const LEGACY_EXPLAINER_SHOWN_STORAGE_KEY = "kufa_notif_explainer_shown_v1";
+
+export const MAX_EXPLAINER_PROMPTS = 3;
+export const EXPLAINER_COOLDOWN_DAYS = 7;
+export const EXPLAINER_COOLDOWN_MS =
+  EXPLAINER_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+
+export type ExplainerContextualTrigger = "firstListing" | "firstMessage";
+
+export interface ExplainerState {
+  /** How many times we've shown the explainer to this install. */
+  shownCount: number;
+  /** Epoch ms of the last time the explainer was shown, or null if never. */
+  lastShownAt: number | null;
+  /** Which contextual triggers have already been spent on this install. */
+  triggers: Partial<Record<ExplainerContextualTrigger, boolean>>;
+}
+
+const DEFAULT_EXPLAINER_STATE: ExplainerState = {
+  shownCount: 0,
+  lastShownAt: null,
+  triggers: {},
+};
+
+function normalizeExplainerState(raw: unknown): ExplainerState {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_EXPLAINER_STATE };
+  const obj = raw as Partial<ExplainerState>;
+  const triggersRaw =
+    obj.triggers && typeof obj.triggers === "object" ? obj.triggers : {};
+  const triggers: ExplainerState["triggers"] = {};
+  if (triggersRaw.firstListing) triggers.firstListing = true;
+  if (triggersRaw.firstMessage) triggers.firstMessage = true;
+  return {
+    shownCount:
+      typeof obj.shownCount === "number" && obj.shownCount >= 0
+        ? Math.floor(obj.shownCount)
+        : 0,
+    lastShownAt:
+      typeof obj.lastShownAt === "number" && Number.isFinite(obj.lastShownAt)
+        ? obj.lastShownAt
+        : null,
+    triggers,
+  };
+}
+
+/**
+ * Read the persisted explainer state. Migrates from the legacy boolean
+ * flag (`kufa_notif_explainer_shown_v1`) when present so users who already
+ * dismissed the prompt aren't re-shown it on next launch.
+ */
+export async function loadExplainerState(): Promise<ExplainerState> {
+  try {
+    const raw = await AsyncStorage.getItem(EXPLAINER_STATE_STORAGE_KEY);
+    if (raw) {
+      try {
+        return normalizeExplainerState(JSON.parse(raw));
+      } catch {
+        // Corrupt JSON — fall through to default / legacy migration.
+      }
+    }
+    const legacy = await AsyncStorage.getItem(LEGACY_EXPLAINER_SHOWN_STORAGE_KEY);
+    if (legacy === "1") {
+      // We don't know exactly when the user last saw the explainer, but
+      // we know it was *some* time before they upgraded to this build.
+      // Anchor `lastShownAt` to migration time so the contextual
+      // re-prompt cooldown still applies — better to wait a few extra
+      // days than to immediately re-prompt a returning user the moment
+      // they post their next listing.
+      const migrated: ExplainerState = {
+        shownCount: 1,
+        lastShownAt: Date.now(),
+        triggers: {},
+      };
+      try {
+        await AsyncStorage.setItem(
+          EXPLAINER_STATE_STORAGE_KEY,
+          JSON.stringify(migrated),
+        );
+        await AsyncStorage.removeItem(LEGACY_EXPLAINER_SHOWN_STORAGE_KEY);
+      } catch {
+        // ignore — we'll re-attempt next read
+      }
+      return migrated;
+    }
+  } catch (err) {
+    console.warn("[push] failed to load explainer state:", err);
+  }
+  return { ...DEFAULT_EXPLAINER_STATE };
+}
+
+export async function saveExplainerState(state: ExplainerState): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      EXPLAINER_STATE_STORAGE_KEY,
+      JSON.stringify(state),
+    );
+  } catch (err) {
+    console.warn("[push] failed to persist explainer state:", err);
+  }
+}
+
+/**
+ * Whether the explainer is allowed to be shown again at this moment given
+ * the recorded state — i.e. we haven't hit the per-install cap, and the
+ * minimum gap since the last prompt has elapsed.
+ */
+export function canShowExplainerNow(
+  state: ExplainerState,
+  now: number = Date.now(),
+): boolean {
+  if (state.shownCount >= MAX_EXPLAINER_PROMPTS) return false;
+  if (state.lastShownAt === null) return true;
+  return now - state.lastShownAt >= EXPLAINER_COOLDOWN_MS;
+}
 
 export type PushPermissionStatus =
   | "granted"

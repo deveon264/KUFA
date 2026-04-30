@@ -22,6 +22,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
 
@@ -31,6 +32,7 @@ export default function PostScreen() {
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const { triggerContextualPrompt } = useNotificationPermission();
   const queryClient = useQueryClient();
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
@@ -140,6 +142,12 @@ export default function PostScreen() {
         } as any,
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+      // High-intent "aha" moment: the user has just published a listing,
+      // so the value of "get notified when someone replies" is concrete.
+      // The trigger is gated/cooldown-checked inside the context, so this
+      // is safe to call on every successful post — it only fires once
+      // per install.
+      void triggerContextualPrompt("firstListing");
       router.back();
     } catch (e: unknown) {
       const errorMessage = e instanceof Error ? e.message : "Failed to post listing";
