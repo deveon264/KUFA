@@ -18,7 +18,15 @@ export default defineConfig({
       ),
       "react-native": path.resolve(
         __dirname,
-        "__tests__/__mocks__/react-native.ts",
+        "__tests__/__mocks__/react-native.tsx",
+      ),
+      "react-native-gesture-handler": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/react-native-gesture-handler.tsx",
+      ),
+      "react-native-safe-area-context": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/react-native-safe-area-context.ts",
       ),
       "expo-device": path.resolve(
         __dirname,
@@ -43,14 +51,6 @@ export default defineConfig({
       "@expo/vector-icons": path.resolve(
         __dirname,
         "__tests__/__mocks__/expo-vector-icons.tsx",
-      ),
-      "react-native-gesture-handler": path.resolve(
-        __dirname,
-        "__tests__/__mocks__/react-native-gesture-handler.tsx",
-      ),
-      "react-native-safe-area-context": path.resolve(
-        __dirname,
-        "__tests__/__mocks__/react-native-safe-area-context.tsx",
       ),
       "@workspace/api-client-react": path.resolve(
         __dirname,

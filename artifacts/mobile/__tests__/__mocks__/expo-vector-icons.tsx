@@ -8,8 +8,9 @@ interface IconProps {
 }
 
 function makeIcon(family: string) {
-  const C = ({ name, ...rest }: IconProps) =>
+  const C = ({ name, size: _size, color: _color, ...rest }: IconProps) =>
     React.createElement("span", {
+      "data-testid": `icon-${family}-${name}`,
       "data-icon-family": family,
       "data-icon-name": name,
       ...rest,
@@ -26,6 +27,11 @@ export const FontAwesome = makeIcon("FontAwesome");
 export const FontAwesome5 = makeIcon("FontAwesome5");
 export const AntDesign = makeIcon("AntDesign");
 export const Entypo = makeIcon("Entypo");
+export const EvilIcons = makeIcon("EvilIcons");
+export const Foundation = makeIcon("Foundation");
+export const Octicons = makeIcon("Octicons");
+export const SimpleLineIcons = makeIcon("SimpleLineIcons");
+export const Zocial = makeIcon("Zocial");
 
 export default {
   Feather,
@@ -36,4 +42,9 @@ export default {
   FontAwesome5,
   AntDesign,
   Entypo,
+  EvilIcons,
+  Foundation,
+  Octicons,
+  SimpleLineIcons,
+  Zocial,
 };

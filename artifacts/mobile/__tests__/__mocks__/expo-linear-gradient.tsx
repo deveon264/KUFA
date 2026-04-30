@@ -6,6 +6,7 @@ export function LinearGradient({
   colors: _colors,
   start: _start,
   end: _end,
+  locations: _locations,
   ...rest
 }: {
   children?: React.ReactNode;

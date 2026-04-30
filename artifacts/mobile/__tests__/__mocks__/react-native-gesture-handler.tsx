@@ -1,30 +1,59 @@
 import React from "react";
 
-interface SwipeableProps {
-  children?: React.ReactNode;
-  renderRightActions?: () => React.ReactNode;
-  renderLeftActions?: () => React.ReactNode;
-}
-
-// Minimal Swipeable: render the right-action UI alongside the row contents
-// so tests can also exercise the swipe-to-mute affordance if needed. The
-// notifications mute/undo tests target the long-press path on the row
-// content.
-export const Swipeable = React.forwardRef<HTMLDivElement, SwipeableProps>(
-  ({ children, renderRightActions, renderLeftActions }, ref) => {
-    const right: React.ReactNode = renderRightActions
-      ? renderRightActions()
-      : null;
-    const left: React.ReactNode = renderLeftActions ? renderLeftActions() : null;
+// Minimal Swipeable mock: renders the right-side actions in a separate
+// container so tests can interact with them as if the user had already
+// swiped the row open. Exposes a `close()` ref method to satisfy callers
+// that programmatically close the row after pressing the action.
+export const Swipeable = React.forwardRef<{ close: () => void }, any>(
+  function Swipeable(props, ref) {
+    React.useImperativeHandle(ref, () => ({
+      close: () => {},
+      openLeft: () => {},
+      openRight: () => {},
+    }));
     return React.createElement(
       "div",
-      { ref, "data-testid": "swipeable" } as React.HTMLAttributes<HTMLDivElement>,
-      left,
-      children,
-      right,
+      { "data-testid": "swipeable" },
+      [
+        React.createElement(
+          "div",
+          { key: "row", "data-testid": "swipeable-row" },
+          props.children,
+        ),
+        props.renderRightActions
+          ? React.createElement(
+              "div",
+              { key: "actions", "data-testid": "swipeable-right-actions" },
+              props.renderRightActions(),
+            )
+          : null,
+      ],
     );
   },
 );
-Swipeable.displayName = "Swipeable";
 
-export default { Swipeable };
+export const GestureHandlerRootView = ({ children }: any) =>
+  React.createElement("div", { "data-testid": "gesture-root" }, children);
+
+export const PanGestureHandler = ({ children }: any) =>
+  React.createElement("div", null, children);
+
+export const TapGestureHandler = ({ children }: any) =>
+  React.createElement("div", null, children);
+
+export const State = {
+  UNDETERMINED: 0,
+  FAILED: 1,
+  BEGAN: 2,
+  CANCELLED: 3,
+  ACTIVE: 4,
+  END: 5,
+};
+
+export default {
+  Swipeable,
+  GestureHandlerRootView,
+  PanGestureHandler,
+  TapGestureHandler,
+  State,
+};

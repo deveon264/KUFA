@@ -1,0 +1,255 @@
+import React from "react";
+import { vi } from "vitest";
+
+type AppStateListener = (state: "active" | "background" | "inactive") => void;
+
+const appStateListeners = new Set<AppStateListener>();
+
+export const Platform = {
+  OS: "ios" as "ios" | "android" | "web",
+  select: <T,>(spec: { ios?: T; android?: T; web?: T; default?: T }): T | undefined =>
+    spec[Platform.OS] ?? spec.default,
+};
+
+export const AppState = {
+  currentState: "active" as "active" | "background" | "inactive",
+  addEventListener(_event: "change", listener: AppStateListener) {
+    appStateListeners.add(listener);
+    return {
+      remove() {
+        appStateListeners.delete(listener);
+      },
+    };
+  },
+};
+
+export const Linking = {
+  openSettings: async () => {},
+  openURL: async () => {},
+};
+
+// ---- React primitives used by tested components ------------------------
+
+// Strip RN-specific props that React DOM doesn't recognize so the tests
+// don't get noisy warnings, and pass through useful ARIA/data attributes.
+function rnPropsToDom(props: Record<string, any>): Record<string, any> {
+  const {
+    style: _style,
+    accessibilityRole,
+    accessibilityLabel,
+    accessibilityHint,
+    accessibilityLiveRegion,
+    accessibilityState,
+    onLongPress: _onLongPress,
+    onPress: _onPress,
+    onPressIn: _onPressIn,
+    onPressOut: _onPressOut,
+    delayLongPress: _delayLongPress,
+    hitSlop: _hitSlop,
+    numberOfLines: _numberOfLines,
+    pointerEvents: _pointerEvents,
+    tintColor: _tintColor,
+    colors: _colors,
+    refreshing: _refreshing,
+    onRefresh: _onRefresh,
+    refreshControl: _refreshControl,
+    contentContainerStyle: _contentContainerStyle,
+    showsVerticalScrollIndicator: _showsVerticalScrollIndicator,
+    ItemSeparatorComponent: _ItemSeparatorComponent,
+    ListEmptyComponent: _ListEmptyComponent,
+    keyExtractor: _keyExtractor,
+    renderItem: _renderItem,
+    data: _data,
+    ...rest
+  } = props;
+
+  const out: Record<string, any> = { ...rest };
+  if (accessibilityRole) out.role = accessibilityRole;
+  if (accessibilityLabel) out["aria-label"] = accessibilityLabel;
+  if (accessibilityHint) out["aria-description"] = accessibilityHint;
+  if (accessibilityLiveRegion) out["aria-live"] = accessibilityLiveRegion;
+  return out;
+}
+
+export function View(props: any) {
+  return React.createElement("div", rnPropsToDom(props), props.children);
+}
+
+export function Text(props: any) {
+  return React.createElement("span", rnPropsToDom(props), props.children);
+}
+
+export const ActivityIndicator = (props: any) =>
+  React.createElement(
+    "div",
+    { ...rnPropsToDom(props), role: props.accessibilityRole ?? "progressbar" },
+    null,
+  );
+
+// Pressable forwards onPress to onClick and exposes onLongPress via the
+// `contextmenu` DOM event so tests can simulate a long-press without a
+// real gesture system. Renders as <button> so tests can use both
+// `.closest("button")` and `[role='button']` selectors.
+export const Pressable = React.forwardRef<HTMLButtonElement, any>(function Pressable(
+  props,
+  ref,
+) {
+  const { onPress, onLongPress, children, disabled, ...rest } = props;
+  const domProps = rnPropsToDom(rest);
+
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    onPress?.(e);
+  };
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    e.preventDefault();
+    onLongPress?.(e);
+  };
+
+  return React.createElement(
+    "button",
+    {
+      ...domProps,
+      ref,
+      type: "button",
+      role: domProps.role ?? "button",
+      "data-disabled": disabled ? "true" : undefined,
+      "aria-disabled": disabled ? true : undefined,
+      disabled: disabled ?? undefined,
+      onClick: handleClick,
+      onContextMenu: handleContextMenu,
+    },
+    typeof children === "function" ? children({ pressed: false }) : children,
+  );
+});
+
+export function FlatList<T>(props: {
+  data: ReadonlyArray<T> | null | undefined;
+  renderItem: (info: { item: T; index: number }) => React.ReactNode;
+  keyExtractor?: (item: T, index: number) => string;
+  ItemSeparatorComponent?: React.ComponentType<any>;
+  ListEmptyComponent?: React.ReactNode | React.ComponentType<any>;
+  [key: string]: any;
+}) {
+  const data = props.data ?? [];
+  if (data.length === 0 && props.ListEmptyComponent) {
+    const Empty: any = props.ListEmptyComponent;
+    return React.createElement(
+      "div",
+      { "data-testid": "flatlist-empty" },
+      typeof Empty === "function" ? React.createElement(Empty) : Empty,
+    );
+  }
+  const Sep = props.ItemSeparatorComponent;
+  const items = data.map((item, index) => {
+    const key = props.keyExtractor ? props.keyExtractor(item, index) : String(index);
+    const node = props.renderItem({ item, index });
+    return React.createElement(
+      React.Fragment,
+      { key },
+      [
+        React.createElement("div", { key: "row", "data-flatlist-row": index }, node),
+        Sep && index < data.length - 1
+          ? React.createElement(
+              "div",
+              { key: "sep", "data-flatlist-sep": index },
+              React.createElement(Sep),
+            )
+          : null,
+      ],
+    );
+  });
+  return React.createElement("div", { "data-testid": "flatlist" }, items);
+}
+
+export const RefreshControl = (props: any) =>
+  React.createElement("div", { "data-testid": "refresh-control", ...rnPropsToDom(props) });
+
+export const StyleSheet = {
+  create<T extends Record<string, any>>(styles: T): T {
+    return styles;
+  },
+  flatten(style: any): any {
+    if (Array.isArray(style)) return Object.assign({}, ...style.filter(Boolean));
+    return style ?? {};
+  },
+  hairlineWidth: 1,
+  absoluteFillObject: {},
+};
+
+export type AlertButton = {
+  text: string;
+  style?: "default" | "cancel" | "destructive";
+  onPress?: () => void;
+};
+
+type AlertFn = (
+  title: string,
+  message?: string,
+  buttons?: AlertButton[],
+  options?: { cancelable?: boolean; onDismiss?: () => void },
+) => void;
+
+export const Alert = {
+  alert: vi.fn<AlertFn>(),
+};
+
+export function __pressAlertButton(buttonText: string): boolean {
+  const calls = (Alert.alert as any).mock.calls as Array<any[]>;
+  if (calls.length === 0) return false;
+  const lastCall = calls[calls.length - 1];
+  const buttons: Array<{ text: string; onPress?: () => void }> = lastCall?.[2] ?? [];
+  const button = buttons.find((b) => b.text === buttonText);
+  if (!button) return false;
+  button.onPress?.();
+  return true;
+}
+
+export function __getLastAlert(): {
+  title: string;
+  message?: string;
+  buttons: Array<{ text: string; style?: string; onPress?: () => void }>;
+} | null {
+  const calls = (Alert.alert as any).mock.calls as Array<any[]>;
+  if (calls.length === 0) return null;
+  const [title, message, buttons] = calls[calls.length - 1];
+  return { title, message, buttons: buttons ?? [] };
+}
+
+export function __getAlertCalls(): Array<{
+  title: string;
+  message?: string;
+  buttons?: AlertButton[];
+  options?: { cancelable?: boolean; onDismiss?: () => void };
+}> {
+  const calls = (Alert.alert as any).mock.calls as Array<any[]>;
+  return calls.map(([title, message, buttons, options]) => ({
+    title,
+    message,
+    buttons,
+    options,
+  }));
+}
+
+export function __resetReactNative(): void {
+  appStateListeners.clear();
+  Platform.OS = "ios";
+  AppState.currentState = "active";
+  (Alert.alert as any).mockReset();
+}
+
+export default {
+  Platform,
+  AppState,
+  Linking,
+  View,
+  Text,
+  Pressable,
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Alert,
+};
