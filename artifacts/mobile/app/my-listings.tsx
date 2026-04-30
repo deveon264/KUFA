@@ -21,6 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 const PRICE_TYPE_LABELS: Record<string, string> = {
   per_hour: "/hr",
@@ -109,15 +110,16 @@ export default function MyListingsScreen() {
 
   const renderItem = ({ item }: { item: ListingItem }) => {
     const isLoading = loadingId === item.id;
+    const firstImage = item.images.length > 0 ? resolveImageUri(item.images[0]) : null;
     return (
       <Pressable
         style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
         onPress={() => router.push({ pathname: "/listing/[id]", params: { id: item.id.toString() } })}
       >
         <View style={styles.imageWrap}>
-          {item.images.length > 0 ? (
+          {firstImage ? (
             <Image
-              source={{ uri: item.images[0] }}
+              source={{ uri: firstImage }}
               style={styles.image}
               contentFit="cover"
               placeholder={require("@/assets/images/icon.png")}

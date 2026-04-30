@@ -19,6 +19,7 @@ import type { SellerReview } from "@workspace/api-client-react";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { ListingCard } from "@/components/ListingCard";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 type Review = SellerReview;
 
@@ -42,6 +43,7 @@ function ReviewCard({ review }: { review: Review }) {
   const colors = useColors();
   const { isDark } = useTheme();
   const reviewStyles = React.useMemo(() => createReviewStyles(colors, isDark), [colors, isDark]);
+  const reviewerPhoto = resolveImageUri(review.reviewer.profilePhoto);
   const timeAgo = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
     const days = Math.floor(diff / 86400000);
@@ -57,8 +59,8 @@ function ReviewCard({ review }: { review: Review }) {
     <View style={reviewStyles.card}>
       <View style={reviewStyles.reviewHeader}>
         <View style={reviewStyles.reviewerRow}>
-          {review.reviewer.profilePhoto && (review.reviewer.profilePhoto.startsWith("data:") || review.reviewer.profilePhoto.startsWith("http")) ? (
-            <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
+          {reviewerPhoto ? (
+            <Image source={{ uri: reviewerPhoto }} style={reviewStyles.reviewerAvatar} />
           ) : (
             <LinearGradient
               colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
@@ -144,11 +146,13 @@ export default function SellerScreen() {
     year: "numeric",
   });
 
+  const sellerPhoto = resolveImageUri(seller.profilePhoto);
+
   const renderHeader = () => (
     <View style={styles.sellerHeader}>
       <View style={styles.avatarSection}>
-        {seller.profilePhoto && (seller.profilePhoto.startsWith("data:") || seller.profilePhoto.startsWith("http")) ? (
-          <Image source={{ uri: seller.profilePhoto }} style={styles.avatar} />
+        {sellerPhoto ? (
+          <Image source={{ uri: sellerPhoto }} style={styles.avatar} />
         ) : (
           <LinearGradient
             colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}

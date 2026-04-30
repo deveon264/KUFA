@@ -33,6 +33,7 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useConversationTyping } from "@/context/RealtimeContext";
+import { resolveImageUri } from "@/lib/imageUrl";
 import { TypingDots } from "@/components/TypingDots";
 
 const sortConversations = (list: ConversationItem[]) =>
@@ -90,6 +91,7 @@ function SwipeableConversation({
 
   const typingUserIds = useConversationTyping(item.id);
   const otherUserId = item.otherUser?.id;
+  const otherUserPhoto = resolveImageUri(item.otherUser?.profilePhoto);
   const isOtherTyping = otherUserId
     ? typingUserIds.includes(otherUserId)
     : typingUserIds.length > 0;
@@ -216,8 +218,8 @@ function SwipeableConversation({
           </View>
         )}
         <View style={styles.avatarContainer}>
-          {item.otherUser?.profilePhoto && (item.otherUser.profilePhoto.startsWith("data:") || item.otherUser.profilePhoto.startsWith("http")) ? (
-            <Image source={{ uri: item.otherUser.profilePhoto }} style={styles.avatar} />
+          {otherUserPhoto ? (
+            <Image source={{ uri: otherUserPhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
               colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}

@@ -123,8 +123,11 @@ const TINY_PNG = Buffer.from(
   "base64",
 );
 
+// Upload endpoints return host-independent paths so that previously stored
+// references don't 404 when the dev/preview/production domain changes.
+// The mobile client resolves these against its configured API base.
 const URL_RE =
-  /^https?:\/\/[^/]+\/api\/storage\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  /^\/api\/storage\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 describe("POST /api/listings/upload-image", () => {
   it("stores the upload and returns a public serve URL pointing at /api/storage/objects/uploads/<uuid>", async () => {
@@ -296,9 +299,9 @@ describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", 
       });
     expect(upload.status).toBe(200);
 
-    // Strip the absolute origin so supertest can hit the in-process app.
-    const url = new URL(upload.body.url);
-    const path = `${url.pathname}${url.search}`;
+    // Upload now returns a host-independent path (e.g.
+    // `/api/storage/objects/uploads/<uuid>`), which supertest can hit directly.
+    const path: string = upload.body.url;
     expect(path.startsWith("/api/storage/objects/uploads/")).toBe(true);
 
     const fetched = await request(app)
@@ -328,8 +331,8 @@ describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", 
       });
     expect(upload.status).toBe(200);
 
-    const url = new URL(upload.body.url);
-    const path = `${url.pathname}${url.search}`;
+    const path: string = upload.body.url;
+    expect(path.startsWith("/api/storage/objects/uploads/")).toBe(true);
 
     const fetched = await request(app)
       .get(path)

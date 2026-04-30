@@ -22,6 +22,7 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 export default function EditProfileScreen() {
   const colors = useColors();
@@ -36,6 +37,7 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState(user?.city ?? "");
   const [profilePhoto, setProfilePhoto] = useState(user?.profilePhoto ?? "");
   const [showCities, setShowCities] = useState(false);
+  const resolvedProfilePhoto = resolveImageUri(profilePhoto);
 
   const uploadPhoto = useUploadProfilePhoto();
   const updateProfile = useUpdateMyProfile({
@@ -161,8 +163,8 @@ export default function EditProfileScreen() {
       >
         <View style={styles.photoSection}>
           <View style={styles.photoContainer}>
-            {profilePhoto && (profilePhoto.startsWith("data:") || profilePhoto.startsWith("http") || profilePhoto.startsWith("file://") || profilePhoto.startsWith("ph://") || profilePhoto.startsWith("content://")) ? (
-              <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
+            {resolvedProfilePhoto ? (
+              <Image source={{ uri: resolvedProfilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
               <LinearGradient
                 colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}

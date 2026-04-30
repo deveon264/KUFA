@@ -15,10 +15,10 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
 import { configureFetch } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { getBaseUrl } from "@/lib/imageUrl";
 import { NotificationPermissionExplainer } from "@/components/NotificationPermissionExplainer";
 import { PushNotificationHandler } from "@/components/PushNotificationHandler";
 import { AuthProvider } from "@/context/AuthContext";
@@ -30,13 +30,6 @@ import { RealtimeProvider } from "@/context/RealtimeContext";
 import { ThemeProvider, useColors } from "@/context/ThemeContext";
 
 SplashScreen.preventAutoHideAsync();
-
-function getBaseUrl(): string {
-  const domain = process.env.EXPO_PUBLIC_DOMAIN;
-  if (domain) return `https://${domain}`;
-  if (Platform.OS === "web") return "";
-  return "http://localhost:80";
-}
 
 configureFetch({
   baseUrl: getBaseUrl(),

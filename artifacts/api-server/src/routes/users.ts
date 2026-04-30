@@ -11,10 +11,8 @@ import { sniffImageMimeType } from "../lib/imageType";
 
 const objectStorageService = new ObjectStorageService();
 
-function buildPublicObjectUrl(req: AuthRequest, objectId: string): string {
-  const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
-  return `${protocol}://${host}/api/storage/objects/uploads/${objectId}`;
+function buildPublicObjectPath(objectId: string): string {
+  return `/api/storage/objects/uploads/${objectId}`;
 }
 
 function isUserDeleted(deletedAt: Date | null): boolean {
@@ -122,7 +120,7 @@ router.post(
         contentType: sniffedMime,
       });
 
-      res.json({ url: buildPublicObjectUrl(req, objectId), fileName });
+      res.json({ url: buildPublicObjectPath(objectId), fileName });
     } catch (error) {
       console.error("Upload profile photo error:", error);
       res.status(500).json({ error: "Failed to upload profile photo" });

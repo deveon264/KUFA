@@ -18,6 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 export default function ProfileScreen() {
   const colors = useColors();
@@ -88,6 +89,8 @@ export default function ProfileScreen() {
     year: "numeric",
   });
 
+  const userPhoto = resolveImageUri(user.profilePhoto);
+
   return (
     <View style={styles.container}>
       {/* Gradient Header */}
@@ -118,8 +121,8 @@ export default function ProfileScreen() {
       {/* Avatar & User Info */}
       <View style={styles.profileHeader}>
         <View style={styles.avatarSection}>
-          {user.profilePhoto && (user.profilePhoto.startsWith("data:") || user.profilePhoto.startsWith("http")) ? (
-            <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
+          {userPhoto ? (
+            <Image source={{ uri: userPhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
               colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}

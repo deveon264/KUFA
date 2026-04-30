@@ -26,6 +26,7 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 const { width } = Dimensions.get("window");
 
@@ -132,7 +133,10 @@ export default function ListingDetailScreen() {
     });
   };
 
-  const images = useMemo(() => listing?.images ?? [], [listing?.images?.join(",")]);
+  const images = useMemo(
+    () => (listing?.images ?? []).map((img) => resolveImageUri(img)).filter((u): u is string => !!u),
+    [listing?.images?.join(",")]
+  );
 
   useEffect(() => {
     if (scrollRef.current && currentImage > 0 && images.length > 1) {
@@ -267,6 +271,7 @@ export default function ListingDetailScreen() {
   };
 
   const imageSliderHeight = width * 0.75;
+  const sellerPhoto = resolveImageUri(listing.seller.profilePhoto);
 
   return (
     <View style={styles.container}>
@@ -394,8 +399,8 @@ export default function ListingDetailScreen() {
                 })
               }
             >
-              {listing.seller.profilePhoto && (listing.seller.profilePhoto.startsWith("data:") || listing.seller.profilePhoto.startsWith("http")) ? (
-                <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
+              {sellerPhoto ? (
+                <Image source={{ uri: sellerPhoto }} style={styles.sellerAvatar} />
               ) : (
                 <LinearGradient
                   colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}

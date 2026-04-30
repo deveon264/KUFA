@@ -31,6 +31,7 @@ import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
 import DraggableImageGrid from "@/components/DraggableImageGrid";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 type ImageItem = { uri: string; source: "existing" | "new" };
 
@@ -242,7 +243,7 @@ export default function EditListingScreen() {
   }
 
   const allDisplayImages = imageItems.map((item) => ({
-    uri: item.uri,
+    uri: resolveImageUri(item.uri) ?? item.uri,
     type: item.source,
   }));
 

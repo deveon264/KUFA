@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 
 const PRICE_TYPE_LABELS: Record<string, string> = {
@@ -121,15 +122,17 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
     return `${Math.floor(days / 7)}w ago`;
   };
 
+  const firstImage = listing.images.length > 0 ? resolveImageUri(listing.images[0]) : null;
+
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       onPress={handlePress}
     >
       <View style={styles.imageContainer}>
-        {listing.images.length > 0 ? (
+        {firstImage ? (
           <Image
-            source={{ uri: listing.images[0] }}
+            source={{ uri: firstImage }}
             style={styles.image}
             contentFit="cover"
             placeholder={require("@/assets/images/icon.png")}

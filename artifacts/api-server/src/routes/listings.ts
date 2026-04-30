@@ -11,10 +11,8 @@ import { sniffImageMimeType } from "../lib/imageType";
 
 const objectStorageService = new ObjectStorageService();
 
-function buildPublicObjectUrl(req: AuthRequest, objectId: string): string {
-  const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
-  return `${protocol}://${host}/api/storage/objects/uploads/${objectId}`;
+function buildPublicObjectPath(objectId: string): string {
+  return `/api/storage/objects/uploads/${objectId}`;
 }
 
 const imageUpload = multer({
@@ -437,7 +435,7 @@ router.post(
       });
 
       res.json({
-        url: buildPublicObjectUrl(req, objectId),
+        url: buildPublicObjectPath(objectId),
         fileName,
       });
     } catch (error) {
@@ -586,6 +584,10 @@ router.get("/listings/:id/og-image", async (req, res) => {
       res.send(buffer);
     } else if (firstImage.startsWith("http")) {
       res.redirect(firstImage);
+    } else if (firstImage.startsWith("/")) {
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+      const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+      res.redirect(`${protocol}://${host}${firstImage}`);
     } else {
       res.status(404).send("Image not found");
     }
