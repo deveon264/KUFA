@@ -16,7 +16,7 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -906,9 +906,12 @@ export default function ChatScreen() {
               {otherUserName || "Chat"}
             </Text>
             {otherUserVerified === "1" && (
-              <View style={styles.headerVerifiedBadge}>
-                <Feather name="check" size={11} color={colors.accent} />
-              </View>
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={colors.accent}
+                style={styles.headerVerifiedBadge}
+              />
             )}
           </View>
           {listingTitle && (
@@ -1306,12 +1309,8 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     flexShrink: 1,
   },
   headerVerifiedBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
     backgroundColor: c.white,
-    alignItems: "center",
-    justifyContent: "center",
+    borderRadius: 9,
   },
   headerListing: {
     fontSize: 12,
