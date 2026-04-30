@@ -18,6 +18,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Swipeable } from "react-native-gesture-handler";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetUnreadCountQueryKey } from "@workspace/api-client-react";
+
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -51,6 +54,7 @@ function SwipeableConversation({
   onRestore,
   onPin,
   onUnpin,
+  onOpen,
 }: {
   item: ConversationItem;
   isDeletedView: boolean;
@@ -58,6 +62,7 @@ function SwipeableConversation({
   onRestore: (id: number) => void;
   onPin: (id: number) => void;
   onUnpin: (id: number) => void;
+  onOpen: (item: ConversationItem) => void;
 }) {
   const colors = useColors();
   const { isDark } = useTheme();
@@ -167,6 +172,7 @@ function SwipeableConversation({
         style={({ pressed }) => [styles.conversationItem, pressed && { opacity: 0.7 }]}
         onPress={() => {
           if (isSwipingRef.current) return;
+          onOpen(item);
           router.push({
             pathname: "/chat/[id]",
             params: {
@@ -262,12 +268,28 @@ export default function MessagesScreen() {
   const styles = createStyles(colors, isDark);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [showDeleted, setShowDeleted] = useState(false);
   const [mainConversations, setMainConversations] = useState<ConversationItem[]>([]);
   const [deletedConversations, setDeletedConversations] = useState<ConversationItem[]>([]);
   const [mainLoaded, setMainLoaded] = useState(false);
   const [deletedLoaded, setDeletedLoaded] = useState(false);
+
+  const handleOpenConversation = useCallback((item: ConversationItem) => {
+    const prevUnread = item.unreadCount ?? 0;
+    if (prevUnread <= 0) return;
+    setMainConversations((prev) =>
+      prev.map((c) => (c.id === item.id ? { ...c, unreadCount: 0 } : c))
+    );
+    queryClient.setQueryData<{ unreadCount: number } | undefined>(
+      getGetUnreadCountQueryKey(),
+      (old) => {
+        const current = old?.unreadCount ?? 0;
+        return { unreadCount: Math.max(0, current - prevUnread) };
+      }
+    );
+  }, [queryClient]);
 
   const conversations = showDeleted ? deletedConversations : mainConversations;
   const loading = showDeleted ? !deletedLoaded : !mainLoaded;
@@ -468,6 +490,7 @@ export default function MessagesScreen() {
             onRestore={restoreChat}
             onPin={pinChat}
             onUnpin={unpinChat}
+            onOpen={handleOpenConversation}
           />
         )}
         contentContainerStyle={[

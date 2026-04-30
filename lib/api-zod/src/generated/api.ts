@@ -422,6 +422,13 @@ export const GetConversationsResponseItem = zod.object({
 export const GetConversationsResponse = zod.array(GetConversationsResponseItem);
 
 /**
+ * @summary Get total unread message count for current user
+ */
+export const GetUnreadCountResponse = zod.object({
+  unreadCount: zod.number(),
+});
+
+/**
  * @summary Get messages in a conversation
  */
 export const GetMessagesParams = zod.object({

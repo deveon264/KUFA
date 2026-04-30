@@ -486,6 +486,21 @@ paths:
                 items:
                   $ref: "#/components/schemas/Conversation"
 
+  /messages/unread-count:
+    get:
+      operationId: getUnreadCount
+      tags: [messages]
+      summary: Get total unread message count for current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Total unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+
   /messages/{conversationId}:
     get:
       operationId: getMessages
@@ -582,6 +597,14 @@ components:
           type: string
       required:
         - message
+
+    UnreadCountResponse:
+      type: object
+      properties:
+        unreadCount:
+          type: integer
+      required:
+        - unreadCount
 
     RegisterRequest:
       type: object

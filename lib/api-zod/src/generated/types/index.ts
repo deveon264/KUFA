@@ -31,6 +31,7 @@ export * from "./registerRequest";
 export * from "./resetPasswordRequest";
 export * from "./sellerInfo";
 export * from "./sendMessageRequest";
+export * from "./unreadCountResponse";
 export * from "./updateListingRequest";
 export * from "./updateListingRequestCondition";
 export * from "./updateProfileRequest";

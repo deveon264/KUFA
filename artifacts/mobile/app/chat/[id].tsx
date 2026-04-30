@@ -26,6 +26,8 @@ import {
   useSendMessage,
   useGetConversations,
   getGetMessagesQueryKey,
+  getGetConversationsQueryKey,
+  getGetUnreadCountQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
@@ -171,7 +173,7 @@ export default function ChatScreen() {
       .catch(() => {});
   }, [convId, token]);
 
-  const { data: fetchedMessages = [], isLoading: loading } = useGetMessages(convId ?? 0, {
+  const { data: fetchedMessages = [], isLoading: loading, isSuccess: messagesLoaded } = useGetMessages(convId ?? 0, {
     query: {
       enabled: !!convId && !!token,
       refetchInterval: 5000,
@@ -182,6 +184,24 @@ export default function ChatScreen() {
     const serverMsgs = (fetchedMessages as ChatMessage[]).slice().reverse();
     return serverMsgs;
   }, [fetchedMessages]);
+
+  const markedReadRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!convId || !token || !messagesLoaded) return;
+    if (markedReadRef.current === convId) return;
+    markedReadRef.current = convId;
+    queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+  }, [convId, token, messagesLoaded, queryClient]);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        if (!token) return;
+        queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+      };
+    }, [token, queryClient])
+  );
 
   const sendMessageMutation = useSendMessage();
 
@@ -597,7 +617,8 @@ export default function ChatScreen() {
               });
               if (!res.ok) throw new Error("Failed");
               Alert.alert("Blocked", `${otherUserName || "User"} has been blocked.`);
-              queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
+              queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
               router.back();
             } catch {
               Alert.alert("Error", "Failed to block user");
@@ -629,7 +650,8 @@ export default function ChatScreen() {
                 headers: { Authorization: `Bearer ${token}` },
               });
               if (!res.ok) throw new Error("Failed");
-              queryClient.invalidateQueries({ queryKey: ["/api/messages/conversations"] });
+              queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
               router.back();
             } catch {
               Alert.alert("Error", "Failed to delete conversation");

@@ -17,6 +17,10 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
 export interface RegisterRequest {
   name: string;
   email: string;

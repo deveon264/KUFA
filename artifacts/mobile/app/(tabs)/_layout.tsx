@@ -1,46 +1,35 @@
 import { Tabs, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { Platform, StyleSheet, View, Text, AppState } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useGetUnreadCount } from "@workspace/api-client-react";
 
 import { useColors } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/constants/api";
 
 function MessageIcon({ color, size }: { color: string; size: number }) {
   const { token } = useAuth();
   const colors = useColors();
-  const [unreadCount, setUnreadCount] = useState(0);
+
+  const { data, refetch } = useGetUnreadCount({
+    query: {
+      enabled: !!token,
+      refetchInterval: 30000,
+      refetchOnWindowFocus: true,
+      staleTime: 0,
+    },
+  });
 
   useEffect(() => {
     if (!token) return;
-
-    let cancelled = false;
-    const fetchUnread = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/messages/unread-count`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setUnreadCount(data.unreadCount || 0);
-        }
-      } catch {}
-    };
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 15000);
-
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") fetchUnread();
+      if (state === "active") refetch();
     });
+    return () => subscription.remove();
+  }, [token, refetch]);
 
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [token]);
+  const unreadCount = data?.unreadCount ?? 0;
 
   return (
     <View>
