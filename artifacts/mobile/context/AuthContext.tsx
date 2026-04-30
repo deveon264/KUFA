@@ -12,6 +12,12 @@ import {
   unregisterPushTokenWithServer,
 } from "@/lib/pushNotifications";
 
+const DELETION_NOTICE_STORAGE_KEY = "kufa_deletion_cancelled_notice";
+
+interface StoredDeletionNotice {
+  deletionScheduledAt: string | null;
+}
+
 interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -66,6 +72,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(storedToken);
         setUser(JSON.parse(storedUser));
       }
+      // Rehydrate any pending "deletion cancelled" banner that was written
+      // during a previous login but never acknowledged. Without this, an
+      // app restart between login and the home screen would silently swallow
+      // an important reassurance for the user.
+      const storedNotice = await AsyncStorage.getItem(DELETION_NOTICE_STORAGE_KEY);
+      if (storedNotice) {
+        try {
+          const parsed: StoredDeletionNotice = JSON.parse(storedNotice);
+          setDeletionCancelledNotice(true);
+          setDeletionScheduledAt(parsed.deletionScheduledAt ?? null);
+        } catch {
+          // Stored payload was corrupt — drop it so we don't keep retrying.
+          await AsyncStorage.removeItem(DELETION_NOTICE_STORAGE_KEY);
+        }
+      }
     } catch (e) {
       console.error("Failed to load auth:", e);
     } finally {
@@ -92,6 +113,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await cancelAccountDeletion();
         setDeletionCancelledNotice(true);
         setDeletionScheduledAt(data.deletionScheduledAt ?? null);
+        // Persist so the banner survives an app restart between login and
+        // the user actually seeing/dismissing it on the home screen.
+        const payload: StoredDeletionNotice = {
+          deletionScheduledAt: data.deletionScheduledAt ?? null,
+        };
+        try {
+          await AsyncStorage.setItem(
+            DELETION_NOTICE_STORAGE_KEY,
+            JSON.stringify(payload),
+          );
+        } catch (storageErr) {
+          console.warn("Failed to persist deletion-cancelled notice:", storageErr);
+        }
       } catch (e) {
         console.warn("Failed to confirm cancel-deletion after login:", e);
       }
@@ -117,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await AsyncStorage.removeItem("kufa_token");
     await AsyncStorage.removeItem("kufa_user");
+    await AsyncStorage.removeItem(DELETION_NOTICE_STORAGE_KEY);
     setToken(null);
     setUser(null);
     setDeletionCancelledNotice(false);
@@ -126,6 +161,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dismissDeletionCancelledNotice = useCallback(() => {
     setDeletionCancelledNotice(false);
     setDeletionScheduledAt(null);
+    // Clear the persisted copy so the banner doesn't reappear on next launch.
+    AsyncStorage.removeItem(DELETION_NOTICE_STORAGE_KEY).catch((e) => {
+      console.warn("Failed to clear stored deletion-cancelled notice:", e);
+    });
   }, []);
 
   const updateUser = useCallback((updatedUser: User) => {
