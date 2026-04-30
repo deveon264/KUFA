@@ -31,6 +31,8 @@ tags:
     description: In-app notifications
   - name: notification-preferences
     description: Per-user, per-category notification preferences
+  - name: notification-permission-events
+    description: Analytics events for the notification permission flow
 
 paths:
   /healthz:
@@ -1205,6 +1207,60 @@ paths:
               schema:
                 $ref: "#/components/schemas/SellerReviewsResponse"
 
+  /notification-permission-events:
+    post:
+      operationId: recordNotificationPermissionEvent
+      tags: [notification-permission-events]
+      summary: Record a notification permission flow event (explainer/OS prompt outcomes)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordNotificationPermissionEventRequest"
+      responses:
+        "201":
+          description: Event recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          description: Invalid event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /notification-permission-events/stats:
+    get:
+      operationId: getNotificationPermissionStats
+      tags: [notification-permission-events]
+      summary: Admin counter view of accept vs decline rates for the notifications prompt
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+          required: false
+      responses:
+        "200":
+          description: Aggregated stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPermissionStatsResponse"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /reports:
     post:
       operationId: createReport
@@ -2155,3 +2211,112 @@ components:
       required:
         - reviews
         - count
+
+    RecordNotificationPermissionEventRequest:
+      type: object
+      properties:
+        eventType:
+          type: string
+          enum:
+            - explainer_shown
+            - explainer_accept
+            - explainer_decline
+            - os_granted
+            - os_denied
+            - os_undetermined
+        platform:
+          type: string
+          enum: [ios, android, web]
+          nullable: true
+        deviceName:
+          type: string
+          nullable: true
+      required:
+        - eventType
+
+    NotificationPermissionStatsTotals:
+      type: object
+      properties:
+        explainerShown:
+          type: integer
+        explainerAccept:
+          type: integer
+        explainerDecline:
+          type: integer
+        osGranted:
+          type: integer
+        osDenied:
+          type: integer
+        osUndetermined:
+          type: integer
+      required:
+        - explainerShown
+        - explainerAccept
+        - explainerDecline
+        - osGranted
+        - osDenied
+        - osUndetermined
+
+    NotificationPermissionStatsRates:
+      type: object
+      properties:
+        inAppAcceptRatePct:
+          type: number
+          nullable: true
+        inAppDeclineRatePct:
+          type: number
+          nullable: true
+        osGrantRatePct:
+          type: number
+          nullable: true
+        osDenyRatePct:
+          type: number
+          nullable: true
+        endToEndGrantRatePct:
+          type: number
+          nullable: true
+
+    NotificationPermissionStatsDay:
+      type: object
+      properties:
+        day:
+          type: string
+        explainerShown:
+          type: integer
+        explainerAccept:
+          type: integer
+        explainerDecline:
+          type: integer
+        osGranted:
+          type: integer
+        osDenied:
+          type: integer
+      required:
+        - day
+        - explainerShown
+        - explainerAccept
+        - explainerDecline
+        - osGranted
+        - osDenied
+
+    NotificationPermissionStatsResponse:
+      type: object
+      properties:
+        windowDays:
+          type: integer
+        totals:
+          $ref: "#/components/schemas/NotificationPermissionStatsTotals"
+        uniqueUsers:
+          $ref: "#/components/schemas/NotificationPermissionStatsTotals"
+        rates:
+          $ref: "#/components/schemas/NotificationPermissionStatsRates"
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationPermissionStatsDay"
+      required:
+        - windowDays
+        - totals
+        - uniqueUsers
+        - rates
+        - daily

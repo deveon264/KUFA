@@ -4,9 +4,11 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 import {
+  recordNotificationPermissionEvent,
   registerPushToken as registerPushTokenApi,
   unregisterPushToken as unregisterPushTokenApi,
 } from "@workspace/api-client-react";
+import type { RecordNotificationPermissionEventRequestEventType } from "@workspace/api-client-react";
 
 let handlerConfigured = false;
 let androidChannelConfigured = false;
@@ -158,6 +160,27 @@ export async function registerPushTokenWithServer(token: string): Promise<void> 
     });
   } catch (err) {
     console.warn("[push] failed to register token with server:", err);
+  }
+}
+
+/**
+ * Fire-and-forget analytics event for the notification permission flow
+ * (explainer shown / accept / decline, OS grant / deny). We never throw
+ * because telemetry must not break the user flow.
+ */
+export async function recordPermissionEvent(
+  eventType: RecordNotificationPermissionEventRequestEventType,
+): Promise<void> {
+  try {
+    const platform: "ios" | "android" | "web" =
+      Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
+    await recordNotificationPermissionEvent({
+      eventType,
+      platform,
+      deviceName: Device.deviceName ?? undefined,
+    });
+  } catch (err) {
+    console.warn("[push] failed to record permission event:", err);
   }
 }
 

@@ -473,6 +473,68 @@ export interface SellerReviewsResponse {
   count: number;
 }
 
+export type RecordNotificationPermissionEventRequestEventType =
+  (typeof RecordNotificationPermissionEventRequestEventType)[keyof typeof RecordNotificationPermissionEventRequestEventType];
+
+export const RecordNotificationPermissionEventRequestEventType = {
+  explainer_shown: "explainer_shown",
+  explainer_accept: "explainer_accept",
+  explainer_decline: "explainer_decline",
+  os_granted: "os_granted",
+  os_denied: "os_denied",
+  os_undetermined: "os_undetermined",
+} as const;
+
+export type RecordNotificationPermissionEventRequestPlatform =
+  | (typeof RecordNotificationPermissionEventRequestPlatform)[keyof typeof RecordNotificationPermissionEventRequestPlatform]
+  | null;
+
+export const RecordNotificationPermissionEventRequestPlatform = {
+  ios: "ios",
+  android: "android",
+  web: "web",
+} as const;
+
+export interface RecordNotificationPermissionEventRequest {
+  eventType: RecordNotificationPermissionEventRequestEventType;
+  platform?: RecordNotificationPermissionEventRequestPlatform;
+  deviceName?: string | null;
+}
+
+export interface NotificationPermissionStatsTotals {
+  explainerShown: number;
+  explainerAccept: number;
+  explainerDecline: number;
+  osGranted: number;
+  osDenied: number;
+  osUndetermined: number;
+}
+
+export interface NotificationPermissionStatsRates {
+  inAppAcceptRatePct?: number | null;
+  inAppDeclineRatePct?: number | null;
+  osGrantRatePct?: number | null;
+  osDenyRatePct?: number | null;
+  endToEndGrantRatePct?: number | null;
+}
+
+export interface NotificationPermissionStatsDay {
+  day: string;
+  explainerShown: number;
+  explainerAccept: number;
+  explainerDecline: number;
+  osGranted: number;
+  osDenied: number;
+}
+
+export interface NotificationPermissionStatsResponse {
+  windowDays: number;
+  totals: NotificationPermissionStatsTotals;
+  uniqueUsers: NotificationPermissionStatsTotals;
+  rates: NotificationPermissionStatsRates;
+  daily: NotificationPermissionStatsDay[];
+}
+
 export type GetListingsParams = {
   search?: string;
   categoryId?: number;
@@ -519,4 +581,12 @@ export type GetNotificationPreferencesParams = {
    * The calling device's Expo push token.
    */
   pushToken?: string;
+};
+
+export type GetNotificationPermissionStatsParams = {
+  /**
+   * @minimum 1
+   * @maximum 365
+   */
+  days?: number;
 };

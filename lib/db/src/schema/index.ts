@@ -10,3 +10,4 @@ export * from "./notifications";
 export * from "./password-reset";
 export * from "./push-tokens";
 export * from "./notification-preferences";
+export * from "./notification-permission-events";

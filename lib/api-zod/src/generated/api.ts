@@ -898,6 +898,72 @@ export const GetSellerReviewsResponse = zod.object({
 });
 
 /**
+ * @summary Record a notification permission flow event (explainer/OS prompt outcomes)
+ */
+export const RecordNotificationPermissionEventBody = zod.object({
+  eventType: zod.enum([
+    "explainer_shown",
+    "explainer_accept",
+    "explainer_decline",
+    "os_granted",
+    "os_denied",
+    "os_undetermined",
+  ]),
+  platform: zod.enum(["ios", "android", "web"]).nullish(),
+  deviceName: zod.string().nullish(),
+});
+
+/**
+ * @summary Admin counter view of accept vs decline rates for the notifications prompt
+ */
+export const getNotificationPermissionStatsQueryDaysMax = 365;
+
+export const GetNotificationPermissionStatsQueryParams = zod.object({
+  days: zod.coerce
+    .number()
+    .min(1)
+    .max(getNotificationPermissionStatsQueryDaysMax)
+    .optional(),
+});
+
+export const GetNotificationPermissionStatsResponse = zod.object({
+  windowDays: zod.number(),
+  totals: zod.object({
+    explainerShown: zod.number(),
+    explainerAccept: zod.number(),
+    explainerDecline: zod.number(),
+    osGranted: zod.number(),
+    osDenied: zod.number(),
+    osUndetermined: zod.number(),
+  }),
+  uniqueUsers: zod.object({
+    explainerShown: zod.number(),
+    explainerAccept: zod.number(),
+    explainerDecline: zod.number(),
+    osGranted: zod.number(),
+    osDenied: zod.number(),
+    osUndetermined: zod.number(),
+  }),
+  rates: zod.object({
+    inAppAcceptRatePct: zod.number().nullish(),
+    inAppDeclineRatePct: zod.number().nullish(),
+    osGrantRatePct: zod.number().nullish(),
+    osDenyRatePct: zod.number().nullish(),
+    endToEndGrantRatePct: zod.number().nullish(),
+  }),
+  daily: zod.array(
+    zod.object({
+      day: zod.string(),
+      explainerShown: zod.number(),
+      explainerAccept: zod.number(),
+      explainerDecline: zod.number(),
+      osGranted: zod.number(),
+      osDenied: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Report a listing
  */
 export const CreateReportBody = zod.object({

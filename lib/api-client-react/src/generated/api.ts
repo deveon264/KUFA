@@ -36,6 +36,7 @@ import type {
   ForgotPasswordResponse,
   GetConversationsParams,
   GetListingsParams,
+  GetNotificationPermissionStatsParams,
   GetNotificationPreferencesParams,
   HealthStatus,
   ImageUploadResponse,
@@ -46,11 +47,13 @@ import type {
   MarkListingSoldBody,
   Message,
   MessageResponse,
+  NotificationPermissionStatsResponse,
   NotificationPreferencesResponse,
   NotificationsResponse,
   NotificationsUnreadCountResponse,
   PaginatedListings,
   PublicUser,
+  RecordNotificationPermissionEventRequest,
   RegisterPushTokenRequest,
   RegisterRequest,
   ReportUserRequest,
@@ -5443,6 +5446,293 @@ export function useGetSellerReviews<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetSellerReviewsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Record a notification permission flow event (explainer/OS prompt outcomes)
+ */
+export const getRecordNotificationPermissionEventUrl = () => {
+  return `/api/notification-permission-events`;
+};
+
+export const recordNotificationPermissionEvent = async (
+  recordNotificationPermissionEventRequest: RecordNotificationPermissionEventRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(
+    getRecordNotificationPermissionEventUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(recordNotificationPermissionEventRequest),
+    },
+  );
+};
+
+export const getRecordNotificationPermissionEventMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordNotificationPermissionEvent>>,
+    TError,
+    { data: BodyType<RecordNotificationPermissionEventRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordNotificationPermissionEvent>>,
+  TError,
+  { data: BodyType<RecordNotificationPermissionEventRequest> },
+  TContext
+> => {
+  const mutationKey = ["recordNotificationPermissionEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordNotificationPermissionEvent>>,
+    { data: BodyType<RecordNotificationPermissionEventRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return recordNotificationPermissionEvent(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecordNotificationPermissionEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordNotificationPermissionEvent>>
+>;
+export type RecordNotificationPermissionEventMutationBody =
+  BodyType<RecordNotificationPermissionEventRequest>;
+export type RecordNotificationPermissionEventMutationError =
+  ErrorType<ErrorResponse>;
+
+/**
+ * @summary Record a notification permission flow event (explainer/OS prompt outcomes)
+ */
+export const useRecordNotificationPermissionEvent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof recordNotificationPermissionEvent>>,
+      TError,
+      { data: BodyType<RecordNotificationPermissionEventRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof recordNotificationPermissionEvent>>,
+  TError,
+  { data: BodyType<RecordNotificationPermissionEventRequest> },
+  TContext
+> => {
+  return useMutation(
+    getRecordNotificationPermissionEventMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * @summary Admin counter view of accept vs decline rates for the notifications prompt
+ */
+export const getGetNotificationPermissionStatsUrl = (
+  params?: GetNotificationPermissionStatsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/notification-permission-events/stats?${stringifiedParams}`
+    : `/api/notification-permission-events/stats`;
+};
+
+export const getNotificationPermissionStats = async (
+  params?: GetNotificationPermissionStatsParams,
+  options?: RequestInit,
+): Promise<NotificationPermissionStatsResponse> => {
+  return customFetch<NotificationPermissionStatsResponse>(
+    getGetNotificationPermissionStatsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetNotificationPermissionStatsQueryKey = (
+  params?: GetNotificationPermissionStatsParams,
+) => {
+  return [
+    `/api/notification-permission-events/stats`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetNotificationPermissionStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetNotificationPermissionStatsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetNotificationPermissionStatsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getNotificationPermissionStats>>
+  > = ({ signal }) =>
+    getNotificationPermissionStats(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetNotificationPermissionStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getNotificationPermissionStats>>
+>;
+export type GetNotificationPermissionStatsQueryError = ErrorType<ErrorResponse>;
+
+export function useGetNotificationPermissionStats<
+  TData = Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: undefined | GetNotificationPermissionStatsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPermissionStats>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetNotificationPermissionStats<
+  TData = Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetNotificationPermissionStatsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPermissionStats>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetNotificationPermissionStats<
+  TData = Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetNotificationPermissionStatsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Admin counter view of accept vs decline rates for the notifications prompt
+ */
+
+export function useGetNotificationPermissionStats<
+  TData = Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: GetNotificationPermissionStatsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPermissionStats>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetNotificationPermissionStatsQueryOptions(
+    params,
+    options,
+  );
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

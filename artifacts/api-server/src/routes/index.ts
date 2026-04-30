@@ -10,6 +10,7 @@ import reportsRouter from "./reports";
 import reviewsRouter from "./reviews";
 import notificationsRouter from "./notifications";
 import notificationPreferencesRouter from "./notification-preferences";
+import notificationPermissionEventsRouter from "./notification-permission-events";
 import pushTokensRouter from "./push-tokens";
 
 const router: IRouter = Router();
@@ -25,6 +26,7 @@ router.use(reportsRouter);
 router.use(reviewsRouter);
 router.use(notificationsRouter);
 router.use(notificationPreferencesRouter);
+router.use(notificationPermissionEventsRouter);
 router.use(pushTokensRouter);
 
 export default router;

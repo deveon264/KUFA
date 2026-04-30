@@ -14,6 +14,7 @@ import {
   type PushPermissionStatus,
   getExpoPushTokenIfGranted,
   getPushPermissionStatus,
+  recordPermissionEvent,
   registerPushTokenWithServer,
   requestPushPermissionAndGetToken,
 } from "@/lib/pushNotifications";
@@ -162,6 +163,7 @@ export function NotificationPermissionProvider({
     ) {
       promptedThisSessionRef.current = true;
       setExplainerVisible(true);
+      void recordPermissionEvent("explainer_shown");
     }
   }, [user, token, status, explainerShown, explainerStateLoaded, explainerVisible]);
 
@@ -176,6 +178,7 @@ export function NotificationPermissionProvider({
 
   const dismissExplainer = useCallback(async () => {
     setExplainerVisible(false);
+    void recordPermissionEvent("explainer_decline");
     await markExplainerShown();
   }, [markExplainerShown]);
 
@@ -190,9 +193,26 @@ export function NotificationPermissionProvider({
   const confirmEnable = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    // Fire the "user accepted the in-app explainer" event before we open
+    // the OS dialog so we can measure the explainer→OS-prompt funnel.
+    // We only fire it when the call originates from the explainer being
+    // visible — direct calls from Settings (where the user has already
+    // dismissed the explainer once) shouldn't double-count.
+    if (explainerVisible) {
+      void recordPermissionEvent("explainer_accept");
+    }
     try {
       const result = await requestPushPermissionAndGetToken();
       setStatus(result.status);
+      // Record the OS-level outcome separately — some users still tap
+      // "Don't allow" at the system dialog.
+      if (result.status === "granted") {
+        void recordPermissionEvent("os_granted");
+      } else if (result.status === "denied") {
+        void recordPermissionEvent("os_denied");
+      } else if (result.status === "undetermined") {
+        void recordPermissionEvent("os_undetermined");
+      }
       if (result.status === "granted" && result.token) {
         await registerPushTokenWithServer(result.token);
         await AsyncStorage.setItem(PUSH_TOKEN_STORAGE_KEY, result.token);
@@ -203,7 +223,7 @@ export function NotificationPermissionProvider({
       setExplainerVisible(false);
       setBusy(false);
     }
-  }, [busy, markExplainerShown, user]);
+  }, [busy, explainerVisible, markExplainerShown, user]);
 
   const openExplainer = useCallback(() => {
     // Explainer is shown at most once per install. If we've already shown
@@ -212,6 +232,7 @@ export function NotificationPermissionProvider({
     if (explainerShown) return;
     promptedThisSessionRef.current = true;
     setExplainerVisible(true);
+    void recordPermissionEvent("explainer_shown");
   }, [explainerShown]);
 
   const promptEnable = useCallback(async () => {

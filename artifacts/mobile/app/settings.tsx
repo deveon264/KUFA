@@ -28,6 +28,17 @@ import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 
+// Local API base for the push-preferences endpoints (which don't yet have a
+// generated React Query hook). Mirrors the URL shape used by `lib/wsUrl.ts`.
+const API_BASE: string = (() => {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) return `https://${domain}/api`;
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return `${window.location.origin}/api`;
+  }
+  return "/api";
+})();
+
 function PasswordInput({
   value,
   onChangeText,
@@ -64,7 +75,7 @@ export default function SettingsScreen() {
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user, logout, refreshProfile } = useAuth();
+  const { user, token, logout, refreshProfile } = useAuth();
   const {
     status: notifStatus,
     promptEnable: promptNotifEnable,
