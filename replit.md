@@ -64,7 +64,7 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
     - Category and listing management (CRUD, search, filter, mark as sold).
     - Saved listings, messages/conversations, reports, reviews, notifications.
     - Password reset via 6-digit OTP.
-    - Notification scheduler for recommendations and safety reminders (runs every 6 hours).
+    - Notification scheduler for recommendations and safety reminders (runs every 6 hours). Bulk fan-outs (recommendations, safety reminders) run in-process but **co-operatively yield to the event loop** between batches via `yieldToEventLoop()` (`artifacts/api-server/src/lib/push.ts`, a `setImmediate`-backed Promise) so a single scheduled run that builds tens of thousands of Expo messages does not starve concurrent API requests on the same Node process. Yield points: (1) between every 100-row `INSERT` chunk in `insertNotificationsBatched` (`artifacts/api-server/src/notification-scheduler.ts`), (2) every 500 notifications inside the message-build loop in `sendPushesForNotifications` (`artifacts/api-server/src/routes/notifications.ts`), and (3) before every 100-message Expo HTTP batch in `sendExpoPushMessages` (`artifacts/api-server/src/lib/push.ts`). This avoids the operational overhead of a separate scheduler/worker process while keeping API request latency stable during scheduled runs.
     - Blocking and reporting users.
 - **API Endpoints:** A comprehensive set of RESTful endpoints for all core functionalities, including user, listing, messaging, and administrative tasks.
 

@@ -9,6 +9,7 @@ import {
   getRecipientTokensForUsers,
   sendExpoPush,
   sendExpoPushMessages,
+  yieldToEventLoop,
 } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
 
@@ -336,8 +337,14 @@ export async function sendPushesForNotifications(
 
   // Build one Expo message per (allowed device, notification) pair so
   // each recipient still gets their own `recipientId` deep-link hint.
+  // For huge fan-outs this loop is the heaviest synchronous block, so
+  // we yield to the event loop every BUILD_YIELD_EVERY notifications
+  // to keep concurrent API request latency stable.
+  const BUILD_YIELD_EVERY = 500;
   const messages: ExpoPushMessage[] = [];
-  for (const n of notifications) {
+  for (let idx = 0; idx < notifications.length; idx++) {
+    if (idx > 0 && idx % BUILD_YIELD_EVERY === 0) await yieldToEventLoop();
+    const n = notifications[idx];
     const recipients = recipientsByUser.get(n.userId);
     if (!recipients || recipients.length === 0) continue;
     const allowedKeys = allowedByType.get(n.type);

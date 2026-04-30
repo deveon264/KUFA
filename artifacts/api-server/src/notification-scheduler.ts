@@ -14,7 +14,7 @@ import {
 import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
 import { recomputeSellerRating } from "./lib/seller-rating";
 import { sendPushesForNotifications } from "./routes/notifications";
-import { getUserIdsWithPushTokens } from "./lib/push";
+import { getUserIdsWithPushTokens, yieldToEventLoop } from "./lib/push";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -51,6 +51,11 @@ type ScheduledNotification = {
 
 async function insertNotificationsBatched(values: ScheduledNotification[]) {
   for (let i = 0; i < values.length; i += BATCH_SIZE) {
+    // Yield before every batch (after the first) so a fan-out covering
+    // tens of thousands of users doesn't hold the event loop in
+    // back-to-back INSERT continuations and starve concurrent API
+    // requests served by the same Node process.
+    if (i > 0) await yieldToEventLoop();
     const chunk = values.slice(i, i + BATCH_SIZE);
     await db.insert(notificationsTable).values(
       chunk.map((v) => ({

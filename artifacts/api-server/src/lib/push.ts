@@ -8,6 +8,16 @@ const EXPO_BATCH_SIZE = 100;
 const EXPO_RECEIPTS_BATCH_SIZE = 1000;
 const RECEIPT_POLL_DELAY_MS = Number(process.env.PUSH_RECEIPT_POLL_DELAY_MS ?? 30_000);
 
+/**
+ * Yield to the event loop so other handlers (e.g. concurrent API requests)
+ * get a chance to run between batches of CPU/IO work. Used by the bulk
+ * push fan-out path so a single scheduled run building tens of thousands
+ * of messages doesn't starve the API server.
+ */
+export function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 const INVALID_TOKEN_ERROR_CODES = new Set([
   "DeviceNotRegistered",
   "InvalidCredentials",
@@ -167,6 +177,13 @@ export async function sendExpoPushMessages(
   const ticketIdsToPoll: string[] = [];
 
   for (let i = 0; i < prepared.length; i += EXPO_BATCH_SIZE) {
+    // Yield before every batch (after the first) so concurrent API
+    // requests interleave with the fan-out instead of waiting for the
+    // whole run to drain. Each batch involves an HTTP round-trip plus
+    // synchronous JSON parsing of up to 100 ticket entries; without
+    // this yield, a 50k-message run would hold the event loop in
+    // continuation work for many seconds.
+    if (i > 0) await yieldToEventLoop();
     const batch = prepared.slice(i, i + EXPO_BATCH_SIZE);
     const response = await postJson<ExpoPushSendResponse>(EXPO_PUSH_ENDPOINT, batch);
     if (!response) continue;
