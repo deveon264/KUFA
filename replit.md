@@ -97,7 +97,7 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
     - `expo-image` for efficient image caching.
 - **Database Schema:** Includes tables for users (with soft-delete), categories, listings, conversations, messages, saved_listings, reports, boosted_listings, reviews, notifications, password_reset_codes, user_reports, and blocked_users.
 - **TypeScript Composite Projects:** Leverages `composite: true` and project references for efficient type checking and dependency graph management across packages.
-- **CI/Validation:** A `typecheck` validation runs `pnpm run typecheck` on every push, type-checking the shared libs (`tsc --build`) and every artifact + scripts, and failing the build on any TypeScript error.
+- **CI/Validation:** A `typecheck` validation runs `pnpm run typecheck` on every push, type-checking the shared libs (`tsc --build`) and every artifact + scripts, and failing the build on any TypeScript error. A sibling `lockfile-check` validation runs `pnpm --filter @workspace/scripts run check-react-types-dedup`, which parses `pnpm-lock.yaml` and fails if more than one resolved version of `@types/react` or `@types/react-dom` appears (catches regressions if a future dependency upgrade reintroduces a duplicate or breaks the workspace `overrides` / `public-hoist-pattern` dedupe).
 
 # External Dependencies
 
