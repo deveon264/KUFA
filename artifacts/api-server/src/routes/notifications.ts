@@ -12,6 +12,19 @@ import {
   yieldToEventLoop,
 } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
+import { categoryForNotificationType } from "../lib/notification-categories";
+
+/**
+ * Build the deep-link path used by both the in-app "Manage in Settings"
+ * card and the OS push payload's `data.url` field. Centralised so the
+ * server emits the exact route — including query string — that the
+ * mobile preferences screen reads via `useLocalSearchParams`. Anything
+ * that drifts here would silently land users at the top of the screen
+ * instead of on the highlighted row.
+ */
+export function notificationPreferenceDeepLinkPath(category: string): string {
+  return `/notification-preferences?category=${encodeURIComponent(category)}`;
+}
 
 const router: IRouter = Router();
 
@@ -28,8 +41,8 @@ function buildNotificationPushPayload(
   metadata: Record<string, unknown> | null | undefined,
   options: { recipientId?: number } = {},
 ): Omit<ExpoPushMessage, "to"> {
-  // Layer metadata first so canonical keys (`type`, `recipientId`) cannot
-  // be clobbered by a caller passing them in metadata.
+  // Layer metadata first so canonical keys (`type`, `recipientId`,
+  // `url`) cannot be clobbered by a caller passing them in metadata.
   const data: Record<string, unknown> = {};
   if (metadata && typeof metadata === "object") {
     Object.assign(data, metadata);
@@ -37,6 +50,21 @@ function buildNotificationPushPayload(
   data.type = type;
   if (options.recipientId != null) {
     data.recipientId = options.recipientId;
+  }
+
+  // Attach a deep-link to the matching notification-preferences row so a
+  // tap on the OS push (or an OS-level notification action that follows
+  // `data.url`) can route the user straight to the toggle that controls
+  // this kind of alert. The mobile push handler treats this as a
+  // settings shortcut: types with their own meaningful destination
+  // (chat, listing, seller) keep their existing routing, while types
+  // without one route here instead of the generic Notifications screen.
+  // Uses the same server-side type→category map exercised by the
+  // cross-package contract test, so a new notification type that
+  // forgets to register a category will surface there before it ships.
+  const category = categoryForNotificationType(type);
+  if (category) {
+    data.url = notificationPreferenceDeepLinkPath(category);
   }
 
   let channelId = "default";

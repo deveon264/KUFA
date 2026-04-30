@@ -11,6 +11,16 @@ interface NotificationData {
   reviewerId?: number | string;
   listingId?: number | string;
   listingIds?: Array<number | string>;
+  /**
+   * Server-supplied deep-link to a notification-preferences row, e.g.
+   * `/notification-preferences?category=admin`. Used as the fallback
+   * destination for notification types whose tap doesn't have a more
+   * specific destination (no chat, listing, or seller to open). The
+   * server constructs this from the same type→category map exercised
+   * by the cross-package contract test, so adding a new type without
+   * registering a category fails loudly there before it can ship.
+   */
+  url?: string;
 }
 
 function toIdString(value: unknown): string | null {
@@ -20,15 +30,92 @@ function toIdString(value: unknown): string | null {
   return null;
 }
 
-function navigateForNotification(data: NotificationData | null | undefined): void {
+/**
+ * Parse a server-supplied `data.url` into a `/notification-preferences`
+ * deep-link if and only if it points there. We deliberately do NOT route
+ * to arbitrary URLs from the push payload — that would let a malformed
+ * (or maliciously crafted) push send the user anywhere inside the app.
+ * Returns null for anything we don't recognise so the caller can fall
+ * back to its default destination.
+ */
+export function parsePreferenceDeepLink(
+  url: string | null | undefined,
+): { category: string | null } | null {
+  if (typeof url !== "string" || url.length === 0) return null;
+
+  // Strip any scheme/host so we only consider the path+query. Real push
+  // payloads emit a relative path, but be tolerant of a future change
+  // that prefixes the app's URL scheme without breaking the contract.
+  let path = url;
+  const schemeIdx = path.indexOf("://");
+  if (schemeIdx !== -1) {
+    const rest = path.slice(schemeIdx + 3);
+    const slashIdx = rest.indexOf("/");
+    path = slashIdx === -1 ? "/" : rest.slice(slashIdx);
+  }
+
+  const [pathname, queryString = ""] = path.split("?", 2);
+  if (pathname !== "/notification-preferences") return null;
+
+  let category: string | null = null;
+  if (queryString.length > 0) {
+    for (const part of queryString.split("&")) {
+      const eqIdx = part.indexOf("=");
+      if (eqIdx === -1) continue;
+      const key = part.slice(0, eqIdx);
+      if (key !== "category") continue;
+      const raw = part.slice(eqIdx + 1);
+      try {
+        const decoded = decodeURIComponent(raw);
+        if (decoded.length > 0) category = decoded;
+      } catch {
+        // Malformed escape — treat as "no category" rather than throwing
+        // and aborting the navigation.
+      }
+      break;
+    }
+  }
+  return { category };
+}
+
+function pushPreferenceDeepLink(category: string | null): void {
+  if (category) {
+    router.push({
+      pathname: "/notification-preferences",
+      params: { category },
+    });
+  } else {
+    router.push("/notification-preferences");
+  }
+}
+
+export function navigateForNotification(
+  data: NotificationData | null | undefined,
+): void {
   if (!data) return;
+
+  // For each known type, attempt the type-specific destination first
+  // (chat, listing, seller). If the payload lacks the ids needed for
+  // that destination, fall through to the settings deep-link in
+  // `data.url` so users still land on the matching preferences row
+  // instead of the generic Notifications list.
+  const settingsDeepLink = parsePreferenceDeepLink(data.url);
+  const fallbackToSettingsOrNotifications = () => {
+    if (settingsDeepLink) {
+      pushPreferenceDeepLink(settingsDeepLink.category);
+    } else {
+      router.push("/notifications");
+    }
+  };
 
   switch (data.type) {
     case "message:new": {
       const id = toIdString(data.conversationId);
       if (id) {
         router.push({ pathname: "/chat/[id]", params: { id } });
+        return;
       }
+      fallbackToSettingsOrNotifications();
       return;
     }
     case "rating": {
@@ -37,7 +124,7 @@ function navigateForNotification(data: NotificationData | null | undefined): voi
       if (id) {
         router.push({ pathname: "/seller/[id]", params: { id } });
       } else {
-        router.push("/notifications");
+        fallbackToSettingsOrNotifications();
       }
       return;
     }
@@ -54,12 +141,17 @@ function navigateForNotification(data: NotificationData | null | undefined): voi
         router.push({ pathname: "/listing/[id]", params: { id: first } });
         return;
       }
-      router.push("/notifications");
+      fallbackToSettingsOrNotifications();
       return;
     }
     default:
-      // safety, system, admin broadcasts, promotion, etc.
-      router.push("/notifications");
+      // safety, system, admin broadcasts, promotion, etc. Prefer the
+      // settings deep-link the server attached so a tap on, say, an
+      // "Announcements from KUFA" push lands directly on that row in
+      // the preferences screen — saving the user from navigating
+      // through /notifications and the row's overflow menu just to
+      // mute the category.
+      fallbackToSettingsOrNotifications();
   }
 }
 

@@ -42,7 +42,8 @@ vi.mock("../lib/push", async () => {
   };
 });
 
-const { sendPushesForNotifications } = await import("../routes/notifications");
+const { sendPushesForNotifications, notificationPreferenceDeepLinkPath } =
+  await import("../routes/notifications");
 
 beforeAll(() => {
   if (!process.env.DATABASE_URL?.includes("kufa_messages_test")) {
@@ -122,7 +123,12 @@ interface CapturedMessage {
   to: string;
   title?: string;
   body?: string;
-  data?: { type?: string; recipientId?: number; [k: string]: unknown };
+  data?: {
+    type?: string;
+    recipientId?: number;
+    url?: string;
+    [k: string]: unknown;
+  };
   channelId?: string;
 }
 
@@ -421,5 +427,85 @@ describe("sendPushesForNotifications", () => {
     await sendPushesForNotifications([]);
     expect(pushMocks.sendExpoPushMessages).not.toHaveBeenCalled();
     expect(pushMocks.yieldToEventLoop).not.toHaveBeenCalled();
+  });
+
+  it("attaches a `data.url` deep-link to the matching notification-preferences row for every typed push", async () => {
+    // The mobile push handler reads `data.url` and routes the OS tap
+    // straight to the highlighted preferences row when the type has
+    // no more specific destination. This test pins down the contract
+    // so a regression that drops `url` (or wires it to the wrong
+    // category) breaks here instead of silently sending users back
+    // through the long way (Notifications → overflow menu → Settings).
+    const u1 = await createUser("DL1");
+    const u2 = await createUser("DL2");
+    const u3 = await createUser("DL3");
+    const u4 = await createUser("DL4");
+    await createPushToken(u1);
+    await createPushToken(u2);
+    await createPushToken(u3);
+    await createPushToken(u4);
+
+    await sendPushesForNotifications([
+      { userId: u1, type: "rating", title: "★", body: "x" },
+      { userId: u2, type: "admin", title: "Heads up", body: "x" },
+      { userId: u3, type: "system", title: "Account changed", body: "x" },
+      { userId: u4, type: "safety", title: "Safe meet-ups", body: "x" },
+    ]);
+
+    const messages = lastSentMessages();
+    expect(messages).toHaveLength(4);
+
+    const urlByType = new Map<string, string | undefined>();
+    for (const m of messages) {
+      if (m.data?.type) urlByType.set(m.data.type, m.data.url);
+    }
+
+    // Each type maps through the SAME helper the production code uses,
+    // so a future server-side category rename only has to be made in
+    // one place — and this test still passes — instead of also being
+    // hard-coded into the assertion.
+    expect(urlByType.get("rating")).toBe(
+      notificationPreferenceDeepLinkPath("ratings"),
+    );
+    expect(urlByType.get("admin")).toBe(
+      notificationPreferenceDeepLinkPath("admin"),
+    );
+    expect(urlByType.get("system")).toBe(
+      notificationPreferenceDeepLinkPath("account"),
+    );
+    expect(urlByType.get("safety")).toBe(
+      notificationPreferenceDeepLinkPath("safety_tips"),
+    );
+
+    // Every URL must be a valid path the mobile app can consume —
+    // pathname is the screen route, query carries the row id.
+    for (const url of urlByType.values()) {
+      expect(url).toMatch(/^\/notification-preferences\?category=[\w%-]+$/);
+    }
+  });
+
+  it("omits `data.url` for an unknown notification type so the mobile handler falls back to the generic Notifications screen", async () => {
+    // Defence-in-depth: a brand new type that the server forgot to
+    // register in the category map should not get a stray URL pointing
+    // at a category that doesn't exist (which would then silently
+    // scroll-to-nowhere on the preferences screen). The fan-out
+    // forwards through the `categoryForNotificationType` lookup, so
+    // an unmapped type stays URL-less and the mobile fallback applies.
+    const userId = await createUser("Unknown");
+    await createPushToken(userId);
+
+    await sendPushesForNotifications([
+      {
+        userId,
+        type: "totally-new-type",
+        title: "New thing",
+        body: "no category yet",
+      },
+    ]);
+
+    const messages = lastSentMessages();
+    expect(messages).toHaveLength(1);
+    expect(messages[0].data?.type).toBe("totally-new-type");
+    expect(messages[0].data?.url).toBeUndefined();
   });
 });
