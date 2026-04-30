@@ -76,7 +76,7 @@ The project is structured as a pnpm workspace monorepo, using TypeScript for typ
 - **Database Schema:** Comprehensive schema covering users, listings, messages, notifications, and more, including soft-delete for users.
 - **Canonical Categories:** Managed via `lib/db/src/canonical-categories.ts` to ensure consistent ordering across the platform.
 - **TypeScript Composite Projects:** Leverages `composite: true` and project references for efficient type checking.
-- **CI/Validation:** Automated type-checking and lockfile integrity checks are performed on every push.
+- **CI/Validation:** Automated type-checking and lockfile integrity checks are performed on every push. A `schema-drift` validation (`pnpm --filter @workspace/scripts run check-schema-drift`, source `scripts/src/check-schema-drift.ts`) additionally guards against the drizzle schema in `lib/db/src/schema` diverging from the live `heliumdb`: it provisions a throwaway `kufa_schema_drift_check` database, runs `drizzle-kit push --force` against it, then `pg_dump --schema-only`s both that DB and the live one. The dumps are normalised (random `\restrict` token + version comments stripped, `CREATE TABLE` columns sorted alphabetically so historical column-add order doesn't false-positive) and compared; any difference fails the build with a unified diff. Re-sync with `pnpm --filter @workspace/db run push` (or `push-force` for destructive changes) to make the check pass.
 
 # External Dependencies
 
