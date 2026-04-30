@@ -557,4 +557,78 @@ describe("POST /api/messages/send-file", () => {
 
     expect(res.status).toBe(403);
   });
+
+  it("rejects oversized document uploads with a 413 before they hit the database", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // 25 MB cap + 1 byte — should be rejected by the multer size limit.
+    const oversized = Buffer.alloc(25 * 1024 * 1024 + 1, 0x41);
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("file", oversized, {
+        filename: "huge.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/too large/i),
+    });
+  });
+
+  it("rejects unsupported document mime types with a 400 before they hit the database", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("file", Buffer.from("MZ\x90\x00 fake exe"), {
+        filename: "evil.exe",
+        contentType: "application/x-msdownload",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/unsupported file type/i),
+    });
+  });
+
+  it("accepts each whitelisted office/document mime type", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const allowed: Array<{ filename: string; contentType: string }> = [
+      { filename: "spec.pdf", contentType: "application/pdf" },
+      { filename: "doc.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+      { filename: "sheet.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      { filename: "deck.pptx", contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+      { filename: "notes.txt", contentType: "text/plain" },
+      { filename: "rows.csv", contentType: "text/csv" },
+    ];
+
+    for (const { filename, contentType } of allowed) {
+      const res = await request(app)
+        .post("/api/messages/send-file")
+        .set("Authorization", `Bearer ${buyer.token}`)
+        .field("receiverId", String(seller.id))
+        .field("listingId", String(listingId))
+        .attach("file", Buffer.from("payload"), { filename, contentType });
+
+      expect(res.status, `expected 201 for ${contentType}`).toBe(201);
+      expect(res.body.imageUrl.startsWith(`data:${contentType};base64,`)).toBe(
+        true,
+      );
+    }
+  });
 });

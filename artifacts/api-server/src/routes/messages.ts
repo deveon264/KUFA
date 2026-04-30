@@ -153,6 +153,78 @@ const fileUpload = multer({
   limits: { fileSize: 100 * 1024 * 1024 },
 });
 
+// Document attachments are persisted as base64 data URIs on the message row,
+// so we cap them well below the generic media limit and only accept a small
+// allowlist of safe document mime types. Anything bigger or non-document
+// gets rejected before it can bloat the messages table.
+const DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
+
+const ALLOWED_DOCUMENT_MIME_TYPES: ReadonlySet<string> = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.oasis.opendocument.presentation",
+  "application/rtf",
+  "text/plain",
+  "text/csv",
+]);
+
+class UnsupportedDocumentTypeError extends Error {
+  constructor(public readonly mimeType: string) {
+    super(`Unsupported document mime type: ${mimeType}`);
+    this.name = "UnsupportedDocumentTypeError";
+  }
+}
+
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: DOCUMENT_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const mimeType = (file.mimetype || "").toLowerCase();
+    if (ALLOWED_DOCUMENT_MIME_TYPES.has(mimeType)) {
+      cb(null, true);
+      return;
+    }
+    cb(new UnsupportedDocumentTypeError(mimeType || "application/octet-stream"));
+  },
+});
+
+// Wrap multer so size/type errors become clean 4xx JSON instead of bubbling
+// up to the default Express error handler (which would otherwise return a
+// 500 with no actionable message).
+function documentUploadMiddleware(
+  req: AuthRequest,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
+  documentUpload.single("file")(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      const limitMb = Math.round(DOCUMENT_MAX_BYTES / (1024 * 1024));
+      res.status(413).json({
+        error: `File too large. Maximum size is ${limitMb} MB.`,
+      });
+      return;
+    }
+    if (err instanceof UnsupportedDocumentTypeError) {
+      res.status(400).json({
+        error: `Unsupported file type "${err.mimeType}". Allowed types: PDF, Word, Excel, PowerPoint, OpenDocument, RTF, plain text, and CSV.`,
+      });
+      return;
+    }
+    next(err);
+  });
+}
+
 const router: IRouter = Router();
 
 async function broadcastNewMessage(
@@ -885,7 +957,7 @@ router.post(
 router.post(
   "/messages/send-file",
   authMiddleware,
-  fileUpload.single("file"),
+  documentUploadMiddleware,
   async (req: AuthRequest, res) => {
     try {
       const { conversationId, receiverId, listingId, replyToId, fileName } = req.body;
