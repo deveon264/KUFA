@@ -12,7 +12,7 @@ import {
   conversationPinsTable,
   reviewsTable,
 } from "@workspace/db/schema";
-import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
+import { eq, and, gt, lt, inArray, ne, isNull, sql, desc, avg } from "drizzle-orm";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -38,6 +38,23 @@ const SAFETY_TIPS = [
     body: "Always inspect items in person before paying. For high-value items, consider meeting at a bank for secure payment. Never transfer money to someone you haven't met.",
   },
 ];
+
+async function recomputeSellerRating(sellerId: number) {
+  const [agg] = await db
+    .select({ avg: avg(reviewsTable.rating) })
+    .from(reviewsTable)
+    .where(eq(reviewsTable.sellerId, sellerId));
+
+  const newRating =
+    agg?.avg !== null && agg?.avg !== undefined
+      ? parseFloat(parseFloat(agg.avg as unknown as string).toFixed(2))
+      : null;
+
+  await db
+    .update(usersTable)
+    .set({ rating: newRating })
+    .where(eq(usersTable.id, sellerId));
+}
 
 async function insertNotificationsBatched(
   values: { userId: number; type: string; title: string; body: string; metadata?: unknown }[],
@@ -259,12 +276,22 @@ async function runScheduledTasks() {
       const allExpired = allDeletesForConv.every(d => d.deletedAt < ninetyDaysAgo);
 
       if (bothDeleted && allExpired) {
+        const affectedSellers = await db
+          .selectDistinct({ sellerId: reviewsTable.sellerId })
+          .from(reviewsTable)
+          .where(eq(reviewsTable.conversationId, del.conversationId));
+
         await db.delete(messagesTable).where(eq(messagesTable.conversationId, del.conversationId));
         await db.delete(conversationArchivesTable).where(eq(conversationArchivesTable.conversationId, del.conversationId));
         await db.delete(conversationPinsTable).where(eq(conversationPinsTable.conversationId, del.conversationId));
         await db.delete(conversationSoftDeletesTable).where(eq(conversationSoftDeletesTable.conversationId, del.conversationId));
         await db.delete(reviewsTable).where(eq(reviewsTable.conversationId, del.conversationId));
         await db.delete(conversationsTable).where(eq(conversationsTable.id, del.conversationId));
+
+        for (const { sellerId } of affectedSellers) {
+          await recomputeSellerRating(sellerId);
+        }
+
         purgedCount++;
       }
     }
