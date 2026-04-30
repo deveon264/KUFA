@@ -423,7 +423,7 @@ export default function HomeScreen() {
               />
               <Text style={styles.appName}>KUFA</Text>
             </View>
-            <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
+            <Pressable style={styles.bellBtn} onPress={() => router.push(user ? "/notifications" : "/auth")}>
               <Feather name="bell" size={22} color={colors.white} />
             </Pressable>
           </View>
@@ -473,7 +473,7 @@ export default function HomeScreen() {
               />
               <Text style={styles.appName}>KUFA</Text>
             </View>
-            <Pressable style={styles.bellBtn} onPress={() => router.push("/notifications")}>
+            <Pressable style={styles.bellBtn} onPress={() => router.push(user ? "/notifications" : "/auth")}>
               <Feather name="bell" size={22} color={colors.white} />
               {unreadCount > 0 && (
                 <View style={styles.bellBadge}>
