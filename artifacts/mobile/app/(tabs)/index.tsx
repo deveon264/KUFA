@@ -91,20 +91,6 @@ export default function HomeScreen() {
     extrapolate: "clamp",
   });
 
-  useEffect(() => {
-    const unsubscribe = navigation.addListener("tabPress" as any, (e: any) => {
-      headerVisible.current = true;
-      Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
-
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      setPage(1);
-      setHasMore(true);
-      refetchFeatured();
-      refetchMain();
-    });
-    return unsubscribe;
-  }, [navigation, refetchFeatured, refetchMain]);
-
   const handleScroll = useCallback((event: any) => {
     const currentY = event.nativeEvent.contentOffset.y;
     const diff = currentY - lastScrollY.current;
@@ -175,6 +161,20 @@ export default function HomeScreen() {
       },
     },
   );
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("tabPress" as any, (e: any) => {
+      headerVisible.current = true;
+      Animated.timing(headerAnim, { toValue: 0, duration: 200, useNativeDriver: Platform.OS !== "web" }).start();
+
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      setPage(1);
+      setHasMore(true);
+      refetchFeatured();
+      refetchMain();
+    });
+    return unsubscribe;
+  }, [navigation, refetchFeatured, refetchMain]);
 
   const featuredListings = featuredData?.listings ?? [];
   const mainListings = mainData?.listings ?? [];
