@@ -37,6 +37,15 @@ export default defineConfig({
           path: path.resolve(apiClientReactSrc, "custom-fetch.ts"),
           name: "customFetch",
         },
+        query: {
+          // Force the React Query v5 code path so generated hook options use
+          // `Partial<UseQueryOptions<...>>` and don't require callers to pass
+          // `queryKey` (the hook fills it in via `getXxxQueryOptions`).
+          // We set this explicitly because `@workspace/api-spec`'s package.json
+          // doesn't declare `@tanstack/react-query`, so Orval can't auto-detect
+          // the installed v5.
+          version: 5,
+        },
       },
     },
   },
