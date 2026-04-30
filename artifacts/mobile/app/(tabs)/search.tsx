@@ -28,6 +28,7 @@ import { SkeletonGrid } from "@/components/SkeletonCard";
 import { NAMIBIAN_CITIES, CONDITION_LABELS, RADIUS_OPTIONS } from "@/constants/categories";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 import { useAuth } from "@/context/AuthContext";
+import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 
 type SortOption = "newest" | "price_asc" | "price_desc" | "distance";
 
@@ -38,6 +39,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const numColumns = useResponsiveColumns();
   const params = useLocalSearchParams<{
     q?: string;
     categoryId?: string;
@@ -240,9 +242,10 @@ export default function SearchScreen() {
       </LinearGradient>
 
       <FlatList
+        key={`grid-${numColumns}`}
         data={listings}
         keyExtractor={(item) => item.id.toString()}
-        numColumns={2}
+        numColumns={numColumns}
         columnWrapperStyle={styles.row}
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 70 }}

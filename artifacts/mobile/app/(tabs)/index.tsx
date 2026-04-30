@@ -8,7 +8,7 @@ import {
   RefreshControl,
   Platform,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   Animated,
 } from "react-native";
 import { Image } from "expo-image";
@@ -29,8 +29,7 @@ import { CategoryGrid } from "@/components/CategoryGrid";
 import { ListingCard } from "@/components/ListingCard";
 import { SkeletonGrid } from "@/components/SkeletonCard";
 import { getCityCoordinates } from "@/constants/city-coordinates";
-
-const { width } = Dimensions.get("window");
+import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 
 interface UserLocation {
   lat: number;
@@ -42,6 +41,8 @@ export default function HomeScreen() {
   const colors = useColors();
   const { isDark } = useTheme();
   const styles = createStyles(colors, isDark);
+  const { width } = useWindowDimensions();
+  const numColumns = useResponsiveColumns();
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -392,7 +393,7 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
             renderItem={({ item }) => (
-              <View style={{ width: (width - 48) / 2 }}>
+              <View style={{ width: (width - 24 - (numColumns - 1) * 12) / numColumns }}>
                 <ListingCard listing={item} />
               </View>
             )}
@@ -414,7 +415,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns]);
 
   const isFirstLoad = loading && !mainData && !refreshing && displayListings.length === 0;
 
@@ -511,10 +512,11 @@ export default function HomeScreen() {
       </Animated.View>
 
       <Animated.FlatList
+        key={`grid-${numColumns}`}
         ref={flatListRef}
         data={displayListings}
         keyExtractor={(item: any) => item.id.toString()}
-        numColumns={2}
+        numColumns={numColumns}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={renderScrollableContent}
         renderItem={({ item }: any) => <ListingCard listing={item} />}

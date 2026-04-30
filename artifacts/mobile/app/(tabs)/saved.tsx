@@ -19,6 +19,7 @@ import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { ListingCard } from "@/components/ListingCard";
+import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 
 export default function SavedScreen() {
   const colors = useColors();
@@ -26,6 +27,7 @@ export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const router = useRouter();
+  const numColumns = useResponsiveColumns();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const { data: listings = [], isLoading: loading, refetch } = useGetSavedListings({
@@ -81,9 +83,10 @@ export default function SavedScreen() {
       </LinearGradient>
 
       <FlatList
+        key={`grid-${numColumns}`}
         data={listings}
         keyExtractor={(item) => item.id.toString()}
-        numColumns={2}
+        numColumns={numColumns}
         columnWrapperStyle={styles.row}
         renderItem={({ item }) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 70, flexGrow: 1 }}
