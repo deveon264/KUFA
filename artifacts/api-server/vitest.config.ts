@@ -4,8 +4,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    globalSetup: ["./src/test/global-setup.ts"],
+    setupFiles: ["./src/test/setup-env.ts"],
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     fileParallel: false,
     pool: "forks",
     poolOptions: {

@@ -434,9 +434,10 @@ router.delete("/messages/conversations/:id/soft-delete", authMiddleware, async (
 
 // Lightweight read-pointer advance: lets the mobile client report read state
 // the moment a message scrolls into view, instead of waiting for the user to
-// re-enter the conversation. Mirrors the GET handler's bookkeeping: upserts
-// the persisted pointer and re-broadcasts `message:read` so the sender's
-// Seen tick advances message-by-message.
+// re-enter the conversation. Mirrors the GET handler's bookkeeping: clamps
+// the supplied pointer to the highest message actually sent by the OTHER
+// party, upserts the persisted pointer (monotonically), and re-broadcasts
+// `message:read` so the sender's Seen tick advances message-by-message.
 router.post(
   "/messages/conversations/:id/read",
   authMiddleware,
@@ -458,10 +459,7 @@ router.post(
       } else if (typeof rawLastReadId === "string" && /^-?\d+$/.test(rawLastReadId)) {
         lastReadMessageId = parseInt(rawLastReadId, 10);
       }
-      if (
-        !Number.isInteger(lastReadMessageId) ||
-        lastReadMessageId <= 0
-      ) {
+      if (!Number.isInteger(lastReadMessageId) || lastReadMessageId <= 0) {
         res.status(400).json({ error: "lastReadMessageId is required" });
         return;
       }
@@ -510,7 +508,8 @@ router.post(
       const clampedLastReadId = Math.min(lastReadMessageId, maxOtherMessageId);
 
       if (clampedLastReadId <= previousLastReadId) {
-        // Nothing to do — pointer already at or past the requested id.
+        // Nothing to do — pointer already at or past the requested id, or
+        // the other party has not sent anything yet (clamp ceiling = 0).
         res.json({ success: true, lastReadMessageId: previousLastReadId });
         return;
       }
