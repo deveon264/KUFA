@@ -680,7 +680,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   locationClearChipText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: isDark ? "#242928" : "#FFFFFF",
+    color: "#FF3B30",
   },
   radiusSection: {
     marginTop: 10,
