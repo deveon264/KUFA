@@ -2,9 +2,7 @@
 set -e
 export CI=true
 pnpm install --frozen-lockfile --prefer-offline
-pnpm --filter db push
-# One-shot backfill for the `conversation_reads` pointer (idempotent —
-# uses ON CONFLICT DO NOTHING). Required so existing chats don't show
-# inflated unread counts after rolling out task #111. Safe to run on
-# every merge.
-pnpm --filter @workspace/api-server exec tsx ./src/scripts/backfill-conversation-reads.ts
+# Use push-force so drizzle-kit applies data-loss schema changes
+# (e.g. dropping the deprecated `messages.is_read` column) without
+# prompting. Stdin is closed in post-merge, so non-interactive only.
+pnpm --filter @workspace/db run push-force
