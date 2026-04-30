@@ -29,6 +29,15 @@ interface AuthContextType {
    * `dismissDeletionCancelledNotice` to clear it once acknowledged.
    */
   deletionCancelledNotice: boolean;
+  /**
+   * ISO timestamp of when the deletion request was originally made
+   * (mirrors `AuthResponse.deletionScheduledAt` from the login response).
+   * Permanent removal happens 90 days after this timestamp. The home
+   * screen banner uses this to tell the user how close they came to
+   * losing their account. `null` when the field was missing on the
+   * login response (older API, or no pending deletion at login time).
+   */
+  deletionScheduledAt: string | null;
   dismissDeletionCancelledNotice: () => void;
 }
 
@@ -39,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [deletionCancelledNotice, setDeletionCancelledNotice] = useState(false);
+  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
 
   useEffect(() => {
     loadStoredAuth();
@@ -81,6 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         await cancelAccountDeletion();
         setDeletionCancelledNotice(true);
+        setDeletionScheduledAt(data.deletionScheduledAt ?? null);
       } catch (e) {
         console.warn("Failed to confirm cancel-deletion after login:", e);
       }
@@ -109,10 +120,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUser(null);
     setDeletionCancelledNotice(false);
+    setDeletionScheduledAt(null);
   }, []);
 
   const dismissDeletionCancelledNotice = useCallback(() => {
     setDeletionCancelledNotice(false);
+    setDeletionScheduledAt(null);
   }, []);
 
   const updateUser = useCallback((updatedUser: User) => {
@@ -142,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateUser,
         refreshProfile,
         deletionCancelledNotice,
+        deletionScheduledAt,
         dismissDeletionCancelledNotice,
       }}
     >

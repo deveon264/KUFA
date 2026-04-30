@@ -42,7 +42,23 @@ export default function HomeScreen() {
   const styles = createStyles(colors, isDark);
   const { width } = useWindowDimensions();
   const numColumns = useResponsiveColumns();
-  const { token, user, deletionCancelledNotice, dismissDeletionCancelledNotice } = useAuth();
+  const { token, user, deletionCancelledNotice, deletionScheduledAt, dismissDeletionCancelledNotice } = useAuth();
+
+  const deletionWindowMessage = useMemo(() => {
+    if (!deletionScheduledAt) return null;
+    const requestedAt = new Date(deletionScheduledAt);
+    if (Number.isNaN(requestedAt.getTime())) return null;
+    const DELETION_GRACE_DAYS = 90;
+    const permanentAt = new Date(requestedAt.getTime() + DELETION_GRACE_DAYS * 86400000);
+    const msRemaining = permanentAt.getTime() - Date.now();
+    const formattedDate = permanentAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    if (msRemaining <= 0) {
+      return `Originally scheduled to be permanently deleted on ${formattedDate}.`;
+    }
+    const daysRemaining = Math.max(1, Math.ceil(msRemaining / 86400000));
+    const dayWord = daysRemaining === 1 ? "day" : "days";
+    return `Was set to be permanently deleted in ${daysRemaining} ${dayWord} (${formattedDate}).`;
+  }, [deletionScheduledAt]);
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationSource, setLocationSource] = useState<"city" | "gps" | null>(null);
@@ -321,6 +337,9 @@ export default function HomeScreen() {
             <Text style={styles.deletionBannerSubtitle}>
               Your account deletion has been cancelled. Your account and listings are safe.
             </Text>
+            {deletionWindowMessage && (
+              <Text style={styles.deletionBannerMeta}>{deletionWindowMessage}</Text>
+            )}
           </View>
           <Pressable
             onPress={dismissDeletionCancelledNotice}
@@ -411,7 +430,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns, deletionCancelledNotice, dismissDeletionCancelledNotice, locationSource, user?.city]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns, deletionCancelledNotice, deletionWindowMessage, dismissDeletionCancelledNotice, locationSource, user?.city]);
 
   const isFirstLoad = loading && !mainData && !refreshing && displayListings.length === 0;
 
@@ -769,6 +788,13 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     lineHeight: 18,
     fontFamily: "Inter_400Regular",
     color: isDark ? "#BCE5CC" : "#26603F",
+  },
+  deletionBannerMeta: {
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: "Inter_400Regular",
+    color: isDark ? "#9CCFB4" : "#3A7A57",
   },
   deletionBannerClose: {
     width: 24,
