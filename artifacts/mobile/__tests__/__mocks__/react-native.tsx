@@ -176,6 +176,77 @@ export function FlatList<T>(props: {
 export const RefreshControl = (props: any) =>
   React.createElement("div", { "data-testid": "refresh-control", ...rnPropsToDom(props) });
 
+// Modal renders its children inline as a div when `visible` is true so
+// tests can interact with the contents (e.g. the "Send" button on the
+// pre-send photo / video confirm card). The `transparent` /
+// `animationType` / `onRequestClose` props are RN-specific and dropped.
+export function Modal(props: any) {
+  if (!props.visible) return null;
+  const { visible: _v, transparent: _t, animationType: _a, onRequestClose: _o, children, ...rest } = props;
+  return React.createElement(
+    "div",
+    { ...rnPropsToDom(rest), "data-testid": props.testID ?? "modal" },
+    children,
+  );
+}
+
+// TextInput renders as a real <input>/<textarea> so tests can drive
+// onChangeText through normal `change` events. Multiline maps to a
+// textarea; otherwise an input.
+export const TextInput = React.forwardRef<HTMLInputElement | HTMLTextAreaElement, any>(
+  function TextInput(props, ref) {
+    const {
+      value,
+      onChangeText,
+      onChange,
+      onFocus,
+      onBlur,
+      placeholder,
+      placeholderTextColor: _placeholderTextColor,
+      multiline,
+      editable,
+      maxLength,
+      textAlignVertical: _textAlignVertical,
+      ...rest
+    } = props;
+    const handleChange = (e: any) => {
+      onChange?.(e);
+      onChangeText?.(e.target.value);
+    };
+    const tag = multiline ? "textarea" : "input";
+    return React.createElement(tag, {
+      ...rnPropsToDom(rest),
+      ref: ref as any,
+      value: value ?? "",
+      placeholder,
+      disabled: editable === false ? true : undefined,
+      maxLength,
+      onChange: handleChange,
+      onFocus,
+      onBlur,
+    });
+  },
+);
+
+// KeyboardAvoidingView (the RN one) is a passthrough View — same as the
+// expo-router / react-native-keyboard-controller wrappers tests use.
+export const KeyboardAvoidingView = (props: any) =>
+  React.createElement(
+    "div",
+    { ...rnPropsToDom(props), "data-testid": props.testID ?? "kav" },
+    props.children,
+  );
+
+// ScrollView is also a passthrough — chat uses it inside the report
+// modal, which the optimistic-upload tests don't exercise but the
+// component still imports it from "react-native".
+export const ScrollView = (props: any) =>
+  React.createElement(
+    "div",
+    { ...rnPropsToDom(props), "data-testid": props.testID ?? "scrollview" },
+    props.children,
+  );
+
 export const StyleSheet = {
   create<T extends Record<string, any>>(styles: T): T {
     return styles;
@@ -271,6 +342,10 @@ export default {
   ActivityIndicator,
   FlatList,
   RefreshControl,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  ScrollView,
   StyleSheet,
   Alert,
 };

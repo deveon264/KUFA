@@ -1,3 +1,4 @@
+import * as React from "react";
 import { vi } from "vitest";
 
 export const router = {
@@ -16,6 +17,16 @@ export const useLocalSearchParams = vi.fn(() => ({}));
 export const useSegments = vi.fn(() => [] as string[]);
 export const usePathname = vi.fn(() => "/");
 
+// useFocusEffect runs the supplied effect once on mount, mirroring the
+// happy-path behaviour expo-router exposes — there's no real navigation
+// focus event in jsdom/happy-dom so this is the closest faithful stub.
+export const useFocusEffect = (effect: React.EffectCallback) => {
+  React.useEffect(() => {
+    const cleanup = effect();
+    return typeof cleanup === "function" ? cleanup : undefined;
+  }, [effect]);
+};
+
 export function __resetExpoRouter(): void {
   router.push.mockReset();
   router.replace.mockReset();
@@ -33,4 +44,5 @@ export default {
   useLocalSearchParams,
   useSegments,
   usePathname,
+  useFocusEffect,
 };

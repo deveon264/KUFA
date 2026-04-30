@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 export interface User {
   id: number;
@@ -198,6 +199,249 @@ export function useUpdateNotificationPreference(): MutationResultLike<UpdatePref
 }
 
 // ---------------------------------------------------------------------------
+// Chat hooks — exercised by `chatOptimisticUpload.test.tsx` to drive the
+// optimistic photo / video / file send flow on the chat screen. The
+// `useGetMessages` hook is wired through the real react-query so the
+// screen's `queryClient.setQueryData` writes (insert temp bubble, swap
+// in real server message, drop on cancel/error) propagate back to the
+// component as actual re-renders. The send-* upload functions are
+// vi.fn-backed so tests can assert call args and resolve / reject the
+// promise on demand to drive the optimistic reconciliation.
+// ---------------------------------------------------------------------------
+
+export type CustomFetchOptions = {
+  signal?: AbortSignal;
+  onUploadProgress?: (event: { loaded: number; total: number; ratio: number }) => void;
+};
+
+export interface ChatMessage {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  text: string;
+  imageUrl?: string | null;
+  locationLat?: string | null;
+  locationLng?: string | null;
+  locationName?: string | null;
+  replyToId?: number | null;
+  replyTo?: { id: number; senderId: number; text: string } | null;
+  createdAt: string;
+}
+
+// Per-conversation seed list. The chat-screen mutates the react-query
+// cache directly via setQueryData; queryFn returns the cache value back
+// (when present) so a refetch triggered by `invalidateQueries` doesn't
+// blow away an optimistic temp bubble. When no cache entry exists yet
+// (e.g. brand-new conv just got its real id), queryFn falls back to this
+// seed list.
+const messagesByConv: Record<number, ChatMessage[]> = {};
+export function __setMessagesForConv(convId: number, msgs: ChatMessage[]): void {
+  messagesByConv[convId] = msgs;
+}
+
+export const getGetMessagesQueryKey = (id: number): readonly unknown[] => [
+  "/api/messages",
+  id,
+];
+export const getGetConversationsQueryKey = (): readonly unknown[] => [
+  "/api/conversations",
+];
+export const getGetUnreadCountQueryKey = (): readonly unknown[] => [
+  "/api/conversations/unread-count",
+];
+export const getCheckReviewEligibilityQueryKey = (id: number): readonly unknown[] => [
+  "/api/reviews/eligibility",
+  id,
+];
+
+export function useGetMessages(
+  id: number,
+  opts?: { query?: { enabled?: boolean; refetchOnWindowFocus?: boolean; staleTime?: number } },
+) {
+  const queryClient = useQueryClient();
+  const queryKey = getGetMessagesQueryKey(id);
+  const enabled = opts?.query?.enabled !== false && id > 0;
+  return useQuery({
+    queryKey,
+    queryFn: async () => {
+      const current = queryClient.getQueryData<ChatMessage[]>(queryKey);
+      if (current !== undefined) return current;
+      return messagesByConv[id] ?? [];
+    },
+    enabled,
+    refetchOnWindowFocus: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+let conversationsList: unknown[] = [];
+export function __setConversations(list: unknown[]): void {
+  conversationsList = list;
+}
+export function useGetConversations(
+  _params?: unknown,
+  opts?: { query?: { enabled?: boolean } },
+) {
+  return useQuery({
+    queryKey: getGetConversationsQueryKey(),
+    queryFn: async () => conversationsList,
+    enabled: opts?.query?.enabled !== false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+let reviewEligibility: { canReview: boolean; alreadyReviewed?: boolean } = {
+  canReview: false,
+  alreadyReviewed: false,
+};
+export function __setReviewEligibility(value: typeof reviewEligibility): void {
+  reviewEligibility = value;
+}
+export function useCheckReviewEligibility(
+  _id: number,
+  opts?: { query?: { enabled?: boolean } },
+) {
+  const enabled = opts?.query?.enabled !== false;
+  return useQuery({
+    queryKey: ["/api/reviews/eligibility", _id],
+    queryFn: async () => reviewEligibility,
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+interface SendMessageArgs {
+  data: Record<string, unknown>;
+}
+export const sendMessageMutateAsync = vi.fn(async (_args: SendMessageArgs) => ({
+  id: 1,
+  conversationId: 1,
+  senderId: 1,
+  text: "ok",
+  createdAt: new Date().toISOString(),
+}));
+export function useSendMessage(): MutationResultLike<SendMessageArgs> {
+  return { mutateAsync: sendMessageMutateAsync, isPending: false };
+}
+
+export const blockUserMutateAsync = vi.fn(async (_args: { id: number }) => ({}));
+export function useBlockUser(): MutationResultLike<{ id: number }> {
+  return { mutateAsync: blockUserMutateAsync, isPending: false };
+}
+
+export const reportUserMutateAsync = vi.fn(async (_args: unknown) => ({}));
+export function useReportUser(): MutationResultLike<unknown> {
+  return { mutateAsync: reportUserMutateAsync, isPending: false };
+}
+
+export const deleteConversationMutateAsync = vi.fn(
+  async (_args: { id: number }) => ({}),
+);
+export function useDeleteConversation(): MutationResultLike<{ id: number }> {
+  return { mutateAsync: deleteConversationMutateAsync, isPending: false };
+}
+
+export const markConversationReadMutateAsync = vi.fn(
+  async (_args: { id: number; data: { lastReadMessageId: number } }) => ({
+    success: true,
+  }),
+);
+export function useMarkConversationRead(): MutationResultLike<{
+  id: number;
+  data: { lastReadMessageId: number };
+}> {
+  return { mutateAsync: markConversationReadMutateAsync, isPending: false };
+}
+
+// ---------------------------------------------------------------------------
+// send-image / send-video / send-file uploaders. These are NOT react-query
+// hooks — the chat screen calls them as bare async functions so it can
+// thread an AbortController + onUploadProgress through. Tests override
+// the impl via __setSend{Image,Video,File}Impl to control timing and
+// resolution.
+// ---------------------------------------------------------------------------
+
+type SendImageArgs = {
+  image: unknown;
+  text?: string;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+};
+type SendVideoArgs = {
+  video: unknown;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+};
+type SendFileArgs = {
+  file: unknown;
+  fileName: string;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+};
+
+let sendImageImpl: (
+  args: SendImageArgs,
+  opts?: CustomFetchOptions,
+) => Promise<ChatMessage> = async () => {
+  throw new Error("sendImageMessage impl not configured for this test");
+};
+let sendVideoImpl: (
+  args: SendVideoArgs,
+  opts?: CustomFetchOptions,
+) => Promise<ChatMessage> = async () => {
+  throw new Error("sendVideoMessage impl not configured for this test");
+};
+let sendFileImpl: (
+  args: SendFileArgs,
+  opts?: CustomFetchOptions,
+) => Promise<ChatMessage> = async () => {
+  throw new Error("sendFileMessage impl not configured for this test");
+};
+
+export function __setSendImageImpl(
+  fn: (args: SendImageArgs, opts?: CustomFetchOptions) => Promise<ChatMessage>,
+): void {
+  sendImageImpl = fn;
+}
+export function __setSendVideoImpl(
+  fn: (args: SendVideoArgs, opts?: CustomFetchOptions) => Promise<ChatMessage>,
+): void {
+  sendVideoImpl = fn;
+}
+export function __setSendFileImpl(
+  fn: (args: SendFileArgs, opts?: CustomFetchOptions) => Promise<ChatMessage>,
+): void {
+  sendFileImpl = fn;
+}
+
+export const sendImageMessage = vi.fn(
+  async (args: SendImageArgs, opts?: CustomFetchOptions) => sendImageImpl(args, opts),
+);
+export const sendVideoMessage = vi.fn(
+  async (args: SendVideoArgs, opts?: CustomFetchOptions) => sendVideoImpl(args, opts),
+);
+export const sendFileMessage = vi.fn(
+  async (args: SendFileArgs, opts?: CustomFetchOptions) => sendFileImpl(args, opts),
+);
+
+// useCreateReview is imported by RatingModal — chat tests stub the
+// component out entirely, but we expose this so existing usage keeps
+// type-checking and any future chat/rating test paths work.
+export const createReviewMutateAsync = vi.fn(async (_args: unknown) => ({}));
+export function useCreateReview(): MutationResultLike<unknown> {
+  return { mutateAsync: createReviewMutateAsync, isPending: false };
+}
+
+// ---------------------------------------------------------------------------
 // Reset
 // ---------------------------------------------------------------------------
 
@@ -219,4 +463,28 @@ export function __resetApiClientReactMock(): void {
   markAllAffectedIds = [];
   markUnreadImpl = async () => ({ success: true });
   updatePreferenceMutateAsync.mockClear();
+  // Chat hook resets
+  for (const key of Object.keys(messagesByConv)) {
+    delete messagesByConv[Number(key)];
+  }
+  conversationsList = [];
+  reviewEligibility = { canReview: false, alreadyReviewed: false };
+  sendImageImpl = async () => {
+    throw new Error("sendImageMessage impl not configured for this test");
+  };
+  sendVideoImpl = async () => {
+    throw new Error("sendVideoMessage impl not configured for this test");
+  };
+  sendFileImpl = async () => {
+    throw new Error("sendFileMessage impl not configured for this test");
+  };
+  sendImageMessage.mockClear();
+  sendVideoMessage.mockClear();
+  sendFileMessage.mockClear();
+  sendMessageMutateAsync.mockClear();
+  blockUserMutateAsync.mockClear();
+  reportUserMutateAsync.mockClear();
+  deleteConversationMutateAsync.mockClear();
+  markConversationReadMutateAsync.mockClear();
+  createReviewMutateAsync.mockClear();
 }
