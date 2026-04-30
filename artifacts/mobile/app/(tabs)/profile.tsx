@@ -61,7 +61,7 @@ export default function ProfileScreen() {
       <View style={[styles.container, styles.center]}>
         <View style={styles.authPrompt}>
           <LinearGradient
-            colors={colors.gradient as unknown as string[]}
+            colors={colors.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.authIconWrap}
@@ -92,7 +92,7 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       {/* Gradient Header */}
       <LinearGradient
-        colors={colors.gradient as unknown as string[]}
+        colors={colors.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.headerBar, { paddingTop: insets.top + webTopInset + 8 }]}
@@ -122,7 +122,7 @@ export default function ProfileScreen() {
             <Image source={{ uri: user.profilePhoto }} style={styles.avatar} />
           ) : (
             <LinearGradient
-              colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+              colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.avatarPlaceholder}

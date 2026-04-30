@@ -422,7 +422,7 @@ export default function HomeScreen() {
     return (
       <View style={styles.container}>
         <LinearGradient
-          colors={colors.gradient as unknown as string[]}
+          colors={colors.gradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset }]}
@@ -472,7 +472,7 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <Animated.View style={{ transform: [{ translateY: headerTranslateY }], zIndex: 10 }}>
         <LinearGradient
-          colors={colors.gradient as unknown as string[]}
+          colors={colors.gradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset }]}

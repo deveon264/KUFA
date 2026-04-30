@@ -67,7 +67,7 @@ function ReviewCard({ review }: { review: Review }) {
             <Image source={{ uri: review.reviewer.profilePhoto }} style={reviewStyles.reviewerAvatar} />
           ) : (
             <LinearGradient
-              colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+              colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={reviewStyles.reviewerAvatarPlaceholder}
@@ -152,7 +152,7 @@ export default function SellerScreen() {
           <Image source={{ uri: seller.profilePhoto }} style={styles.avatar} />
         ) : (
           <LinearGradient
-            colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+            colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.avatarPlaceholder}
@@ -229,7 +229,7 @@ export default function SellerScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={colors.gradient as unknown as string[]}
+        colors={colors.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.navBar, { paddingTop: insets.top + webTopInset + 8 }]}

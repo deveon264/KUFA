@@ -190,7 +190,7 @@ export default function MyListingsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={colors.gradient as unknown as string[]}
+        colors={colors.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}

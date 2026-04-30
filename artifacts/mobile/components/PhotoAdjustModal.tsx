@@ -388,7 +388,7 @@ export default function PhotoAdjustModal({
               </Pressable>
               <Pressable style={styles.editorConfirmBtn} onPress={applyEdit}>
                 <LinearGradient
-                  colors={colors.gradient as unknown as string[]}
+                  colors={colors.gradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.editorConfirmGradient}

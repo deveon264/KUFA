@@ -129,7 +129,7 @@ export default function EditProfileScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={colors.gradient as unknown as string[]}
+        colors={colors.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
@@ -158,7 +158,7 @@ export default function EditProfileScreen() {
               <Image source={{ uri: profilePhoto }} style={styles.avatar} contentFit="cover" />
             ) : (
               <LinearGradient
-                colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+                colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.avatarPlaceholder}

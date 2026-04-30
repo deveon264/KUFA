@@ -14,6 +14,7 @@ import Animated, {
   Easing,
   runOnJS,
 } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 
@@ -127,8 +128,8 @@ function DraggableSlotItem({
   dataIndex: number;
   slotIndex: number;
   isActive: boolean;
-  dragX: Animated.SharedValue<number>;
-  dragY: Animated.SharedValue<number>;
+  dragX: SharedValue<number>;
+  dragY: SharedValue<number>;
   originX: number;
   originY: number;
   targetX: number;

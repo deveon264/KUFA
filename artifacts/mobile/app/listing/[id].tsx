@@ -405,7 +405,7 @@ export default function ListingDetailScreen() {
                 <Image source={{ uri: listing.seller.profilePhoto }} style={styles.sellerAvatar} />
               ) : (
                 <LinearGradient
-                  colors={isDark ? ["#4A8C8A", "#B8896A"] : colors.gradient as unknown as string[]}
+                  colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.sellerAvatarPlaceholder}

@@ -75,10 +75,12 @@ export const getHealthCheckQueryOptions = <
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof healthCheck>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
@@ -110,10 +112,12 @@ export function useHealthCheck<
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof healthCheck>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -487,10 +491,12 @@ export const getGetMyProfileQueryOptions = <
   TData = Awaited<ReturnType<typeof getMyProfile>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getMyProfile>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
@@ -522,10 +528,12 @@ export function useGetMyProfile<
   TData = Awaited<ReturnType<typeof getMyProfile>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getMyProfile>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -652,10 +660,12 @@ export const getGetUserByIdQueryOptions = <
 >(
   id: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getUserById>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -695,10 +705,12 @@ export function useGetUserById<
 >(
   id: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getUserById>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -736,10 +748,12 @@ export const getGetCategoriesQueryOptions = <
   TData = Awaited<ReturnType<typeof getCategories>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getCategories>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
@@ -771,10 +785,12 @@ export function useGetCategories<
   TData = Awaited<ReturnType<typeof getCategories>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getCategories>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -826,10 +842,12 @@ export const getGetListingsQueryOptions = <
 >(
   params?: GetListingsParams,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getListings>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -864,10 +882,12 @@ export function useGetListings<
 >(
   params?: GetListingsParams,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getListings>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -994,10 +1014,12 @@ export const getGetListingByIdQueryOptions = <
 >(
   id: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getListingById>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -1037,10 +1059,12 @@ export function useGetListingById<
 >(
   id: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getListingById>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -1422,10 +1446,12 @@ export const getGetSavedListingsQueryOptions = <
   TData = Awaited<ReturnType<typeof getSavedListings>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getSavedListings>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
@@ -1457,10 +1483,12 @@ export function useGetSavedListings<
   TData = Awaited<ReturnType<typeof getSavedListings>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getSavedListings>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -1665,10 +1693,12 @@ export const getGetConversationsQueryOptions = <
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getConversations>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }) => {
@@ -1700,10 +1730,12 @@ export function useGetConversations<
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(options?: {
-  query?: UseQueryOptions<
+  query?: Partial<
+    UseQueryOptions<
     Awaited<ReturnType<typeof getConversations>>,
     TError,
     TData
+    >
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -1743,10 +1775,12 @@ export const getGetMessagesQueryOptions = <
 >(
   conversationId: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getMessages>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
@@ -1787,10 +1821,12 @@ export function useGetMessages<
 >(
   conversationId: number,
   options?: {
-    query?: UseQueryOptions<
+    query?: Partial<
+      UseQueryOptions<
       Awaited<ReturnType<typeof getMessages>>,
       TError,
       TData
+      >
     >;
     request?: SecondParameter<typeof customFetch>;
   },
