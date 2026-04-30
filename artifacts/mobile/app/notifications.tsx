@@ -219,12 +219,21 @@ export default function NotificationsScreen() {
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [snackbar, setSnackbar] = useState<
-    | { categoryLabel: string; category: string }
+    | {
+        categoryLabel: string;
+        category: string;
+        pushToken: string;
+        undoing?: boolean;
+      }
     | null
   >(null);
   const snackbarTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showSnackbar = (next: { categoryLabel: string; category: string }) => {
+  const showSnackbar = (next: {
+    categoryLabel: string;
+    category: string;
+    pushToken: string;
+  }) => {
     if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
     setSnackbar(next);
     snackbarTimer.current = setTimeout(() => {
@@ -337,11 +346,35 @@ export default function NotificationsScreen() {
       showSnackbar({
         categoryLabel: CATEGORY_LABEL[category] ?? category,
         category,
+        pushToken,
       });
     } catch {
       Alert.alert(
         "Couldn't mute",
         "We couldn't update your notification preferences. Please try again.",
+      );
+    }
+  };
+
+  const undoMute = async (category: string, pushToken: string) => {
+    setSnackbar((prev) => (prev ? { ...prev, undoing: true } : prev));
+    try {
+      await updatePreference.mutateAsync({
+        data: { pushToken, category, enabled: true },
+      });
+      queryClient.invalidateQueries({
+        queryKey: getGetNotificationPreferencesQueryKey({ pushToken }),
+      });
+      if (snackbarTimer.current) {
+        clearTimeout(snackbarTimer.current);
+        snackbarTimer.current = null;
+      }
+      setSnackbar(null);
+    } catch {
+      setSnackbar((prev) => (prev ? { ...prev, undoing: false } : prev));
+      Alert.alert(
+        "Couldn't undo",
+        "We couldn't turn these notifications back on. Please try again from notification settings.",
       );
     }
   };
@@ -509,6 +542,23 @@ export default function NotificationsScreen() {
           </Text>
           <Pressable
             onPress={() => {
+              if (snackbar.undoing) return;
+              undoMute(snackbar.category, snackbar.pushToken);
+            }}
+            hitSlop={10}
+            disabled={snackbar.undoing}
+            style={styles.snackbarLinkBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Undo muting ${snackbar.categoryLabel} notifications`}
+          >
+            {snackbar.undoing ? (
+              <ActivityIndicator size="small" color="#F49B4D" />
+            ) : (
+              <Text style={styles.snackbarLink}>Undo</Text>
+            )}
+          </Pressable>
+          <Pressable
+            onPress={() => {
               const category = snackbar.category;
               if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
               setSnackbar(null);
@@ -517,7 +567,7 @@ export default function NotificationsScreen() {
             hitSlop={10}
             style={styles.snackbarLinkBtn}
           >
-            <Text style={styles.snackbarLink}>Settings</Text>
+            <Text style={styles.snackbarSecondaryLink}>Settings</Text>
           </Pressable>
         </View>
       )}
@@ -726,5 +776,11 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     color: "#F49B4D",
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
+  },
+  snackbarSecondaryLink: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    opacity: 0.85,
   },
 });
