@@ -2,6 +2,7 @@ import app from "./app";
 import { seedCategories } from "./seed-categories";
 import { startNotificationScheduler } from "./notification-scheduler";
 import { backfillAllSellerRatings } from "./lib/seller-rating";
+import { setupRealtime } from "./lib/realtime";
 
 const rawPort = process.env["PORT"];
 
@@ -28,10 +29,12 @@ async function start() {
     console.error("Seller rating backfill failed at startup:", err);
   }
 
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
     startNotificationScheduler();
   });
+
+  setupRealtime(server);
 }
 
 start().catch((err) => {

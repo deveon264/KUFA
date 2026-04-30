@@ -176,7 +176,10 @@ export default function ChatScreen() {
   const { data: fetchedMessages = [], isLoading: loading, isSuccess: messagesLoaded } = useGetMessages(convId ?? 0, {
     query: {
       enabled: !!convId && !!token,
-      refetchInterval: 5000,
+      // Realtime updates arrive via the WebSocket channel in
+      // `RealtimeContext`. This long interval is just a safety-net so the
+      // chat eventually self-heals if the socket is missed entirely.
+      refetchInterval: 60000,
     },
   });
 

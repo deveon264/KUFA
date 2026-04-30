@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
 import { eq, and, or, desc, lt, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+import { publishToUser, publishToUsers } from "../lib/realtime";
 
 const fileUpload = multer({
   storage: multer.memoryStorage(),
@@ -11,6 +12,35 @@ const fileUpload = multer({
 });
 
 const router: IRouter = Router();
+
+async function broadcastNewMessage(
+  conversationId: number,
+  senderId: number,
+  messageId: number,
+) {
+  try {
+    const [conv] = await db
+      .select()
+      .from(conversationsTable)
+      .where(eq(conversationsTable.id, conversationId))
+      .limit(1);
+    if (!conv) return;
+    const receiverId = conv.buyerId === senderId ? conv.sellerId : conv.buyerId;
+    publishToUser(receiverId, {
+      type: "message:new",
+      conversationId,
+      senderId,
+      receiverId,
+      messageId,
+    });
+    publishToUsers([conv.buyerId, conv.sellerId], {
+      type: "conversation:updated",
+      conversationId,
+    });
+  } catch (err) {
+    console.error("[messages] broadcast failed:", err);
+  }
+}
 
 router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, res) => {
   try {
@@ -431,6 +461,8 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       replyTo,
       createdAt: message.createdAt.toISOString(),
     });
+
+    void broadcastNewMessage(message.conversationId, message.senderId, message.id);
   } catch (error) {
     console.error("Send message error:", error);
     res.status(500).json({ error: "Failed to send message" });
@@ -535,6 +567,8 @@ router.post(
         replyTo: null,
         createdAt: message.createdAt.toISOString(),
       });
+
+      void broadcastNewMessage(message.conversationId, message.senderId, message.id);
     } catch (error) {
       console.error("Send video error:", error);
       res.status(500).json({ error: "Failed to send video" });
@@ -641,6 +675,8 @@ router.post(
         replyTo: null,
         createdAt: message.createdAt.toISOString(),
       });
+
+      void broadcastNewMessage(message.conversationId, message.senderId, message.id);
     } catch (error) {
       console.error("Send file error:", error);
       res.status(500).json({ error: "Failed to send file" });

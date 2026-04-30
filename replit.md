@@ -73,14 +73,14 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
     - **Home:** Sticky gradient header, category grid, location-based sorting, featured carousel, main listings.
     - **Search:** Full-text search, sort chips, filter modal.
     - **Saved:** Grid of saved listings.
-    - **Messages:** Conversation list with unread badges, swipe-right-to-pin, swipe-left-to-delete (soft-delete with 60-day retention), deleted chats screen with info banner. Tab-bar Messages icon uses generated `useGetUnreadCount` React Query hook (30s refetch + AppState focus refetch). Conversation rows clear their unread badge optimistically on tap (also decrements the cached unread total). Chat screen invalidates unread-count + conversations cache once after first load and again on blur, so badges clear instantly when leaving a chat. Pinned chats sort to top.
+    - **Messages:** Conversation list with unread badges, swipe-right-to-pin, swipe-left-to-delete (soft-delete with 60-day retention), deleted chats screen with info banner. Tab-bar Messages icon uses generated `useGetUnreadCount` React Query hook (60s refetch fallback + AppState focus refetch). Conversation rows clear their unread badge optimistically on tap (also decrements the cached unread total). Chat screen invalidates unread-count + conversations cache once after first load and again on blur, so badges clear instantly when leaving a chat. Pinned chats sort to top.
     - **Profile:** User stats, menu items, authentication prompt for guests.
     - **Settings:** Email change, account deletion.
     - **Listing Detail:** Image slider, seller info, owner edit options.
     - **Edit Listing:** Pre-filled form for updating owned listings.
     - **Auth:** Login/Register modal, 3-step Forgot Password.
     - **Post:** Create listing with image picker, category/condition selection.
-    - **Chat:** Inverted message list, real-time polling, send/receive text, image/file/location/video (15s camera-only) sharing.
+    - **Chat:** Inverted message list, send/receive text, image/file/location/video (15s camera-only) sharing. Live updates arrive over a WebSocket channel (`/api/messages/ws`) wired up in `RealtimeProvider` (`artifacts/mobile/context/RealtimeContext.tsx`), which invalidates the relevant React Query keys on each `message:new` / `conversation:updated` event. The 60s `refetchInterval` is a fallback only.
     - **Seller Profile:** Seller information and their listings.
 
 **System Design Choices:**

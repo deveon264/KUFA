@@ -15,7 +15,10 @@ function MessageIcon({ color, size }: { color: string; size: number }) {
   const { data, refetch } = useGetUnreadCount({
     query: {
       enabled: !!token,
-      refetchInterval: 30000,
+      // Realtime updates arrive via the WebSocket channel in
+      // `RealtimeContext`. Polling stays as a 60s fallback in case the
+      // socket misses an event.
+      refetchInterval: 60000,
       refetchOnWindowFocus: true,
       staleTime: 0,
     },
