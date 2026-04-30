@@ -19,14 +19,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useGetListingById, useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
+import { useGetListingById, useSaveListing, useUnsaveListing, useDeleteListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { CONDITION_LABELS } from "@/constants/categories";
-import { API_BASE } from "@/constants/api";
 
 const { width } = Dimensions.get("window");
 
@@ -143,7 +142,8 @@ export default function ListingDetailScreen() {
     }
   }, [images]);
 
-  const [deleting, setDeleting] = useState(false);
+  const deleteListingMutation = useDeleteListing();
+  const deleting = deleteListingMutation.isPending;
 
   const handleDelete = () => {
     Alert.alert(
@@ -155,23 +155,16 @@ export default function ListingDetailScreen() {
           text: "Delete",
           style: "destructive",
           onPress: async () => {
-            setDeleting(true);
             try {
-              const res = await fetch(`${API_BASE}/listings/${listingId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (res.ok) {
-                queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
-                router.back();
-              } else {
-                const data = await res.json();
-                Alert.alert("Error", data.error || "Failed to delete listing");
-              }
-            } catch {
-              Alert.alert("Error", "Something went wrong. Please try again.");
-            } finally {
-              setDeleting(false);
+              await deleteListingMutation.mutateAsync({ id: listingId });
+              queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
+              router.back();
+            } catch (err: any) {
+              const message =
+                err?.data?.error ||
+                err?.message ||
+                "Failed to delete listing";
+              Alert.alert("Error", message);
             }
           },
         },

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import {
   StyleSheet,
   Text,
@@ -13,20 +13,14 @@ import { Feather, Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { useGetUserById, useGetListings } from "@workspace/api-client-react";
+import { useGetUserById, useGetListings, useGetSellerReviews } from "@workspace/api-client-react";
+import type { SellerReview } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { ListingCard } from "@/components/ListingCard";
-import { API_BASE } from "@/constants/api";
 
-interface Review {
-  id: number;
-  rating: number;
-  comment: string | null;
-  createdAt: string;
-  reviewer: { id: number; name: string; profilePhoto: string | null };
-}
+type Review = SellerReview;
 
 function StarRow({ rating }: { rating: number }) {
   const colors = useColors();
@@ -108,18 +102,11 @@ export default function SellerScreen() {
     { query: { enabled: sellerId > 0 } },
   );
 
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(false);
-
-  useEffect(() => {
-    if (sellerId <= 0) return;
-    setReviewsLoading(true);
-    fetch(`${API_BASE}/reviews/seller/${sellerId}`)
-      .then((r) => r.json())
-      .then((data) => setReviews(data.reviews || []))
-      .catch(() => {})
-      .finally(() => setReviewsLoading(false));
-  }, [sellerId]);
+  const { data: reviewsData, isLoading: reviewsLoading } = useGetSellerReviews(
+    sellerId,
+    { query: { enabled: sellerId > 0 } },
+  );
+  const reviews: Review[] = reviewsData?.reviews ?? [];
 
   const listings = listingsData?.listings ?? [];
   const loading = sellerLoading || listingsLoading;

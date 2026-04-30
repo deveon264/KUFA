@@ -15,13 +15,12 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { useGetListings } from "@workspace/api-client-react";
+import { useGetListings, useDeleteListing } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/constants/api";
 
 const PRICE_TYPE_LABELS: Record<string, string> = {
   per_hour: "/hr",
@@ -77,6 +76,8 @@ export default function MyListingsScreen() {
     return `N$${price.toLocaleString()}${suffix}`;
   };
 
+  const deleteListingMutation = useDeleteListing();
+
   const handleDelete = useCallback((listing: ListingItem) => {
     Alert.alert(
       "Delete Listing",
@@ -89,11 +90,7 @@ export default function MyListingsScreen() {
           onPress: async () => {
             setLoadingId(listing.id);
             try {
-              const res = await fetch(`${API_BASE}/listings/${listing.id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (!res.ok) throw new Error("Failed");
+              await deleteListingMutation.mutateAsync({ id: listing.id });
               queryClient.setQueriesData({ queryKey: ["/api/listings"] }, (old: any) => {
                 if (!old?.listings) return old;
                 return { ...old, listings: old.listings.filter((l: any) => l.id !== listing.id) };
@@ -108,7 +105,7 @@ export default function MyListingsScreen() {
         },
       ]
     );
-  }, [token, queryClient, refetch]);
+  }, [deleteListingMutation, queryClient, refetch]);
 
   const renderItem = ({ item }: { item: ListingItem }) => {
     const isLoading = loadingId === item.id;

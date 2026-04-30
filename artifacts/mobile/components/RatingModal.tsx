@@ -12,10 +12,10 @@ import {
   Platform,
 } from "react-native";
 import { Feather, Ionicons } from "@expo/vector-icons";
+import { useCreateReview } from "@workspace/api-client-react";
+
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
-import { useAuth } from "@/context/AuthContext";
 
 interface RatingModalProps {
   visible: boolean;
@@ -28,11 +28,11 @@ interface RatingModalProps {
 export function RatingModal({ visible, onClose, onSubmitted, conversationId, sellerName }: RatingModalProps) {
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const { token } = useAuth();
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
-  const [loading, setLoading] = useState(false);
+  const createReviewMutation = useCreateReview();
+  const loading = createReviewMutation.isPending;
 
   const activeRating = hoveredRating || rating;
 
@@ -43,25 +43,16 @@ export function RatingModal({ visible, onClose, onSubmitted, conversationId, sel
       Alert.alert("Rating required", "Please select a star rating before submitting");
       return;
     }
-    setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/reviews`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ conversationId, rating, comment: comment.trim() || null }),
+      await createReviewMutation.mutateAsync({
+        data: { conversationId, rating, comment: comment.trim() || null },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit review");
       onSubmitted();
       setRating(0);
       setComment("");
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to submit review");
-    } finally {
-      setLoading(false);
+      const message = e?.data?.error || e?.message || "Failed to submit review";
+      Alert.alert("Error", message);
     }
   };
 

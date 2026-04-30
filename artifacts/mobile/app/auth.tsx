@@ -16,11 +16,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { useForgotPassword, useResetPassword } from "@workspace/api-client-react";
+
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { NAMIBIAN_CITIES } from "@/constants/categories";
-import { API_BASE } from "@/constants/api";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 
@@ -54,6 +55,9 @@ export default function AuthScreen() {
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  const forgotPasswordMutation = useForgotPassword();
+  const resetPasswordMutation = useResetPassword();
 
   const handleSubmit = async () => {
     setError("");
@@ -96,21 +100,14 @@ export default function AuthScreen() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+      const data = await forgotPasswordMutation.mutateAsync({
+        data: { email: email.trim() },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to request reset code");
-        return;
-      }
       setResetEmail(email.trim());
       setResetCode(data.code ?? "");
       setMode("reset");
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (e: any) {
+      setError(e?.data?.error || e?.message || "Failed to request reset code");
     } finally {
       setLoading(false);
     }
@@ -128,21 +125,18 @@ export default function AuthScreen() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/auth/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: resetEmail, code: resetCodeInput.trim(), newPassword }),
+      await resetPasswordMutation.mutateAsync({
+        data: {
+          email: resetEmail,
+          code: resetCodeInput.trim(),
+          newPassword,
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Reset failed");
-        return;
-      }
       Alert.alert("Password Reset", "Your password has been reset successfully. Please sign in.", [
         { text: "Sign In", onPress: () => { setMode("login"); setEmail(resetEmail); setPassword(""); setResetCodeInput(""); setNewPassword(""); setResetCode(""); } },
       ]);
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (e: any) {
+      setError(e?.data?.error || e?.message || "Reset failed");
     } finally {
       setLoading(false);
     }

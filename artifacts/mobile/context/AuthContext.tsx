@@ -1,25 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_BASE } from "@/constants/api";
+import {
+  login as apiLogin,
+  register as apiRegister,
+  getMyProfile,
+} from "@workspace/api-client-react";
+import type { User } from "@workspace/api-client-react";
 import {
   PUSH_TOKEN_STORAGE_KEY,
   unregisterPushTokenWithServer,
 } from "@/lib/pushNotifications";
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  phone: string;
-  city?: string | null;
-  profilePhoto?: string | null;
-  isVerified: boolean;
-  rating?: number | null;
-  reviewCount?: number;
-  listingsCount: number;
-  savedCount: number;
-  createdAt: string;
-}
 
 interface AuthContextType {
   user: User | null;
@@ -33,30 +23,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
-
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  const text = await res.text();
-  let data: unknown;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!res.ok) {
-    const errMsg = (data && typeof data === "object" && "error" in data)
-      ? (data as { error: string }).error
-      : `Request failed (${res.status})`;
-    throw new Error(errMsg);
-  }
-  return data as T;
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -87,10 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogin = useCallback(async (email: string, password: string) => {
-    const data = await apiFetch<{ token: string; user: User }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
+    const data = await apiLogin({ email, password });
     await AsyncStorage.setItem("kufa_token", data.token);
     await AsyncStorage.setItem("kufa_user", JSON.stringify(data.user));
     setToken(data.token);
@@ -98,10 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const handleRegister = useCallback(async (regData: { name: string; email: string; password: string; phone: string; city?: string }) => {
-    const data = await apiFetch<{ token: string; user: User }>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(regData),
-    });
+    const data = await apiRegister(regData);
     await AsyncStorage.setItem("kufa_token", data.token);
     await AsyncStorage.setItem("kufa_user", JSON.stringify(data.user));
     setToken(data.token);
@@ -131,9 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!token) return;
     try {
-      const data = await apiFetch<User>("/users/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const data = await getMyProfile();
       updateUser(data);
     } catch (e) {
       console.error("Failed to refresh profile:", e);

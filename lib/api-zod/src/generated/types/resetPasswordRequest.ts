@@ -8,4 +8,7 @@
 
 export interface ResetPasswordRequest {
   email: string;
+  code: string;
+  /** @minLength 6 */
+  newPassword: string;
 }

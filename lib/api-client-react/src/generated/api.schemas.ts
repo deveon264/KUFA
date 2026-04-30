@@ -59,8 +59,49 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+/**
+ * When the email matches an account, `code` is the freshly generated
+6-digit reset code. When no account matches the email, `code` is
+omitted and only `message` is returned (so the client cannot probe
+which addresses are registered).
+
+ */
+export interface ForgotPasswordResponse {
+  code?: string;
+  message: string;
+}
+
 export interface ResetPasswordRequest {
   email: string;
+  code: string;
+  /** @minLength 6 */
+  newPassword: string;
+}
+
+export interface UpdateEmailRequest {
+  email: string;
+  /** Current account password, for confirmation */
+  password: string;
+}
+
+export interface UpdatePasswordRequest {
+  currentPassword: string;
+  /** @minLength 6 */
+  newPassword: string;
+}
+
+export interface DeleteAccountRequest {
+  /** Current account password, for confirmation */
+  password: string;
+}
+
+export interface DeleteAccountResponse {
+  message: string;
+  deletedAt: string;
 }
 
 export interface User {
@@ -74,6 +115,8 @@ export interface User {
   rating?: number | null;
   reviewCount: number;
   listingsCount: number;
+  /** Number of listings the current user has saved (only populated for the authenticated user) */
+  savedCount?: number;
   createdAt: string;
 }
 
@@ -310,6 +353,73 @@ export interface SendFileMessageBody {
 export interface ReviewEligibilityResponse {
   canReview: boolean;
   alreadyReviewed: boolean;
+}
+
+/**
+ * Free-form payload (e.g. deep-link hints) attached to the notification.
+ */
+export type AppNotificationMetadata = { [key: string]: unknown } | null;
+
+/**
+ * An in-app notification surfaced to the recipient
+ */
+export interface AppNotification {
+  id: number;
+  userId: number;
+  /** Notification category, e.g. `system`, `message:new`, `rating`, `safety`. */
+  type: string;
+  title: string;
+  body: string;
+  isRead: boolean;
+  /** Free-form payload (e.g. deep-link hints) attached to the notification. */
+  metadata?: AppNotificationMetadata;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+}
+
+export interface NotificationsUnreadCountResponse {
+  unreadCount: number;
+}
+
+export interface CreateReviewRequest {
+  conversationId: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  rating: number;
+  comment?: string | null;
+}
+
+export interface ReviewerSummary {
+  id: number;
+  name: string;
+  profilePhoto?: string | null;
+}
+
+export interface CreatedReview {
+  id: number;
+  rating: number;
+  comment?: string | null;
+  createdAt: string;
+  reviewer: ReviewerSummary;
+}
+
+export interface SellerReview {
+  id: number;
+  rating: number;
+  comment?: string | null;
+  createdAt: string;
+  listingId?: number | null;
+  reviewer: ReviewerSummary;
+}
+
+export interface SellerReviewsResponse {
+  reviews: SellerReview[];
+  count: number;
 }
 
 export type GetListingsParams = {

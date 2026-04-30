@@ -17,5 +17,7 @@ export interface User {
   rating?: number | null;
   reviewCount: number;
   listingsCount: number;
+  /** Number of listings the current user has saved (only populated for the authenticated user) */
+  savedCount?: number;
   createdAt: Date;
 }

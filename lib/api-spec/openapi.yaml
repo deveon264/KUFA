@@ -27,6 +27,8 @@ tags:
     description: Reviews
   - name: push-tokens
     description: Mobile push notification tokens
+  - name: notifications
+    description: In-app notifications
 
 paths:
   /healthz:
@@ -92,11 +94,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [auth]
+      summary: Request a password reset code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Reset code generated (or generic confirmation if account does not exist)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+
   /auth/reset-password:
     post:
       operationId: resetPassword
       tags: [auth]
-      summary: Request password reset
+      summary: Reset a password using a code from forgot-password
       requestBody:
         required: true
         content:
@@ -105,11 +126,17 @@ paths:
               $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
         "200":
-          description: Reset link sent
+          description: Password reset successful
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Invalid or expired reset code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /auth/logout:
     post:
@@ -159,6 +186,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+
+  /users/email:
+    put:
+      operationId: updateMyEmail
+      tags: [users]
+      summary: Change current user's email address
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmailRequest"
+      responses:
+        "200":
+          description: Email updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Incorrect password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/password:
+    put:
+      operationId: updateMyPassword
+      tags: [users]
+      summary: Change current user's password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePasswordRequest"
+      responses:
+        "200":
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Current password is incorrect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/delete-account:
+    post:
+      operationId: deleteMyAccount
+      tags: [users]
+      summary: Initiate account deletion (90-day soft delete)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "200":
+          description: Account deletion initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteAccountResponse"
+        "401":
+          description: Incorrect password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/cancel-deletion:
+    post:
+      operationId: cancelAccountDeletion
+      tags: [users]
+      summary: Cancel a pending account deletion
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Deletion cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
 
   /users/{id}:
     get:
@@ -868,6 +991,118 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: Get current user's most recent notifications
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsResponse"
+
+  /notifications/unread-count:
+    get:
+      operationId: getNotificationsUnreadCount
+      tags: [notifications]
+      summary: Get count of unread notifications for the current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Unread notifications count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsUnreadCountResponse"
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a single notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications for the current user as read
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All notifications marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /reviews:
+    post:
+      operationId: createReview
+      tags: [reviews]
+      summary: Submit a review of a seller after a conversation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: Review created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedReview"
+        "409":
+          description: Already reviewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reviews/seller/{id}:
+    get:
+      operationId: getSellerReviews
+      tags: [reviews]
+      summary: Get all reviews for a seller
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Seller reviews
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerReviewsResponse"
+
   /reports:
     post:
       operationId: createReport
@@ -992,7 +1227,7 @@ components:
         - email
         - password
 
-    ResetPasswordRequest:
+    ForgotPasswordRequest:
       type: object
       properties:
         email:
@@ -1000,6 +1235,83 @@ components:
           format: email
       required:
         - email
+
+    ForgotPasswordResponse:
+      type: object
+      description: |
+        When the email matches an account, `code` is the freshly generated
+        6-digit reset code. When no account matches the email, `code` is
+        omitted and only `message` is returned (so the client cannot probe
+        which addresses are registered).
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+        - message
+
+    ResetPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+        newPassword:
+          type: string
+          minLength: 6
+      required:
+        - email
+        - code
+        - newPassword
+
+    UpdateEmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          description: Current account password, for confirmation
+      required:
+        - email
+        - password
+
+    UpdatePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 6
+      required:
+        - currentPassword
+        - newPassword
+
+    DeleteAccountRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          description: Current account password, for confirmation
+      required:
+        - password
+
+    DeleteAccountResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        deletedAt:
+          type: string
+          format: date-time
+      required:
+        - message
+        - deletedAt
 
     AuthResponse:
       type: object
@@ -1037,6 +1349,9 @@ components:
           type: integer
         listingsCount:
           type: integer
+        savedCount:
+          type: integer
+          description: Number of listings the current user has saved (only populated for the authenticated user)
         createdAt:
           type: string
           format: date-time
@@ -1502,3 +1817,143 @@ components:
       required:
         - canReview
         - alreadyReviewed
+
+    AppNotification:
+      type: object
+      description: An in-app notification surfaced to the recipient
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+          description: Notification category, e.g. `system`, `message:new`, `rating`, `safety`.
+        title:
+          type: string
+        body:
+          type: string
+        isRead:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: Free-form payload (e.g. deep-link hints) attached to the notification.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - type
+        - title
+        - body
+        - isRead
+        - createdAt
+
+    NotificationsResponse:
+      type: object
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppNotification"
+      required:
+        - notifications
+
+    NotificationsUnreadCountResponse:
+      type: object
+      properties:
+        unreadCount:
+          type: integer
+      required:
+        - unreadCount
+
+    CreateReviewRequest:
+      type: object
+      properties:
+        conversationId:
+          type: integer
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          nullable: true
+      required:
+        - conversationId
+        - rating
+
+    ReviewerSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        profilePhoto:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+
+    CreatedReview:
+      type: object
+      properties:
+        id:
+          type: integer
+        rating:
+          type: number
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        reviewer:
+          $ref: "#/components/schemas/ReviewerSummary"
+      required:
+        - id
+        - rating
+        - createdAt
+        - reviewer
+
+    SellerReview:
+      type: object
+      properties:
+        id:
+          type: integer
+        rating:
+          type: number
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        listingId:
+          type: integer
+          nullable: true
+        reviewer:
+          $ref: "#/components/schemas/ReviewerSummary"
+      required:
+        - id
+        - rating
+        - createdAt
+        - reviewer
+
+    SellerReviewsResponse:
+      type: object
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/SellerReview"
+        count:
+          type: integer
+      required:
+        - reviews
+        - count

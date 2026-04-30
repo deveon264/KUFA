@@ -48,15 +48,41 @@ export const LoginResponse = zod.object({
     rating: zod.number().nullish(),
     reviewCount: zod.number(),
     listingsCount: zod.number(),
+    savedCount: zod
+      .number()
+      .optional()
+      .describe(
+        "Number of listings the current user has saved (only populated for the authenticated user)",
+      ),
     createdAt: zod.date(),
   }),
 });
 
 /**
- * @summary Request password reset
+ * @summary Request a password reset code
  */
+export const ForgotPasswordBody = zod.object({
+  email: zod.string().email(),
+});
+
+export const ForgotPasswordResponse = zod
+  .object({
+    code: zod.string().optional(),
+    message: zod.string(),
+  })
+  .describe(
+    "When the email matches an account, `code` is the freshly generated\n6-digit reset code. When no account matches the email, `code` is\nomitted and only `message` is returned (so the client cannot probe\nwhich addresses are registered).\n",
+  );
+
+/**
+ * @summary Reset a password using a code from forgot-password
+ */
+export const resetPasswordBodyNewPasswordMin = 6;
+
 export const ResetPasswordBody = zod.object({
   email: zod.string().email(),
+  code: zod.string(),
+  newPassword: zod.string().min(resetPasswordBodyNewPasswordMin),
 });
 
 export const ResetPasswordResponse = zod.object({
@@ -84,6 +110,12 @@ export const GetMyProfileResponse = zod.object({
   rating: zod.number().nullish(),
   reviewCount: zod.number(),
   listingsCount: zod.number(),
+  savedCount: zod
+    .number()
+    .optional()
+    .describe(
+      "Number of listings the current user has saved (only populated for the authenticated user)",
+    ),
   createdAt: zod.date(),
 });
 
@@ -108,7 +140,58 @@ export const UpdateMyProfileResponse = zod.object({
   rating: zod.number().nullish(),
   reviewCount: zod.number(),
   listingsCount: zod.number(),
+  savedCount: zod
+    .number()
+    .optional()
+    .describe(
+      "Number of listings the current user has saved (only populated for the authenticated user)",
+    ),
   createdAt: zod.date(),
+});
+
+/**
+ * @summary Change current user's email address
+ */
+export const UpdateMyEmailBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string().describe("Current account password, for confirmation"),
+});
+
+export const UpdateMyEmailResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Change current user's password
+ */
+export const updateMyPasswordBodyNewPasswordMin = 6;
+
+export const UpdateMyPasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod.string().min(updateMyPasswordBodyNewPasswordMin),
+});
+
+export const UpdateMyPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Initiate account deletion (90-day soft delete)
+ */
+export const DeleteMyAccountBody = zod.object({
+  password: zod.string().describe("Current account password, for confirmation"),
+});
+
+export const DeleteMyAccountResponse = zod.object({
+  message: zod.string(),
+  deletedAt: zod.date(),
+});
+
+/**
+ * @summary Cancel a pending account deletion
+ */
+export const CancelAccountDeletionResponse = zod.object({
+  message: zod.string(),
 });
 
 /**
@@ -629,6 +712,96 @@ export const UnregisterPushTokenBody = zod.object({
 
 export const UnregisterPushTokenResponse = zod.object({
   success: zod.boolean(),
+});
+
+/**
+ * @summary Get current user's most recent notifications
+ */
+export const GetNotificationsResponse = zod.object({
+  notifications: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        userId: zod.number(),
+        type: zod
+          .string()
+          .describe(
+            "Notification category, e.g. `system`, `message:new`, `rating`, `safety`.",
+          ),
+        title: zod.string(),
+        body: zod.string(),
+        isRead: zod.boolean(),
+        metadata: zod
+          .record(zod.string(), zod.unknown())
+          .nullish()
+          .describe(
+            "Free-form payload (e.g. deep-link hints) attached to the notification.",
+          ),
+        createdAt: zod.date(),
+      })
+      .describe("An in-app notification surfaced to the recipient"),
+  ),
+});
+
+/**
+ * @summary Get count of unread notifications for the current user
+ */
+export const GetNotificationsUnreadCountResponse = zod.object({
+  unreadCount: zod.number(),
+});
+
+/**
+ * @summary Mark a single notification as read
+ */
+export const MarkNotificationReadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MarkNotificationReadResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Mark all notifications for the current user as read
+ */
+export const MarkAllNotificationsReadResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Submit a review of a seller after a conversation
+ */
+export const createReviewBodyRatingMax = 5;
+
+export const CreateReviewBody = zod.object({
+  conversationId: zod.number(),
+  rating: zod.number().min(1).max(createReviewBodyRatingMax),
+  comment: zod.string().nullish(),
+});
+
+/**
+ * @summary Get all reviews for a seller
+ */
+export const GetSellerReviewsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSellerReviewsResponse = zod.object({
+  reviews: zod.array(
+    zod.object({
+      id: zod.number(),
+      rating: zod.number(),
+      comment: zod.string().nullish(),
+      createdAt: zod.date(),
+      listingId: zod.number().nullish(),
+      reviewer: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        profilePhoto: zod.string().nullish(),
+      }),
+    }),
+  ),
+  count: zod.number(),
 });
 
 /**

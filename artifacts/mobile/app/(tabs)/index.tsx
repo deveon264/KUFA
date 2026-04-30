@@ -18,11 +18,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useGetCategories, useGetListings } from "@workspace/api-client-react";
+import { useGetCategories, useGetListings, useGetNotificationsUnreadCount } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
 import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
@@ -49,7 +48,13 @@ export default function HomeScreen() {
   const [locationSource, setLocationSource] = useState<"city" | "gps" | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<{ id: number; name: string } | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { data: unreadCountData } = useGetNotificationsUnreadCount({
+    query: {
+      enabled: !!token,
+      refetchInterval: 20_000,
+    },
+  });
+  const unreadCount = unreadCountData?.unreadCount ?? 0;
   const [cachedListings, setCachedListings] = useState<any[] | null>(null);
   const [cachedFeatured, setCachedFeatured] = useState<any[] | null>(null);
   const cacheLoaded = useRef(false);
@@ -252,23 +257,6 @@ export default function HomeScreen() {
 
   
 
-  useEffect(() => {
-    if (!token) return;
-    const fetchUnread = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/notifications/unread-count`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setUnreadCount(data.unreadCount || 0);
-        }
-      } catch {}
-    };
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 20000);
-    return () => clearInterval(interval);
-  }, [token]);
 
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);

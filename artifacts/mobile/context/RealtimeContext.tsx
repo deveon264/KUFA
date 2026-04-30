@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, AppStateStatus, Platform } from "react-native";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { AppState, AppStateStatus } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetMessagesQueryKey,
   getGetConversationsQueryKey,
@@ -10,7 +10,7 @@ import {
 import type { Conversation, Message } from "@workspace/api-client-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/constants/api";
+import { buildWsUrl } from "@/lib/wsUrl";
 
 type RealtimeStatus = "idle" | "connecting" | "open" | "closed";
 
@@ -35,22 +35,6 @@ const RECONNECT_MAX_MS = 30_000;
 const PING_INTERVAL_MS = 25_000;
 // If we haven't seen a typing:stop within this window, auto-clear the indicator.
 const TYPING_STALE_MS = 6_000;
-
-function buildWsUrl(token: string): string | null {
-  // API_BASE looks like https://<domain>/api or just /api on web.
-  // We want ws(s)://<host>/api/messages/ws?token=...
-  let httpUrl: string;
-  if (API_BASE.startsWith("http")) {
-    httpUrl = `${API_BASE}/messages/ws`;
-  } else if (Platform.OS === "web" && typeof window !== "undefined") {
-    httpUrl = `${window.location.origin}${API_BASE}/messages/ws`;
-  } else {
-    return null;
-  }
-  const wsUrl = httpUrl.replace(/^http/, "ws");
-  const sep = wsUrl.includes("?") ? "&" : "?";
-  return `${wsUrl}${sep}token=${encodeURIComponent(token)}`;
-}
 
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();

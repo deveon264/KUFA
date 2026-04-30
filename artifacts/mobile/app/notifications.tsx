@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,21 +13,19 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetNotifications,
+  useMarkNotificationRead,
+  useMarkAllNotificationsRead,
+  getGetNotificationsQueryKey,
+  getGetNotificationsUnreadCountQueryKey,
+} from "@workspace/api-client-react";
+import type { AppNotification } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
-import { API_BASE } from "@/constants/api";
 import { useAuth } from "@/context/AuthContext";
-
-interface AppNotification {
-  id: number;
-  type: string;
-  title: string;
-  body: string;
-  isRead: boolean;
-  metadata: Record<string, any> | null;
-  createdAt: string;
-}
 
 const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#FFF8EC" },
@@ -115,44 +113,41 @@ export default function NotificationsScreen() {
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [markingAll, setMarkingAll] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+
+  const {
+    data: notificationsData,
+    isLoading: loading,
+    isRefetching: refreshing,
+    refetch,
+  } = useGetNotifications({ query: { enabled: !!token } });
+
+  const notifications = useMemo<AppNotification[]>(() => {
+    const items = notificationsData?.notifications ?? [];
+    return [...items].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [notificationsData]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
-  const sortNotifications = (items: AppNotification[]): AppNotification[] => {
-    return [...items].sort((a, b) => {
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-  };
-
-  const fetchNotifications = useCallback(async () => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/notifications`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setNotifications(sortNotifications(data.notifications || []));
-      }
-    } catch {}
-  }, [token]);
-
-  useEffect(() => {
-    setLoading(true);
-    fetchNotifications().finally(() => setLoading(false));
-  }, [fetchNotifications]);
+  const markReadMutation = useMarkNotificationRead();
+  const markAllReadMutation = useMarkAllNotificationsRead();
+  const markingAll = markAllReadMutation.isPending;
 
   const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchNotifications();
-    setRefreshing(false);
+    await refetch();
+  };
+
+  const invalidateNotifications = () => {
+    queryClient.invalidateQueries({ queryKey: getGetNotificationsQueryKey() });
+    queryClient.invalidateQueries({
+      queryKey: getGetNotificationsUnreadCountQueryKey(),
+    });
   };
 
   const handlePress = async (id: number) => {
@@ -160,29 +155,48 @@ export default function NotificationsScreen() {
 
     const notification = notifications.find((n) => n.id === id);
     if (notification && !notification.isRead) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      // Optimistic local update
+      queryClient.setQueryData<{ notifications: AppNotification[] }>(
+        getGetNotificationsQueryKey(),
+        (old) => {
+          if (!old?.notifications) return old;
+          return {
+            ...old,
+            notifications: old.notifications.map((n) =>
+              n.id === id ? { ...n, isRead: true } : n,
+            ),
+          };
+        },
       );
       try {
-        await fetch(`${API_BASE}/notifications/${id}/read`, {
-          method: "PATCH",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch {}
+        await markReadMutation.mutateAsync({ id });
+      } catch {
+        // rollback handled by refetch
+      } finally {
+        invalidateNotifications();
+      }
     }
   };
 
   const markAllRead = async () => {
     if (unreadCount === 0) return;
-    setMarkingAll(true);
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    queryClient.setQueryData<{ notifications: AppNotification[] }>(
+      getGetNotificationsQueryKey(),
+      (old) => {
+        if (!old?.notifications) return old;
+        return {
+          ...old,
+          notifications: old.notifications.map((n) => ({ ...n, isRead: true })),
+        };
+      },
+    );
     try {
-      await fetch(`${API_BASE}/notifications/read-all`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch {}
-    setMarkingAll(false);
+      await markAllReadMutation.mutateAsync();
+    } catch {
+      // rollback handled by refetch
+    } finally {
+      invalidateNotifications();
+    }
   };
 
   return (

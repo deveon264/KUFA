@@ -17,11 +17,16 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
+import {
+  useUpdateMyEmail,
+  useUpdateMyPassword,
+  useDeleteMyAccount,
+} from "@workspace/api-client-react";
+
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useNotificationPermission } from "@/context/NotificationPermissionContext";
-import { API_BASE } from "@/constants/api";
 
 function PasswordInput({
   value,
@@ -107,7 +112,7 @@ export default function SettingsScreen() {
   const colors = useColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user, token, logout, refreshProfile } = useAuth();
+  const { user, logout, refreshProfile } = useAuth();
   const {
     status: notifStatus,
     promptEnable: promptNotifEnable,
@@ -175,18 +180,21 @@ export default function SettingsScreen() {
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [newEmail, setNewEmail] = useState(user?.email || "");
   const [emailPassword, setEmailPassword] = useState("");
-  const [emailLoading, setEmailLoading] = useState(false);
+  const updateEmailMutation = useUpdateMyEmail();
+  const emailLoading = updateEmailMutation.isPending;
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordLoading, setPasswordLoading] = useState(false);
+  const updatePasswordMutation = useUpdateMyPassword();
+  const passwordLoading = updatePasswordMutation.isPending;
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const deleteAccountMutation = useDeleteMyAccount();
+  const deleteLoading = deleteAccountMutation.isPending;
 
   const handleChangeEmail = async () => {
     if (!newEmail.trim()) {
@@ -198,29 +206,16 @@ export default function SettingsScreen() {
       return;
     }
 
-    setEmailLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/users/email`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ email: newEmail.trim(), password: emailPassword }),
+      await updateEmailMutation.mutateAsync({
+        data: { email: newEmail.trim(), password: emailPassword },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        Alert.alert("Error", data.error || "Failed to update email");
-        return;
-      }
       Alert.alert("Success", "Your email has been updated");
       setShowEmailModal(false);
       setEmailPassword("");
       await refreshProfile();
-    } catch {
-      Alert.alert("Error", "Something went wrong. Please try again.");
-    } finally {
-      setEmailLoading(false);
+    } catch (e: any) {
+      Alert.alert("Error", e?.data?.error || e?.message || "Failed to update email");
     }
   };
 
@@ -238,30 +233,17 @@ export default function SettingsScreen() {
       return;
     }
 
-    setPasswordLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/users/password`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ currentPassword, newPassword }),
+      await updatePasswordMutation.mutateAsync({
+        data: { currentPassword, newPassword },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        Alert.alert("Error", data.error || "Failed to update password");
-        return;
-      }
       Alert.alert("Success", "Your password has been updated");
       setShowPasswordModal(false);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch {
-      Alert.alert("Error", "Something went wrong. Please try again.");
-    } finally {
-      setPasswordLoading(false);
+    } catch (e: any) {
+      Alert.alert("Error", e?.data?.error || e?.message || "Failed to update password");
     }
   };
 
@@ -275,21 +257,10 @@ export default function SettingsScreen() {
       return;
     }
 
-    setDeleteLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/users/delete-account`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ password: deletePassword }),
+      await deleteAccountMutation.mutateAsync({
+        data: { password: deletePassword },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        Alert.alert("Error", data.error || "Failed to delete account");
-        return;
-      }
       setShowDeleteConfirm(false);
       setShowDeleteModal(false);
       setDeletePassword("");
@@ -306,10 +277,8 @@ export default function SettingsScreen() {
           },
         ]
       );
-    } catch {
-      Alert.alert("Error", "Something went wrong. Please try again.");
-    } finally {
-      setDeleteLoading(false);
+    } catch (e: any) {
+      Alert.alert("Error", e?.data?.error || e?.message || "Failed to delete account");
     }
   };
 
