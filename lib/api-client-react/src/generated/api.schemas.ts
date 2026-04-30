@@ -494,6 +494,24 @@ export interface NotificationsUnreadCountResponse {
   unreadCount: number;
 }
 
+export interface MarkAllNotificationsReadResponse {
+  success: boolean;
+  /** Ids of notifications that this call transitioned from unread
+to read. Items the caller had already read are NOT included.
+The mobile undo affordance posts this list back to
+`/notifications/mark-unread`.
+ */
+  affectedIds: number[];
+}
+
+export interface MarkNotificationsUnreadRequest {
+  /**
+   * @minItems 1
+   * @maxItems 5000
+   */
+  ids: number[];
+}
+
 export interface CreateReviewRequest {
   conversationId: number;
   /**

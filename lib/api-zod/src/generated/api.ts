@@ -817,9 +817,39 @@ export const MarkNotificationReadResponse = zod.object({
 });
 
 /**
+ * Returns the ids that were actually transitioned from unread to
+read by this call (so the mobile "Undo Mark all read" snackbar
+can restore exactly that set, even items outside the current
+page of `GET /notifications`). Items already read are not
+included.
+
  * @summary Mark all notifications for the current user as read
  */
 export const MarkAllNotificationsReadResponse = zod.object({
+  success: zod.boolean(),
+  affectedIds: zod
+    .array(zod.number())
+    .describe(
+      "Ids of notifications that this call transitioned from unread\nto read. Items the caller had already read are NOT included.\nThe mobile undo affordance posts this list back to\n`\/notifications\/mark-unread`.\n",
+    ),
+});
+
+/**
+ * Bulk-restore the unread state on a set of notification ids the
+caller previously marked read. Used by the notifications screen's
+"Undo" affordance after a Mark all read tap. Ids that don't belong
+to the caller are silently ignored so a leaked id can never flip
+another user's read state.
+
+ * @summary Mark a specific list of notifications as unread
+ */
+export const markNotificationsUnreadBodyIdsMax = 5000;
+
+export const MarkNotificationsUnreadBody = zod.object({
+  ids: zod.array(zod.number()).min(1).max(markNotificationsUnreadBodyIdsMax),
+});
+
+export const MarkNotificationsUnreadResponse = zod.object({
   success: zod.boolean(),
 });
 

@@ -42,9 +42,11 @@ import type {
   ImageUploadResponse,
   Listing,
   LoginRequest,
+  MarkAllNotificationsReadResponse,
   MarkConversationReadRequest,
   MarkConversationReadResponse,
   MarkListingSoldBody,
+  MarkNotificationsUnreadRequest,
   Message,
   MessageResponse,
   NotificationPermissionStatsResponse,
@@ -4923,6 +4925,12 @@ export const useMarkNotificationRead = <
 };
 
 /**
+ * Returns the ids that were actually transitioned from unread to
+read by this call (so the mobile "Undo Mark all read" snackbar
+can restore exactly that set, even items outside the current
+page of `GET /notifications`). Items already read are not
+included.
+
  * @summary Mark all notifications for the current user as read
  */
 export const getMarkAllNotificationsReadUrl = () => {
@@ -4931,11 +4939,14 @@ export const getMarkAllNotificationsReadUrl = () => {
 
 export const markAllNotificationsRead = async (
   options?: RequestInit,
-): Promise<SuccessResponse> => {
-  return customFetch<SuccessResponse>(getMarkAllNotificationsReadUrl(), {
-    ...options,
-    method: "POST",
-  });
+): Promise<MarkAllNotificationsReadResponse> => {
+  return customFetch<MarkAllNotificationsReadResponse>(
+    getMarkAllNotificationsReadUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
 export const getMarkAllNotificationsReadMutationOptions = <
@@ -5005,6 +5016,105 @@ export const useMarkAllNotificationsRead = <
 > => {
   return useMutation(
     getMarkAllNotificationsReadMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * Bulk-restore the unread state on a set of notification ids the
+caller previously marked read. Used by the notifications screen's
+"Undo" affordance after a Mark all read tap. Ids that don't belong
+to the caller are silently ignored so a leaked id can never flip
+another user's read state.
+
+ * @summary Mark a specific list of notifications as unread
+ */
+export const getMarkNotificationsUnreadUrl = () => {
+  return `/api/notifications/mark-unread`;
+};
+
+export const markNotificationsUnread = async (
+  markNotificationsUnreadRequest: MarkNotificationsUnreadRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getMarkNotificationsUnreadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(markNotificationsUnreadRequest),
+  });
+};
+
+export const getMarkNotificationsUnreadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markNotificationsUnread>>,
+    TError,
+    { data: BodyType<MarkNotificationsUnreadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markNotificationsUnread>>,
+  TError,
+  { data: BodyType<MarkNotificationsUnreadRequest> },
+  TContext
+> => {
+  const mutationKey = ["markNotificationsUnread"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markNotificationsUnread>>,
+    { data: BodyType<MarkNotificationsUnreadRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return markNotificationsUnread(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkNotificationsUnreadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markNotificationsUnread>>
+>;
+export type MarkNotificationsUnreadMutationBody =
+  BodyType<MarkNotificationsUnreadRequest>;
+export type MarkNotificationsUnreadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a specific list of notifications as unread
+ */
+export const useMarkNotificationsUnread = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof markNotificationsUnread>>,
+      TError,
+      { data: BodyType<MarkNotificationsUnreadRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof markNotificationsUnread>>,
+  TError,
+  { data: BodyType<MarkNotificationsUnreadRequest> },
+  TContext
+> => {
+  return useMutation(
+    getMarkNotificationsUnreadMutationOptions(options),
     queryClient,
   );
 };

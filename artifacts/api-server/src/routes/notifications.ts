@@ -131,15 +131,85 @@ router.post("/notifications/read-all", authMiddleware, async (req: AuthRequest, 
   try {
     const userId = req.userId!;
 
-    await db
+    // Constrain the UPDATE to currently-unread rows so `RETURNING` gives
+    // back ONLY the ids this call actually transitioned. Items the user
+    // had already read are excluded — undoing this op must not flip
+    // them to unread, which would lie about the user's intent.
+    const transitioned = await db
       .update(notificationsTable)
       .set({ isRead: true })
-      .where(eq(notificationsTable.userId, userId));
+      .where(
+        and(
+          eq(notificationsTable.userId, userId),
+          eq(notificationsTable.isRead, false),
+        ),
+      )
+      .returning({ id: notificationsTable.id });
 
-    res.json({ success: true });
+    res.json({
+      success: true,
+      affectedIds: transitioned.map((row) => row.id),
+    });
   } catch (error) {
     console.error("Mark all read error:", error);
     res.status(500).json({ error: "Failed to mark all as read" });
+  }
+});
+
+// Bulk-restore unread state for a known set of notification ids. Used by
+// the mobile "Undo Mark all read" affordance. Scoping the update by
+// `userId` ensures a leaked id from another account can never flip that
+// account's read state. Ids that don't belong to the caller are silently
+// skipped — the caller already optimistically restored its own state, so
+// returning 200 keeps that state in place.
+router.post("/notifications/mark-unread", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const userId = req.userId!;
+    const rawIds = (req.body as { ids?: unknown } | undefined)?.ids;
+
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      res.status(400).json({ error: "ids must be a non-empty array" });
+      return;
+    }
+
+    // Coerce defensively — the spec types ids as integers, but the
+    // request body is unvalidated by Express. Drop anything that isn't
+    // a positive integer rather than letting the DB throw.
+    const ids = Array.from(
+      new Set(
+        rawIds
+          .map((v) => (typeof v === "number" ? v : Number(v)))
+          .filter((n) => Number.isInteger(n) && n > 0),
+      ),
+    );
+
+    if (ids.length === 0) {
+      res.status(400).json({ error: "ids must contain at least one positive integer" });
+      return;
+    }
+
+    // Cap the batch to match the spec's maxItems so a runaway client
+    // can't issue an unbounded UPDATE. Sized to fit a worst-case
+    // "Undo Mark all read" payload from `markAllNotificationsRead`.
+    if (ids.length > 5000) {
+      res.status(400).json({ error: "ids cannot contain more than 5000 entries" });
+      return;
+    }
+
+    await db
+      .update(notificationsTable)
+      .set({ isRead: false })
+      .where(
+        and(
+          eq(notificationsTable.userId, userId),
+          inArray(notificationsTable.id, ids),
+        ),
+      );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Mark notifications unread error:", error);
+    res.status(500).json({ error: "Failed to mark notifications as unread" });
   }
 });
 

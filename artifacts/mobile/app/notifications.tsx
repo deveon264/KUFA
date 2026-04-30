@@ -21,6 +21,7 @@ import {
   useGetNotifications,
   useMarkNotificationRead,
   useMarkAllNotificationsRead,
+  useMarkNotificationsUnread,
   useUpdateNotificationPreference,
   getGetNotificationsQueryKey,
   getGetNotificationsUnreadCountQueryKey,
@@ -205,22 +206,28 @@ export default function NotificationsScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [snackbar, setSnackbar] = useState<
+  // The snackbar serves two destructive actions on this screen — muting a
+  // category and marking every notification read. Modeling the state as a
+  // discriminated union keeps the per-action data (push token + category
+  // label vs. the list of ids to restore) statically typed and avoids a
+  // grab-bag of optional fields.
+  type SnackbarState =
     | {
+        kind: "mute";
         categoryLabel: string;
         category: string;
         pushToken: string;
         undoing?: boolean;
       }
-    | null
-  >(null);
+    | {
+        kind: "mark-all-read";
+        ids: number[];
+        undoing?: boolean;
+      };
+  const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
   const snackbarTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showSnackbar = (next: {
-    categoryLabel: string;
-    category: string;
-    pushToken: string;
-  }) => {
+  const showSnackbar = (next: SnackbarState) => {
     if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
     setSnackbar(next);
     snackbarTimer.current = setTimeout(() => {
@@ -255,6 +262,7 @@ export default function NotificationsScreen() {
   const markReadMutation = useMarkNotificationRead();
   const markAllReadMutation = useMarkAllNotificationsRead();
   const markingAll = markAllReadMutation.isPending;
+  const markUnreadMutation = useMarkNotificationsUnread();
   const updatePreference = useUpdateNotificationPreference();
 
   const onRefresh = async () => {
@@ -331,6 +339,7 @@ export default function NotificationsScreen() {
         queryKey: getGetNotificationPreferencesQueryKey({ pushToken }),
       });
       showSnackbar({
+        kind: "mute",
         categoryLabel: CATEGORY_LABEL[category] ?? category,
         category,
         pushToken,
@@ -344,7 +353,9 @@ export default function NotificationsScreen() {
   };
 
   const undoMute = async (category: string, pushToken: string) => {
-    setSnackbar((prev) => (prev ? { ...prev, undoing: true } : prev));
+    setSnackbar((prev) =>
+      prev && prev.kind === "mute" ? { ...prev, undoing: true } : prev,
+    );
     try {
       await updatePreference.mutateAsync({
         data: { pushToken, category, enabled: true },
@@ -358,10 +369,83 @@ export default function NotificationsScreen() {
       }
       setSnackbar(null);
     } catch {
-      setSnackbar((prev) => (prev ? { ...prev, undoing: false } : prev));
+      setSnackbar((prev) =>
+        prev && prev.kind === "mute" ? { ...prev, undoing: false } : prev,
+      );
       Alert.alert(
         "Couldn't undo",
         "We couldn't turn these notifications back on. Please try again from notification settings.",
+      );
+    }
+  };
+
+  // Restore unread state on the ids the most recent "Mark all read" tap
+  // flipped to read. We optimistically flip them back in the local cache
+  // first so the dot/badge re-appears instantly, then call the bulk
+  // endpoint. On failure we roll the local cache forward again (back to
+  // read) and surface a clear error so the user knows the undo didn't
+  // stick. Either way we re-fetch to converge on the server's truth.
+  const undoMarkAllRead = async (ids: number[]) => {
+    if (ids.length === 0) {
+      if (snackbarTimer.current) {
+        clearTimeout(snackbarTimer.current);
+        snackbarTimer.current = null;
+      }
+      setSnackbar(null);
+      return;
+    }
+    setSnackbar((prev) =>
+      prev && prev.kind === "mark-all-read" ? { ...prev, undoing: true } : prev,
+    );
+    const idSet = new Set(ids);
+    queryClient.setQueryData<{ notifications: AppNotification[] }>(
+      getGetNotificationsQueryKey(),
+      (old) => {
+        if (!old?.notifications) return old;
+        return {
+          ...old,
+          notifications: old.notifications.map((n) =>
+            idSet.has(n.id) ? { ...n, isRead: false } : n,
+          ),
+        };
+      },
+    );
+    try {
+      await markUnreadMutation.mutateAsync({
+        data: { ids },
+      });
+      // Re-fetch so the unread-count badge picks the restored state up.
+      invalidateNotifications();
+      if (snackbarTimer.current) {
+        clearTimeout(snackbarTimer.current);
+        snackbarTimer.current = null;
+      }
+      setSnackbar(null);
+    } catch {
+      // Roll the optimistic restore back: the server still sees these
+      // as read, so leaving the local cache as "unread" would lie to
+      // the user until the next refetch.
+      queryClient.setQueryData<{ notifications: AppNotification[] }>(
+        getGetNotificationsQueryKey(),
+        (old) => {
+          if (!old?.notifications) return old;
+          return {
+            ...old,
+            notifications: old.notifications.map((n) =>
+              idSet.has(n.id) ? { ...n, isRead: true } : n,
+            ),
+          };
+        },
+      );
+      invalidateNotifications();
+      setSnackbar((prev) =>
+        prev && prev.kind === "mark-all-read"
+          ? { ...prev, undoing: false }
+          : prev,
+      );
+      Alert.alert(
+        "Couldn't undo",
+        "We couldn't restore your unread notifications. Please try again.",
       );
     }
   };
@@ -424,6 +508,8 @@ export default function NotificationsScreen() {
 
   const markAllRead = async () => {
     if (unreadCount === 0) return;
+    // Optimistically flip every loaded row. The visible badge update
+    // can't wait for the network round-trip without feeling laggy.
     queryClient.setQueryData<{ notifications: AppNotification[] }>(
       getGetNotificationsQueryKey(),
       (old) => {
@@ -435,7 +521,21 @@ export default function NotificationsScreen() {
       },
     );
     try {
-      await markAllReadMutation.mutateAsync();
+      // Use the SERVER-returned affectedIds for the undo set (rather
+      // than snapshotting the locally-loaded notifications) because
+      // `GET /notifications` is capped at 50 rows while the server's
+      // `read-all` flips every unread row on the account. Snapshotting
+      // locally would silently miss anything outside that page.
+      const result = await markAllReadMutation.mutateAsync();
+      const affectedIds = result?.affectedIds ?? [];
+      // Only offer Undo if there's actually something to restore. If
+      // the request failed, we skip the snackbar entirely — the
+      // refetch in the `finally` block will resync the read state and
+      // a stale "Undo" would point at ids the server still considers
+      // unread.
+      if (affectedIds.length > 0) {
+        showSnackbar({ kind: "mark-all-read", ids: affectedIds });
+      }
     } catch {
       // rollback handled by refetch
     } finally {
@@ -526,7 +626,7 @@ export default function NotificationsScreen() {
         />
       )}
 
-      {snackbar && (
+      {snackbar && snackbar.kind === "mute" && (
         <View
           style={[
             styles.snackbar,
@@ -566,6 +666,40 @@ export default function NotificationsScreen() {
             style={styles.snackbarLinkBtn}
           >
             <Text style={styles.snackbarSecondaryLink}>Settings</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {snackbar && snackbar.kind === "mark-all-read" && (
+        <View
+          style={[
+            styles.snackbar,
+            { bottom: insets.bottom + 16 },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
+          <Feather name="check-circle" size={16} color={colors.white} />
+          <Text style={styles.snackbarText} numberOfLines={2}>
+            {snackbar.ids.length === 1
+              ? "Marked 1 notification as read"
+              : `Marked ${snackbar.ids.length} notifications as read`}
+          </Text>
+          <Pressable
+            onPress={() => {
+              if (snackbar.undoing) return;
+              undoMarkAllRead(snackbar.ids);
+            }}
+            hitSlop={10}
+            disabled={snackbar.undoing}
+            style={styles.snackbarLinkBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Undo mark all read"
+          >
+            {snackbar.undoing ? (
+              <ActivityIndicator size="small" color="#F49B4D" />
+            ) : (
+              <Text style={styles.snackbarLink}>Undo</Text>
+            )}
           </Pressable>
         </View>
       )}

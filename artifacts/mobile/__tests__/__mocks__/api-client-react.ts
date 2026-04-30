@@ -93,14 +93,48 @@ export function useMarkNotificationRead() {
   return { mutateAsync: markNotificationReadMutateAsync, isPending: false };
 }
 
+// Mirrors the server contract: returns the ids that were transitioned
+// from unread to read so the screen's "Undo Mark all read" snackbar can
+// post them back to /notifications/mark-unread. Tests can override the
+// affected-ids list via __setMarkAllAffectedIds.
+let markAllAffectedIds: number[] = [];
+export function __setMarkAllAffectedIds(ids: number[]): void {
+  markAllAffectedIds = ids;
+}
 export const markAllNotificationsReadMutateAsync = vi.fn(async () => ({
   success: true,
+  affectedIds: markAllAffectedIds,
 }));
+// Alias kept for tests that imported the shorter name.
 export const markAllNotificationsReadMutate = markAllNotificationsReadMutateAsync;
 
 export function useMarkAllNotificationsRead() {
   return {
     mutateAsync: markAllNotificationsReadMutateAsync,
+    isPending: false,
+  };
+}
+
+// "Undo Mark all read" — the screen calls this with the affectedIds
+// returned by the previous read-all. Tests can override the impl to
+// simulate a server failure via __setMarkUnreadImpl.
+interface MarkUnreadArgs {
+  data: { ids: number[] };
+}
+let markUnreadImpl: (args: MarkUnreadArgs) => Promise<unknown> = async () => ({
+  success: true,
+});
+export function __setMarkUnreadImpl(
+  fn: (args: MarkUnreadArgs) => Promise<unknown>,
+): void {
+  markUnreadImpl = fn;
+}
+export const markNotificationsUnreadMutateAsync = vi.fn(
+  async (args: MarkUnreadArgs) => markUnreadImpl(args),
+);
+export function useMarkNotificationsUnread() {
+  return {
+    mutateAsync: markNotificationsUnreadMutateAsync,
     isPending: false,
   };
 }
@@ -146,6 +180,9 @@ export function __resetApiClientReactMock(): void {
   useGetNotifications.mockClear();
   markNotificationReadMutateAsync.mockClear();
   markAllNotificationsReadMutateAsync.mockClear();
+  markNotificationsUnreadMutateAsync.mockClear();
+  markAllAffectedIds = [];
+  markUnreadImpl = async () => ({ success: true });
   updatePreferenceMutateAsync.mockClear();
   updatePreferenceImpl = async () => ({ success: true });
 }
