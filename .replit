@@ -62,7 +62,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pnpm --filter @workspace/scripts run check-react-types-dedup"
+args = "pnpm --filter @workspace/scripts run check-react-dedup"
 
 [workflows.workflow.metadata]
 isValidation = true

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
-    "check-react-types-dedup": "tsx ./src/check-react-types-dedup.ts",
+    "check-react-dedup": "tsx ./src/check-react-dedup.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
