@@ -404,3 +404,157 @@ describe("POST /api/messages/send-video", () => {
       .expect(400);
   });
 });
+
+describe("POST /api/messages/send-file", () => {
+  it("creates a new conversation when none exists, persists the file as a data-URI message with the right mime type, and returns the row", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .field("fileName", "spec.pdf")
+      .attach("file", Buffer.from("%PDF-1.4 fake bytes"), {
+        filename: "spec.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      senderId: buyer.id,
+      text: "📎 File: spec.pdf",
+      replyToId: null,
+      replyTo: null,
+    });
+    expect(typeof res.body.id).toBe("number");
+    expect(typeof res.body.conversationId).toBe("number");
+    expect(typeof res.body.imageUrl).toBe("string");
+    expect(res.body.imageUrl.startsWith("data:application/pdf;base64,")).toBe(
+      true,
+    );
+    // Round-trip the base64 payload to confirm the bytes survived intact.
+    const base64 = res.body.imageUrl.split(",", 2)[1];
+    expect(Buffer.from(base64, "base64").toString("utf8")).toBe(
+      "%PDF-1.4 fake bytes",
+    );
+  });
+
+  it("reuses the existing conversation between the same buyer/seller for the same listing instead of creating a duplicate", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const existingConvId = await createConversation(
+      buyer.id,
+      seller.id,
+      listingId,
+    );
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("file", Buffer.from("hello"), {
+        filename: "notes.txt",
+        contentType: "text/plain",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.conversationId).toBe(existingConvId);
+  });
+
+  it("broadcasts message:new to the receiver and conversation:updated to both participants", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("file", Buffer.from("bytes"), {
+        filename: "doc.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(201);
+    const convId = res.body.conversationId;
+
+    await waitForBroadcast();
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(seller.id, {
+      type: "message:new",
+      conversationId: convId,
+      senderId: buyer.id,
+      receiverId: seller.id,
+      messageId: res.body.id,
+      receiverUnreadCount: 1,
+    });
+    expect(realtimeMock.publishToUsers).toHaveBeenCalledWith(
+      [buyer.id, seller.id],
+      { type: "conversation:updated", conversationId: convId },
+    );
+  });
+
+  it("plumbs replyToId through when the original message lives in the same conversation", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const originalId = await insertMessage(convId, seller.id, "original");
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("conversationId", String(convId))
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .field("replyToId", String(originalId))
+      .attach("file", Buffer.from("bytes"), {
+        filename: "doc.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.replyToId).toBe(originalId);
+  });
+
+  it("returns 400 when no file is attached", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .expect(400);
+  });
+
+  it("returns 403 when caller passes a conversationId they are not a participant of", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const stranger = await createUser("Stranger");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send-file")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .field("conversationId", String(convId))
+      .field("receiverId", String(buyer.id))
+      .field("listingId", String(listingId))
+      .attach("file", Buffer.from("sneaky"), {
+        filename: "bad.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(403);
+  });
+});
