@@ -52,6 +52,7 @@ import {
   buildUploadRetryAlertButtons,
   formatSendFileAlert,
   formatSendVideoErrorMessage,
+  runUploadWithAutoRetry,
   validateChatFile,
   validateChatVideo,
 } from "@/lib/chatFileLimits";
@@ -874,6 +875,19 @@ export default function ChatScreen() {
     [],
   );
 
+  // Snap the optimistic bubble's progress bar back to 0% before the
+  // silent retry's first byte goes out (task-211). Without this the bar
+  // would visibly stick at the first attempt's last reported percentage
+  // until the second XHR's first onUploadProgress event lands, making
+  // the auto-retry feel like a stalled upload.
+  const resetUploadProgress = useCallback((tempId: number) => {
+    setPendingUploads((prev) => {
+      const entry = prev[tempId];
+      if (!entry || entry.progress === 0) return prev;
+      return { ...prev, [tempId]: { ...entry, progress: 0 } };
+    });
+  }, []);
+
   // Drop a temp bubble and its pending-upload entry together. Used by the
   // cancel and error paths so the placeholder never lingers when its upload
   // didn't produce a real message. Also clears the brand-new-conversation
@@ -1056,20 +1070,32 @@ export default function ChatScreen() {
       }));
 
       try {
-        const newMessage = await sendImageMessage(
+        // Wrap the actual send in a single transparent retry on flaky-network
+        // / transient server errors (task-211). The same tempId is reused so
+        // the optimistic bubble + progress bar stay on-screen throughout —
+        // users see one continuous upload, not two — and only a hard failure
+        // (or a non-transient rejection) bubbles up to the alert below.
+        const newMessage = await runUploadWithAutoRetry(
+          () =>
+            sendImageMessage(
+              {
+                image: {
+                  uri: picked.uri,
+                  name: filename,
+                  type: mimeType,
+                } as unknown as Blob,
+                text: "📷 Photo",
+                conversationId: currentConvId ? String(currentConvId) : undefined,
+                receiverId: String(receiverId || ""),
+                listingId: String(listingId || ""),
+                replyToId: replyId ? String(replyId) : undefined,
+              },
+              buildUploadOptionsForTemp(tempId, controller),
+            ),
           {
-            image: {
-              uri: picked.uri,
-              name: filename,
-              type: mimeType,
-            } as unknown as Blob,
-            text: "📷 Photo",
-            conversationId: currentConvId ? String(currentConvId) : undefined,
-            receiverId: String(receiverId || ""),
-            listingId: String(listingId || ""),
-            replyToId: replyId ? String(replyId) : undefined,
+            signal: controller.signal,
+            onRetry: () => resetUploadProgress(tempId),
           },
-          buildUploadOptionsForTemp(tempId, controller),
         );
 
         if (!currentConvId && newMessage.conversationId) {
@@ -1123,7 +1149,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   // Latest-closure ref so the failure alert's "Try again" button always
@@ -1257,19 +1283,29 @@ export default function ChatScreen() {
       }));
 
       try {
-        const newMessage = await sendVideoMessage(
+        // One transparent retry on flaky-network / transient server errors
+        // (task-211). Same tempId reused so the placeholder bubble + progress
+        // bar stay attached across both attempts.
+        const newMessage = await runUploadWithAutoRetry(
+          () =>
+            sendVideoMessage(
+              {
+                video: {
+                  uri: picked.uri,
+                  name: "video.mp4",
+                  type: "video/mp4",
+                } as unknown as Blob,
+                conversationId: currentConvId ? String(currentConvId) : undefined,
+                receiverId: String(receiverId || ""),
+                listingId: String(listingId || ""),
+                replyToId: replyId ? String(replyId) : undefined,
+              },
+              buildUploadOptionsForTemp(tempId, controller),
+            ),
           {
-            video: {
-              uri: picked.uri,
-              name: "video.mp4",
-              type: "video/mp4",
-            } as unknown as Blob,
-            conversationId: currentConvId ? String(currentConvId) : undefined,
-            receiverId: String(receiverId || ""),
-            listingId: String(listingId || ""),
-            replyToId: replyId ? String(replyId) : undefined,
+            signal: controller.signal,
+            onRetry: () => resetUploadProgress(tempId),
           },
-          buildUploadOptionsForTemp(tempId, controller),
         );
 
         if (!currentConvId && newMessage.conversationId) {
@@ -1316,7 +1352,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performVideoUploadRef = useRef(performVideoUpload);
@@ -1386,20 +1422,30 @@ export default function ChatScreen() {
       }));
 
       try {
-        const newMessage = await sendFileMessage(
+        // One transparent retry on flaky-network / transient server errors
+        // (task-211). Same tempId reused so the placeholder bubble + progress
+        // bar stay attached across both attempts.
+        const newMessage = await runUploadWithAutoRetry(
+          () =>
+            sendFileMessage(
+              {
+                file: {
+                  uri: file.uri,
+                  name: file.name,
+                  type: file.mimeType || "application/octet-stream",
+                } as unknown as Blob,
+                fileName: file.name,
+                conversationId: currentConvId ? String(currentConvId) : undefined,
+                receiverId: String(receiverId || ""),
+                listingId: String(listingId || ""),
+                replyToId: replyId ? String(replyId) : undefined,
+              },
+              buildUploadOptionsForTemp(tempId, controller),
+            ),
           {
-            file: {
-              uri: file.uri,
-              name: file.name,
-              type: file.mimeType || "application/octet-stream",
-            } as unknown as Blob,
-            fileName: file.name,
-            conversationId: currentConvId ? String(currentConvId) : undefined,
-            receiverId: String(receiverId || ""),
-            listingId: String(listingId || ""),
-            replyToId: replyId ? String(replyId) : undefined,
+            signal: controller.signal,
+            onRetry: () => resetUploadProgress(tempId),
           },
-          buildUploadOptionsForTemp(tempId, controller),
         );
 
         if (!currentConvId && newMessage.conversationId) {
@@ -1445,7 +1491,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performFileUploadRef = useRef(performFileUpload);

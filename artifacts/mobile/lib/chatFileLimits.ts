@@ -191,3 +191,120 @@ export function buildUploadRetryAlertButtons(
     { text: UPLOAD_RETRY_TRY_AGAIN_LABEL, onPress: onRetry },
   ];
 }
+
+// Backoff (in milliseconds) the auto-retry helper sleeps between the
+// first failed attempt and the silent second attempt. Short enough that
+// the user doesn't notice a stall on the optimistic bubble's progress
+// bar, long enough to give a flapping cell connection time to recover.
+// Kept as a named export so the chat composer and tests share the same
+// constant — see `runUploadWithAutoRetry` below.
+export const UPLOAD_RETRY_BACKOFF_MS = 750;
+
+// Decides whether a thrown send-image / send-video / send-file error
+// looks transient enough to silently retry once before bothering the
+// sender with the failure alert (task-211).
+//
+// Returns false (do NOT retry) for:
+//   - User-initiated cancels (`AbortError` — the upload's own
+//     AbortController was aborted).
+//   - Server rejections with a 4xx status (e.g. 413 too large, 400
+//     unsupported type, 401/403 auth, 404 missing) — the same payload
+//     will be rejected again, so a retry just wastes bandwidth and
+//     delays the sender's "this won't work" feedback.
+//
+// Returns true (retry once) for:
+//   - 5xx server errors and the small set of transient 4xx codes
+//     (408 request timeout, 425 too early, 429 too many requests).
+//   - Errors with no usable status field at all — these come from the
+//     XHR transport in `lib/api-client-react/src/custom-fetch.ts` and
+//     mean the request never reached the server (DNS failure, network
+//     dropped mid-stream, request timeout). These are exactly the
+//     "flaky network" failures the auto-retry exists to paper over.
+export function isTransientUploadError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+
+  const name = (err as { name?: unknown }).name;
+  if (name === "AbortError") return false;
+
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === "number" && Number.isFinite(status) && status > 0) {
+    if (status >= 500) return true;
+    // Narrow set of 4xx codes that are conventionally retryable.
+    if (status === 408 || status === 425 || status === 429) return true;
+    return false;
+  }
+
+  return true;
+}
+
+export interface RunUploadWithAutoRetryOptions {
+  /** Override the default backoff window (ms) between attempts. */
+  backoffMs?: number;
+  /** Test seam — replaces the default `setTimeout` sleep. */
+  sleep?: (ms: number) => Promise<void>;
+  /**
+   * Called right after a transient first-attempt failure, before the
+   * silent retry is dispatched. The chat composer uses this to reset
+   * the optimistic bubble's progress bar to 0 so the second attempt
+   * doesn't appear to start at the first attempt's stalled percentage.
+   */
+  onRetry?: (err: unknown) => void;
+  /**
+   * Optional abort signal — when the upload's AbortController is
+   * aborted between attempts (the user tapped Cancel during the
+   * backoff window), the retry is skipped and an AbortError is
+   * surfaced instead of dispatching a second request the user no
+   * longer wants.
+   */
+  signal?: AbortSignal;
+}
+
+function makeAbortError(): Error {
+  const aborted = new Error("The operation was aborted");
+  aborted.name = "AbortError";
+  return aborted;
+}
+
+// Wraps a single chat upload attempt with one transparent retry on
+// transient network/timeout failures. The chat composer plugs this in
+// front of `sendImageMessage` / `sendVideoMessage` / `sendFileMessage`
+// so a glitchy mobile network gets a quiet second chance before the
+// user-facing failure alert fires (task-211).
+//
+// Behaviour:
+//   - On success first try: resolves with the result, no extra work.
+//   - On a non-transient first-try failure (cancel or 4xx server
+//     rejection): rethrows immediately, no retry. The existing alert
+//     path handles the user-facing message.
+//   - On a transient first-try failure: invokes `onRetry` (so the
+//     caller can reset progress UI), sleeps `backoffMs`, then runs
+//     the attempt again exactly once. The second attempt's outcome
+//     (success or failure) is what callers see.
+//   - If the AbortController fires before the retry is dispatched,
+//     the helper short-circuits with an AbortError instead of
+//     starting a second request the user already cancelled.
+export async function runUploadWithAutoRetry<T>(
+  attempt: () => Promise<T>,
+  options: RunUploadWithAutoRetryOptions = {},
+): Promise<T> {
+  try {
+    return await attempt();
+  } catch (err) {
+    if (!isTransientUploadError(err)) throw err;
+    if (options.signal?.aborted) throw makeAbortError();
+
+    options.onRetry?.(err);
+
+    const backoffMs = options.backoffMs ?? UPLOAD_RETRY_BACKOFF_MS;
+    if (backoffMs > 0) {
+      const sleep =
+        options.sleep ??
+        ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+      await sleep(backoffMs);
+    }
+
+    if (options.signal?.aborted) throw makeAbortError();
+
+    return await attempt();
+  }
+}
