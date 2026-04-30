@@ -169,7 +169,7 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
             <Ionicons
               name={saved ? "heart" : "heart-outline"}
               size={18}
-              color={saved ? (isDark ? "#F3AA74" : "#EF4444") : colors.textMuted}
+              color={saved ? (isDark ? "#F3AA74" : "#EF4444") : "#FFFFFF"}
             />
           </Pressable>
         )}
