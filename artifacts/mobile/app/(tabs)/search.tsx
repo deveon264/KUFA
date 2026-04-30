@@ -344,19 +344,33 @@ export default function SearchScreen() {
                   }
                 }}
               >
-                <Feather
-                  name="map-pin"
-                  size={16}
-                  color={nearbyMode ? (isDark ? "#242928" : colors.background) : (isDark ? "#6db5c7" : colors.primary)}
-                />
-                <Text
-                  style={[
-                    styles.locationToggleText,
-                    nearbyMode && styles.locationToggleTextActive,
-                  ]}
-                >
-                  {nearbyMode ? "Near me enabled" : "Use my location"}
-                </Text>
+                <View style={styles.locationToggleMain}>
+                  <Feather
+                    name="map-pin"
+                    size={16}
+                    color={nearbyMode ? (isDark ? "#242928" : colors.background) : (isDark ? "#6db5c7" : colors.primary)}
+                  />
+                  <Text
+                    style={[
+                      styles.locationToggleText,
+                      nearbyMode && styles.locationToggleTextActive,
+                    ]}
+                  >
+                    {nearbyMode ? "Near me enabled" : "Use my location"}
+                  </Text>
+                </View>
+                {nearbyMode && (
+                  <Pressable
+                    style={styles.locationClearChip}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setNearbyMode(false);
+                    }}
+                    hitSlop={6}
+                  >
+                    <Text style={styles.locationClearChipText}>Clear</Text>
+                  </Pressable>
+                )}
               </Pressable>
 
               {nearbyMode && (
@@ -641,6 +655,12 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     backgroundColor: isDark ? "#6db5c7" : c.primary,
     borderColor: isDark ? "#6db5c7" : c.primary,
   },
+  locationToggleMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
   locationToggleText: {
     fontSize: 14,
     fontFamily: "Inter_500Medium",
@@ -648,6 +668,19 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   },
   locationToggleTextActive: {
     color: isDark ? "#242928" : c.background,
+  },
+  locationClearChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.45)",
+  },
+  locationClearChipText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: isDark ? "#242928" : "#FFFFFF",
   },
   radiusSection: {
     marginTop: 10,
