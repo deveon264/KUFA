@@ -117,9 +117,9 @@ export default function HomeScreen() {
   const CATEGORY_ORDER = [
     "Electronics", "Vehicles", "Housing", "Jobs", "Phones",
     "Smartwatches", "Food", "Drinks", "Furniture", "Clothing",
-    "Accessories", "Home Appliances", "Services", "Gaming",
-    "Fitness", "Books", "Equipment", "Kids Stuff", "Animals",
-    "Plants", "Other",
+    "Shoes", "Accessories", "Wigs", "Cosmetics", "Home Appliances",
+    "Services", "Gaming", "Fitness", "Books", "Equipment",
+    "Kids Stuff", "Pets", "Livestock", "Plants", "Art", "Other",
   ];
   const categories = useMemo(() => {
     const cats = rawCategories ?? [];
