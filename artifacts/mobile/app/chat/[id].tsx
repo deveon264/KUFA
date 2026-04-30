@@ -51,6 +51,7 @@ import {
   validateChatFile,
   validateChatVideo,
 } from "@/lib/chatFileLimits";
+import { resolveImageUri } from "@/lib/imageUrl";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -695,18 +696,44 @@ export default function ChatScreen() {
     }
   }, [convId, receiverId, listingId, replyingTo, sendFileMutation, queryClient, triggerContextualPrompt]);
 
-  const isFileUrl = (url: string) =>
-    url.startsWith("data:") && !url.startsWith("data:image/") && !url.startsWith("data:video/");
+  // Identify file/document attachments by the marker the server prefixes
+  // onto every send-file message ("📎 File: <name>"). This deliberately
+  // ignores the URL shape so it works for both legacy base64 data-URI
+  // messages and the newer object-storage URLs the server now persists.
+  const FILE_TEXT_PREFIX = "📎 File: ";
+  const isFileMessage = (msg: { text: string; imageUrl?: string | null }) =>
+    Boolean(msg.imageUrl) && msg.text.startsWith(FILE_TEXT_PREFIX);
 
-  const openFile = useCallback(async (dataUri: string, filename: string) => {
+  const openFile = useCallback(async (uri: string, filename: string) => {
     try {
-      const base64Data = dataUri.split(",")[1];
-      const mimeType = dataUri.split(";")[0].split(":")[1] || "application/octet-stream";
       const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
       const localPath = `${FileSystem.cacheDirectory}${safeName}`;
-      await FileSystem.writeAsStringAsync(localPath, base64Data, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      let mimeType = "application/octet-stream";
+
+      if (uri.startsWith("data:")) {
+        // Legacy path: the file came back as a base64 data URI on the
+        // message row. Decode the payload locally before sharing.
+        const base64Data = uri.split(",")[1] ?? "";
+        mimeType = uri.split(";")[0].split(":")[1] || mimeType;
+        await FileSystem.writeAsStringAsync(localPath, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+      } else {
+        // New path: the URL points at the API's object-storage serve
+        // route. Resolve relative paths against the configured API base
+        // URL, then download the bytes locally so we can hand them off
+        // to the OS share sheet.
+        const absoluteUrl = resolveImageUri(uri) || uri;
+        const downloaded = await FileSystem.downloadAsync(
+          absoluteUrl,
+          localPath,
+        );
+        mimeType =
+          (downloaded.headers["content-type"] as string | undefined) ||
+          (downloaded.headers["Content-Type"] as string | undefined) ||
+          mimeType;
+      }
+
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
         await Sharing.shareAsync(localPath, { mimeType, dialogTitle: `Open ${filename}` });
@@ -816,7 +843,7 @@ export default function ChatScreen() {
 
   const getReplyPreviewText = (msg: ChatMessage) => {
     if (msg.imageUrl && isVideoUrl(msg.imageUrl)) return "🎥 Video";
-    if (msg.imageUrl && isFileUrl(msg.imageUrl)) return msg.text;
+    if (isFileMessage(msg)) return msg.text;
     if (msg.imageUrl) return "📷 Photo";
     if (msg.locationLat) return `📍 ${msg.locationName || "Location"}`;
     return msg.text;
@@ -1142,9 +1169,9 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       );
-    } else if (item.imageUrl && isFileUrl(item.imageUrl)) {
-      const fileName = item.text.startsWith("📎 File: ")
-        ? item.text.slice("📎 File: ".length)
+    } else if (isFileMessage(item)) {
+      const fileName = item.text.startsWith(FILE_TEXT_PREFIX)
+        ? item.text.slice(FILE_TEXT_PREFIX.length)
         : item.text;
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>

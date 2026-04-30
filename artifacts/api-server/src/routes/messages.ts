@@ -7,6 +7,13 @@ import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
 import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
+import { ObjectStorageService } from "../lib/objectStorage";
+
+const objectStorageService = new ObjectStorageService();
+
+function buildPublicObjectPath(objectId: string): string {
+  return `/api/storage/objects/uploads/${objectId}`;
+}
 
 // Upsert the persisted last-read pointer for (conversation, user). Always
 // stores the maximum of the existing value and the new candidate so a stale
@@ -216,10 +223,10 @@ function videoUploadMiddleware(
   });
 }
 
-// Document attachments are persisted as base64 data URIs on the message row,
-// so we cap them well below the generic media limit and only accept a small
-// allowlist of safe document mime types. Anything bigger or non-document
-// gets rejected before it can bloat the messages table.
+// Document attachments are uploaded to object storage and only the public
+// serve URL is persisted on the message row, but we still cap the upload
+// size and gate on a small allowlist of safe document mime types so a
+// runaway attachment can't blow through bandwidth or storage budgets.
 const DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
 
 const ALLOWED_DOCUMENT_MIME_TYPES: ReadonlySet<string> = new Set([
@@ -1031,8 +1038,6 @@ router.post(
       }
 
       const mimeType = req.file.mimetype || "application/octet-stream";
-      const base64 = req.file.buffer.toString("base64");
-      const fileUrl = `data:${mimeType};base64,${base64}`;
       const name = fileName || req.file.originalname || "file";
 
       const parsedListingId = listingId ? parseInt(listingId) : null;
@@ -1094,6 +1099,19 @@ router.post(
           if (replyMsg) validReplyToId = parsedReplyId;
         }
       }
+
+      // Push the bytes to object storage and only persist the public serve
+      // URL on the message row. This keeps `messages.image_url` small (a
+      // ~50-character path instead of a 33%-inflated base64 blob) so
+      // conversation fetches no longer transfer multi-MB data URIs over
+      // the wire for document threads. We deliberately upload AFTER the
+      // request/conversation auth checks above so a rejected sender
+      // doesn't leave orphaned bytes in the bucket.
+      const { objectId } = await objectStorageService.uploadBuffer({
+        buffer: req.file.buffer,
+        contentType: mimeType,
+      });
+      const fileUrl = buildPublicObjectPath(objectId);
 
       const [message] = await db.insert(messagesTable).values({
         conversationId: convId!,

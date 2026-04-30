@@ -25,9 +25,48 @@ const prefsMock = vi.hoisted(() => ({
   ),
 }));
 
+// Document attachments now flow through object storage instead of being
+// inlined as base64 data URIs on the message row. We don't need the real
+// `@google-cloud/storage` client (or the Replit sidecar) for these tests, so
+// stub `ObjectStorageService` to capture the upload calls in-memory and
+// return deterministic object IDs that the assertions can pin against.
+const objectStorageMock = vi.hoisted(() => {
+  const uploadedBuffers = new Map<
+    string,
+    { buffer: Buffer; contentType: string }
+  >();
+  let counter = 0;
+  return {
+    uploadedBuffers,
+    reset: () => {
+      uploadedBuffers.clear();
+      counter = 0;
+    },
+    nextId: () =>
+      `00000000-0000-0000-0000-${String(++counter).padStart(12, "0")}`,
+    ObjectStorageService: class {
+      async uploadBuffer({
+        buffer,
+        contentType,
+      }: {
+        buffer: Buffer;
+        contentType: string;
+      }) {
+        const objectId = objectStorageMock.nextId();
+        uploadedBuffers.set(objectId, { buffer, contentType });
+        return { objectId, objectPath: `/objects/uploads/${objectId}` };
+      }
+    },
+  };
+});
+
 vi.mock("../lib/realtime", () => realtimeMock);
 vi.mock("../lib/push", () => pushMock);
 vi.mock("../lib/notification-preferences", () => prefsMock);
+vi.mock("../lib/objectStorage", () => ({
+  ObjectStorageService: objectStorageMock.ObjectStorageService,
+  ObjectNotFoundError: class ObjectNotFoundError extends Error {},
+}));
 
 const { default: app } = await import("../app");
 const helpers = await import("./helpers");
@@ -65,8 +104,12 @@ beforeEach(async () => {
   prefsMock.filterTokensAllowingPush.mockImplementation(
     async (tokens) => tokens,
   );
+  objectStorageMock.reset();
   await resetMessagingTables();
 });
+
+const OBJECT_PATH_RE =
+  /^\/api\/storage\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // `broadcastNewMessage` is fire-and-forget (`void broadcastNewMessage(...)`),
 // so the response returns before the realtime fan-out has run. Poll the spy
@@ -477,7 +520,7 @@ describe("POST /api/messages/send-video", () => {
 });
 
 describe("POST /api/messages/send-file", () => {
-  it("creates a new conversation when none exists, persists the file as a data-URI message with the right mime type, and returns the row", async () => {
+  it("uploads the document bytes to object storage, persists only the public serve URL on the message row, and returns it", async () => {
     const buyer = await createUser("Buyer");
     const seller = await createUser("Seller");
     const listingId = await createListing(seller.id);
@@ -503,14 +546,17 @@ describe("POST /api/messages/send-file", () => {
     expect(typeof res.body.id).toBe("number");
     expect(typeof res.body.conversationId).toBe("number");
     expect(typeof res.body.imageUrl).toBe("string");
-    expect(res.body.imageUrl.startsWith("data:application/pdf;base64,")).toBe(
-      true,
-    );
-    // Round-trip the base64 payload to confirm the bytes survived intact.
-    const base64 = res.body.imageUrl.split(",", 2)[1];
-    expect(Buffer.from(base64, "base64").toString("utf8")).toBe(
-      "%PDF-1.4 fake bytes",
-    );
+    // Critical: the row should hold a small object-storage URL, NOT a
+    // multi-MB base64 data URI like before.
+    expect(res.body.imageUrl).toMatch(OBJECT_PATH_RE);
+    expect(res.body.imageUrl.startsWith("data:")).toBe(false);
+
+    // The bytes should have been uploaded to object storage with the
+    // declared mime type, not silently dropped.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(1);
+    const [uploaded] = Array.from(objectStorageMock.uploadedBuffers.values());
+    expect(uploaded.contentType).toBe("application/pdf");
+    expect(uploaded.buffer.toString("utf8")).toBe("%PDF-1.4 fake bytes");
   });
 
   it("reuses the existing conversation between the same buyer/seller for the same listing instead of creating a duplicate", async () => {
@@ -689,6 +735,7 @@ describe("POST /api/messages/send-file", () => {
     ];
 
     for (const { filename, contentType } of allowed) {
+      const before = objectStorageMock.uploadedBuffers.size;
       const res = await request(app)
         .post("/api/messages/send-file")
         .set("Authorization", `Bearer ${buyer.token}`)
@@ -697,9 +744,15 @@ describe("POST /api/messages/send-file", () => {
         .attach("file", Buffer.from("payload"), { filename, contentType });
 
       expect(res.status, `expected 201 for ${contentType}`).toBe(201);
-      expect(res.body.imageUrl.startsWith(`data:${contentType};base64,`)).toBe(
-        true,
-      );
+      // Each accepted file lands in object storage and the row stores the
+      // serve URL — never an inflated base64 data URI.
+      expect(res.body.imageUrl).toMatch(OBJECT_PATH_RE);
+      expect(res.body.imageUrl.startsWith("data:")).toBe(false);
+      expect(objectStorageMock.uploadedBuffers.size).toBe(before + 1);
+      const lastUpload = Array.from(
+        objectStorageMock.uploadedBuffers.values(),
+      ).at(-1)!;
+      expect(lastUpload.contentType).toBe(contentType);
     }
   });
 });
