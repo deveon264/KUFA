@@ -330,6 +330,20 @@ export default function ChatScreen() {
     controller: AbortController;
   };
   const [pendingUploads, setPendingUploads] = useState<Record<number, PendingUpload>>({});
+  // Optimistic media bubbles inserted BEFORE a real conversation id exists.
+  // When the user opens a brand-new chat (`id === "new"`) and the very first
+  // message is a photo/video/file, `convId` is still null at the moment we
+  // need to render the placeholder bubble — there's no react-query cache
+  // entry to write into yet because `getGetMessagesQueryKey(0)` would be a
+  // throwaway key the live query never reads. We stash these temp messages
+  // in component state instead, render them via the `messages` memo
+  // alongside the (empty) server list, and reconcile them once the upload
+  // returns the real conversationId. The renderer picks up the matching
+  // entry in `pendingUploads` (keyed by tempId) so the same progress
+  // overlay + cancel button flow as for existing conversations works.
+  const [pendingNewConvMessages, setPendingNewConvMessages] = useState<
+    ChatMessage[]
+  >([]);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
@@ -386,8 +400,16 @@ export default function ChatScreen() {
 
   const messages: ChatMessage[] = useMemo(() => {
     const serverMsgs = (fetchedMessages as ChatMessage[]).slice().reverse();
-    return serverMsgs;
-  }, [fetchedMessages]);
+    if (pendingNewConvMessages.length === 0) return serverMsgs;
+    // Pending temps use negative ids (`-Date.now()`), so they can't collide
+    // with real server ids — but we still de-dupe defensively in case a
+    // success path hasn't cleared an entry yet by the time the server list
+    // refetches with the real message in place.
+    const seen = new Set(serverMsgs.map((m) => m.id));
+    const stillPending = pendingNewConvMessages.filter((m) => !seen.has(m.id));
+    if (stillPending.length === 0) return serverMsgs;
+    return [...serverMsgs, ...stillPending];
+  }, [fetchedMessages, pendingNewConvMessages]);
 
   const markedReadRef = useRef<number | null>(null);
   useEffect(() => {
@@ -750,7 +772,8 @@ export default function ChatScreen() {
 
   // Drop a temp bubble and its pending-upload entry together. Used by the
   // cancel and error paths so the placeholder never lingers when its upload
-  // didn't produce a real message.
+  // didn't produce a real message. Also clears the brand-new-conversation
+  // queue so a temp inserted before any convId existed is removed too.
   const removeTempMessage = useCallback(
     (targetConvId: number | null, tempId: number) => {
       if (targetConvId) {
@@ -762,6 +785,10 @@ export default function ChatScreen() {
           },
         );
       }
+      setPendingNewConvMessages((prev) => {
+        if (!prev.some((m) => m.id === tempId)) return prev;
+        return prev.filter((m) => m.id !== tempId);
+      });
       setPendingUploads((prev) => {
         if (!(tempId in prev)) return prev;
         const next = { ...prev };
@@ -785,15 +812,28 @@ export default function ChatScreen() {
           const list = old as ChatMessage[];
           const idx = list.findIndex((m) => m.id === tempId);
           if (idx === -1) {
-            // Realtime might already have inserted the real message; just
-            // strip the temp if it lingers and trust the server list.
-            return list.filter((m) => m.id !== tempId && m.id !== real.id);
+            // Two paths land here:
+            //   1. Realtime already inserted the real message — strip the
+            //      temp if it lingers and trust the cache.
+            //   2. Brand-new conversation: the temp lived in
+            //      `pendingNewConvMessages` (not the cache), and this is
+            //      the first write into the freshly-keyed cache. Append
+            //      the real message so the bubble doesn't briefly vanish
+            //      while the post-success refetch is in flight.
+            const withoutTemp = list.filter(
+              (m) => m.id !== tempId && m.id !== real.id,
+            );
+            return [...withoutTemp, real];
           }
           const copy = list.slice();
           copy[idx] = real;
           return copy;
         },
       );
+      setPendingNewConvMessages((prev) => {
+        if (!prev.some((m) => m.id === tempId)) return prev;
+        return prev.filter((m) => m.id !== tempId);
+      });
       setPendingUploads((prev) => {
         if (!(tempId in prev)) return prev;
         const next = { ...prev };
@@ -824,25 +864,34 @@ export default function ChatScreen() {
       const filename = picked.fileName?.trim() || "image.jpg";
       const mimeType = picked.mimeType?.trim() || "image/jpeg";
 
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        // 0 is a placeholder for the brand-new-conv case; once the upload
+        // returns the real id we swap the bubble out via replaceTempMessage,
+        // and the renderer doesn't read this field anyway.
+        conversationId: currentConvId ?? 0,
+        senderId: user?.id ?? 0,
+        text: "📷 Photo",
+        // The picker URI (file:// / ph:// / content://) is recognised as
+        // already-absolute by resolveImageUri and rendered directly by
+        // <Image>, so the local preview shows up instantly.
+        imageUrl: picked.uri,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
       if (currentConvId) {
-        const tempMsg: ChatMessage = {
-          id: tempId,
-          conversationId: currentConvId,
-          senderId: user?.id ?? 0,
-          text: "📷 Photo",
-          // The picker URI (file:// / ph:// / content://) is recognised as
-          // already-absolute by resolveImageUri and rendered directly by
-          // <Image>, so the local preview shows up instantly.
-          imageUrl: picked.uri,
-          replyToId: replyId ?? null,
-          createdAt: new Date().toISOString(),
-        };
         queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
           if (!old) return [tempMsg];
           return [...(old as ChatMessage[]), tempMsg];
         });
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      } else {
+        // Brand-new conversation: the messages query is disabled until
+        // convId is set, so there's no cache to write into yet. Park the
+        // temp here and the `messages` memo merges it in with the (empty)
+        // server list (task-212).
+        setPendingNewConvMessages((prev) => [...prev, tempMsg]);
       }
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
         [tempId]: { kind: "image", progress: 0, controller },
@@ -1011,26 +1060,30 @@ export default function ChatScreen() {
       const controller = new AbortController();
       const currentConvId = convId;
 
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        // 0 placeholder — see performImageUpload for the rationale.
+        conversationId: currentConvId ?? 0,
+        senderId: user?.id ?? 0,
+        text: "🎥 Video",
+        // The bubble renderer detects videos by the trailing `#video`
+        // fragment, so tag the local picker URI with it. ChatVideoPlayer
+        // strips the fragment before resolving and the local file:// /
+        // ph:// URI plays directly via the native video view.
+        imageUrl: `${picked.uri}#video`,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
       if (currentConvId) {
-        const tempMsg: ChatMessage = {
-          id: tempId,
-          conversationId: currentConvId,
-          senderId: user?.id ?? 0,
-          text: "🎥 Video",
-          // The bubble renderer detects videos by the trailing `#video`
-          // fragment, so tag the local picker URI with it. ChatVideoPlayer
-          // strips the fragment before resolving and the local file:// /
-          // ph:// URI plays directly via the native video view.
-          imageUrl: `${picked.uri}#video`,
-          replyToId: replyId ?? null,
-          createdAt: new Date().toISOString(),
-        };
         queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
           if (!old) return [tempMsg];
           return [...(old as ChatMessage[]), tempMsg];
         });
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      } else {
+        // First message in a brand-new chat — see performImageUpload (task-212).
+        setPendingNewConvMessages((prev) => [...prev, tempMsg]);
       }
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
         [tempId]: { kind: "video", progress: 0, controller },
@@ -1121,27 +1174,36 @@ export default function ChatScreen() {
       const controller = new AbortController();
       const currentConvId = convId;
 
+      const tempMsg: ChatMessage = {
+        id: tempId,
+        // 0 is a placeholder for the brand-new-conv case; once the upload
+        // returns the real id we swap the bubble out via replaceTempMessage,
+        // and the renderer doesn't read this field anyway.
+        conversationId: currentConvId ?? 0,
+        senderId: user?.id ?? 0,
+        text: `${FILE_TEXT_PREFIX}${file.name}`,
+        // The bubble renderer keys file detection on `imageUrl` being
+        // truthy + the "📎 File: " prefix, so we stash the picker URI
+        // here. The bubble disables tap-to-open while the upload is in
+        // flight (see renderMessage) so we don't try to share a local
+        // cache file the user can't actually open yet.
+        imageUrl: file.uri,
+        replyToId: replyId ?? null,
+        createdAt: new Date().toISOString(),
+      };
       if (currentConvId) {
-        const tempMsg: ChatMessage = {
-          id: tempId,
-          conversationId: currentConvId,
-          senderId: user?.id ?? 0,
-          text: `${FILE_TEXT_PREFIX}${file.name}`,
-          // The bubble renderer keys file detection on `imageUrl` being
-          // truthy + the "📎 File: " prefix, so we stash the picker URI
-          // here. The bubble disables tap-to-open while the upload is in
-          // flight (see renderMessage) so we don't try to share a local
-          // cache file the user can't actually open yet.
-          imageUrl: file.uri,
-          replyToId: replyId ?? null,
-          createdAt: new Date().toISOString(),
-        };
         queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
           if (!old) return [tempMsg];
           return [...(old as ChatMessage[]), tempMsg];
         });
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      } else {
+        // Brand-new conversation: the messages query is disabled until
+        // convId is set, so there's no cache to write into yet. Park the
+        // temp here and the `messages` memo merges it in with the (empty)
+        // server list (task-212).
+        setPendingNewConvMessages((prev) => [...prev, tempMsg]);
       }
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
         [tempId]: { kind: "file", progress: 0, controller },
