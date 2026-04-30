@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useMemo } from "react";
 import { StyleSheet, View, Animated, Platform } from "react-native";
 import { useColors } from "@/context/ThemeContext";
+import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 import type { ColorPalette } from "@/constants/colors";
 
 function SkeletonBox({ width, height, borderRadius = 6, style, skeletonColor }: { width: number | string; height: number; borderRadius?: number; style?: any; skeletonColor: string }) {
@@ -48,11 +49,21 @@ export function SkeletonCard() {
 }
 
 export function SkeletonGrid({ count = 4 }: { count?: number }) {
+  const numColumns = useResponsiveColumns();
+  const rows = Math.ceil(count / numColumns);
+
   return (
-    <View style={staticStyles.grid}>
-      {Array.from({ length: count }).map((_, i) => (
-        <View key={i} style={staticStyles.gridItem}>
-          <SkeletonCard />
+    <View>
+      {Array.from({ length: rows }).map((_, rowIdx) => (
+        <View key={rowIdx} style={staticStyles.row}>
+          {Array.from({ length: numColumns }).map((_, colIdx) => {
+            const itemIdx = rowIdx * numColumns + colIdx;
+            return (
+              <View key={colIdx} style={staticStyles.gridItem}>
+                {itemIdx < count ? <SkeletonCard /> : null}
+              </View>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -89,14 +100,12 @@ const createStyles = (c: ColorPalette) =>
   });
 
 const staticStyles = StyleSheet.create({
-  grid: {
+  row: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    paddingHorizontal: 12,
     gap: 12,
-    padding: 12,
   },
   gridItem: {
-    width: "47%",
-    flexGrow: 1,
+    flex: 1,
   },
 });
