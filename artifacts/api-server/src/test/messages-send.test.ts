@@ -1019,3 +1019,308 @@ describe("POST /api/messages/send-file", () => {
     }
   });
 });
+
+describe("POST /api/messages/send-image", () => {
+  // Smallest possible byte sequence that satisfies the JPEG magic-byte
+  // sniffer in `imageType.ts` (SOI 0xFFD8 + JFIF APP0 header). The
+  // metadata stripper happily walks this even though the body lacks a
+  // real DCT/SOS payload — the stripper just drops APPn segments and
+  // copies the rest, so a minimal SOI+APP0+EOI is enough for the
+  // upload-path tests that don't care about decoded pixels.
+  function tinyJpeg(): Buffer {
+    return Buffer.from([
+      0xff, 0xd8,
+      0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00,
+      0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+      0xff, 0xd9,
+    ]);
+  }
+
+  // JPEG carrying an APP1/EXIF segment with embedded fake GPS bytes.
+  // The send-image route must scrub APP1 before the bytes reach object
+  // storage so a recipient who downloads the file never sees the GPS.
+  function jpegWithExif(): Buffer {
+    const exifPayload = Buffer.concat([
+      Buffer.from("Exif\x00\x00", "binary"),
+      Buffer.from("II*\x00\x08\x00\x00\x00", "binary"),
+      Buffer.from("FAKE-GPS-LAT-37.7749,LNG--122.4194", "ascii"),
+    ]);
+    const app1Len = exifPayload.length + 2;
+    const app1 = Buffer.concat([
+      Buffer.from([0xff, 0xe1, (app1Len >> 8) & 0xff, app1Len & 0xff]),
+      exifPayload,
+    ]);
+    return Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      app1,
+      Buffer.from([0xff, 0xd9]),
+    ]);
+  }
+
+  it("uploads the photo bytes to object storage, persists only the short serve URL on the message row, and broadcasts message:new + conversation:updated", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const photoBytes = tinyJpeg();
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", photoBytes, {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      senderId: buyer.id,
+      text: "📷 Photo",
+    });
+    expect(typeof res.body.imageUrl).toBe("string");
+    // The row stores a short, host-independent URL — never the raw bytes
+    // and never a base64 data URI — which is the whole point of this
+    // route (chat photos used to inflate `messages.image_url` by ~33%
+    // every time someone sent a picture).
+    expect(res.body.imageUrl).toMatch(OBJECT_PATH_RE);
+    expect(res.body.imageUrl.startsWith("data:")).toBe(false);
+
+    // Bytes round-tripped to the (faked) object storage with the
+    // sniffed content type so the serve route can stream them back
+    // later with a usable Content-Type header.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(1);
+    const [stored] = Array.from(objectStorageMock.uploadedBuffers.values());
+    expect(stored.contentType).toBe("image/jpeg");
+
+    const convId = res.body.conversationId;
+
+    await waitForBroadcast();
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(seller.id, {
+      type: "message:new",
+      conversationId: convId,
+      senderId: buyer.id,
+      receiverId: seller.id,
+      messageId: res.body.id,
+      receiverUnreadCount: 1,
+    });
+    expect(realtimeMock.publishToUsers).toHaveBeenCalledWith(
+      [buyer.id, seller.id],
+      { type: "conversation:updated", conversationId: convId },
+    );
+  });
+
+  it("scrubs EXIF/GPS metadata from the JPEG before it lands in object storage", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const dirty = jpegWithExif();
+    // Sanity check — the fixture really does carry the EXIF marker the
+    // stripper is supposed to remove.
+    expect(dirty.toString("binary")).toContain("Exif\x00\x00");
+    expect(dirty.toString("binary")).toContain("FAKE-GPS-LAT");
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", dirty, {
+        filename: "geo.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.imageUrl).toMatch(OBJECT_PATH_RE);
+
+    expect(objectStorageMock.uploadedBuffers.size).toBe(1);
+    const [stored] = Array.from(objectStorageMock.uploadedBuffers.values());
+    // The bytes a recipient would download must NOT carry the EXIF /
+    // GPS payload anymore — that's the whole reason the route runs
+    // `stripImageMetadata` before uploading.
+    expect(stored.buffer.toString("binary")).not.toContain("Exif\x00\x00");
+    expect(stored.buffer.toString("binary")).not.toContain("FAKE-GPS-LAT");
+    // The stripped output is still a valid JPEG (SOI + EOI).
+    expect(stored.buffer[0]).toBe(0xff);
+    expect(stored.buffer[1]).toBe(0xd8);
+    expect(stored.buffer[stored.buffer.length - 2]).toBe(0xff);
+    expect(stored.buffer[stored.buffer.length - 1]).toBe(0xd9);
+  });
+
+  it("uses the supplied caption text instead of the default '📷 Photo' when one is provided", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .field("text", "look at this!")
+      .attach("image", tinyJpeg(), {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.text).toBe("look at this!");
+    expect(res.body.imageUrl).toMatch(OBJECT_PATH_RE);
+  });
+
+  it("returns 400 when no image file is attached", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .expect(400);
+
+    // No bytes touched object storage.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("rejects oversized image uploads with a 413 before they hit the database", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // 25 MB cap + 1 byte — should be rejected by the multer size limit.
+    const oversized = Buffer.alloc(25 * 1024 * 1024 + 1, 0x41);
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", oversized, {
+        filename: "huge.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/too large/i),
+    });
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("rejects unsupported image mime types (sniffed from the actual bytes) with a 400 before they hit object storage", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // The route trusts the magic bytes, not the multipart Content-Type.
+    // A renamed .exe declared as image/jpeg must still get bounced
+    // because the byte sniffer recognizes the MZ header as non-image.
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", Buffer.from("MZ\x90\x00 fake exe pretending to be a jpeg"), {
+        filename: "evil.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: expect.stringMatching(/unsupported image type/i),
+    });
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("does not upload to object storage when the request is missing required IDs (no orphan blobs)", async () => {
+    const buyer = await createUser("Buyer");
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      // intentionally omit receiverId/listingId
+      .attach("image", tinyJpeg(), {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(400);
+    // Validation runs BEFORE the upload, so nothing landed in storage.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("does not upload to object storage when caller is not a participant of the supplied conversation", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const stranger = await createUser("Stranger");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .field("conversationId", String(convId))
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", tinyJpeg(), {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(403);
+    // Authorization check runs BEFORE the upload, so the bucket stays empty.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("reuses the existing conversation between the same buyer/seller for the same listing instead of creating a duplicate", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const existingConvId = await createConversation(
+      buyer.id,
+      seller.id,
+      listingId,
+    );
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("image", tinyJpeg(), {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.conversationId).toBe(existingConvId);
+  });
+
+  it("plumbs replyToId through when the original message lives in the same conversation", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const originalId = await insertMessage(convId, seller.id, "original");
+
+    const res = await request(app)
+      .post("/api/messages/send-image")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("conversationId", String(convId))
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .field("replyToId", String(originalId))
+      .attach("image", tinyJpeg(), {
+        filename: "snap.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.replyToId).toBe(originalId);
+  });
+});

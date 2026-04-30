@@ -8,7 +8,7 @@ import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime"
 import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
 import { filterTokensAllowingPush } from "../lib/notification-preferences";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { sniffImageMimeType } from "../lib/imageType";
+import { sniffImageMimeType, ALLOWED_IMAGE_MIME_TYPES } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
 
 const objectStorageService = new ObjectStorageService();
@@ -200,6 +200,44 @@ const fileUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 100 * 1024 * 1024 },
 });
+
+// Image attachments are streamed to object storage and the message row only
+// keeps a short URL pointing at the resulting object. The size cap mirrors
+// the listings upload route so per-photo budgets stay consistent across the
+// app. The MIME allowlist is enforced post-upload via magic-byte sniffing
+// (see ALLOWED_IMAGE_MIME_TYPES + sniffImageMimeType) — multer's filter is
+// not used here because the picker on iOS occasionally hands us
+// `application/octet-stream` for HEIC files, which would falsely fail an
+// up-front mime check before we ever read the actual bytes.
+const IMAGE_MAX_BYTES = 25 * 1024 * 1024;
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: IMAGE_MAX_BYTES },
+});
+
+// Wrap multer so an oversize image upload becomes a clean 4xx JSON instead
+// of a generic 500. Mirrors `documentUploadMiddleware` / `videoUploadMiddleware`.
+function imageUploadMiddleware(
+  req: AuthRequest,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
+  imageUpload.single("image")(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      const limitMb = Math.round(IMAGE_MAX_BYTES / (1024 * 1024));
+      res.status(413).json({
+        error: `Image too large. Maximum size is ${limitMb} MB.`,
+      });
+      return;
+    }
+    next(err);
+  });
+}
 
 // Video attachments are streamed to object storage and the message row only
 // keeps a short URL pointing at the resulting object. We still cap raw byte
@@ -967,6 +1005,156 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
     res.status(500).json({ error: "Failed to send message" });
   }
 });
+
+router.post(
+  "/messages/send-image",
+  authMiddleware,
+  imageUploadMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const { conversationId, receiverId, listingId, replyToId, text } = req.body;
+
+      if (!req.file) {
+        res.status(400).json({ error: "Image file is required" });
+        return;
+      }
+
+      const parsedListingId = listingId ? parseInt(listingId) : null;
+      const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
+
+      // Validate identity / required IDs and conversation membership BEFORE
+      // touching object storage so a malformed or unauthorized request can't
+      // leave behind an orphan blob in the bucket. Mirrors the ordering used
+      // by the send-video / send-file routes.
+      if (!parsedReceiverId || !parsedListingId) {
+        res.status(400).json({ error: "receiverId and listingId are required" });
+        return;
+      }
+
+      let convId = conversationId ? parseInt(conversationId) : null;
+
+      if (convId) {
+        const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
+        if (!existingConv || (existingConv.buyerId !== req.userId && existingConv.sellerId !== req.userId)) {
+          res.status(403).json({ error: "Not authorized for this conversation" });
+          return;
+        }
+      }
+
+      // Sniff the actual image bytes by magic header instead of trusting
+      // the multipart `Content-Type`. This both rejects non-image uploads
+      // (e.g. a renamed .exe with `image/jpeg` declared) and lets HEIC
+      // photos through even when the picker hands us
+      // `application/octet-stream` for them.
+      const sniffedMime = sniffImageMimeType(req.file.buffer);
+      if (!sniffedMime || !ALLOWED_IMAGE_MIME_TYPES.has(sniffedMime)) {
+        res.status(400).json({
+          error:
+            "Unsupported image type. Allowed: JPEG, PNG, WebP, GIF, HEIC/HEIF.",
+        });
+        return;
+      }
+
+      // Strip EXIF / XMP / GPS metadata before the bytes leave this
+      // process. Phone cameras embed home-address-precision GPS in
+      // JPEG / HEIC EXIF; we don't want that to land in Object Storage
+      // (mirrors the GPS-scrub previously applied inline to data URIs in
+      // /messages/send via scrubInlineImageDataUri).
+      const scrubbedBuffer = stripImageMetadata(req.file.buffer, sniffedMime);
+
+      if (!convId) {
+        const existing = await db
+          .select()
+          .from(conversationsTable)
+          .where(
+            and(
+              eq(conversationsTable.listingId, parsedListingId),
+              or(
+                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
+                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
+              )
+            )
+          )
+          .limit(1);
+
+        if (existing.length > 0) {
+          convId = existing[0].id;
+        } else {
+          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
+          const sellerId = listing?.userId || parsedReceiverId;
+          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
+
+          const [newConv] = await db.insert(conversationsTable).values({
+            listingId: parsedListingId,
+            buyerId,
+            sellerId,
+          }).returning();
+          convId = newConv.id;
+        }
+      }
+
+      let validReplyToId: number | null = null;
+      if (replyToId) {
+        const parsedReplyId = parseInt(replyToId);
+        if (!isNaN(parsedReplyId)) {
+          const [replyMsg] = await db.select().from(messagesTable)
+            .where(and(eq(messagesTable.id, parsedReplyId), eq(messagesTable.conversationId, convId!)))
+            .limit(1);
+          if (replyMsg) validReplyToId = parsedReplyId;
+        }
+      }
+
+      // Push the (scrubbed) bytes to object storage and only persist the
+      // public serve URL on the message row. This keeps `messages.image_url`
+      // small (a ~50-character path instead of a 33%-inflated base64 blob)
+      // so conversation fetches no longer transfer multi-MB data URIs over
+      // the wire for photo threads — mirroring how send-file and send-video
+      // already work.
+      let imageUrl: string;
+      try {
+        const { objectId } = await objectStorageService.uploadBuffer({
+          buffer: scrubbedBuffer,
+          contentType: sniffedMime,
+        });
+        imageUrl = buildPublicObjectPath(objectId);
+      } catch (err) {
+        console.error("Send image: object storage upload failed:", err);
+        res.status(500).json({ error: "Failed to upload image" });
+        return;
+      }
+
+      const messageText =
+        typeof text === "string" && text.trim().length > 0 ? text : "📷 Photo";
+
+      const [message] = await db.insert(messagesTable).values({
+        conversationId: convId!,
+        senderId: req.userId!,
+        text: messageText,
+        imageUrl,
+        replyToId: validReplyToId,
+      }).returning();
+
+      res.status(201).json({
+        id: message.id,
+        conversationId: message.conversationId,
+        senderId: message.senderId,
+        text: message.text,
+        imageUrl: message.imageUrl || null,
+        locationLat: null,
+        locationLng: null,
+        locationName: null,
+        replyToId: message.replyToId || null,
+        replyTo: null,
+        createdAt: message.createdAt.toISOString(),
+      });
+
+      void broadcastNewMessage(message.conversationId, message.senderId, message.id, message.text);
+    } catch (error) {
+      console.error("Send image error:", error);
+      res.status(500).json({ error: "Failed to send image" });
+    }
+  }
+);
 
 router.post(
   "/messages/send-video",

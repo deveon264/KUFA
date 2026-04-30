@@ -443,6 +443,15 @@ export interface ReportUserRequest {
   description?: string | null;
 }
 
+export interface SendImageMessageBody {
+  image: Blob;
+  text?: string;
+  conversationId?: string;
+  receiverId: string;
+  listingId: string;
+  replyToId?: string;
+}
+
 export interface SendVideoMessageBody {
   video: Blob;
   conversationId?: string;

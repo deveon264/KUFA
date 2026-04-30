@@ -713,6 +713,18 @@ export const SendMessageBody = zod.object({
 });
 
 /**
+ * @summary Send a photo message (uploads bytes to object storage)
+ */
+export const SendImageMessageBody = zod.object({
+  image: zod.instanceof(File),
+  text: zod.string().optional(),
+  conversationId: zod.string().optional(),
+  receiverId: zod.string(),
+  listingId: zod.string(),
+  replyToId: zod.string().optional(),
+});
+
+/**
  * @summary Send a video message
  */
 export const SendVideoMessageBody = zod.object({

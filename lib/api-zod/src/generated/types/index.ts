@@ -65,6 +65,7 @@ export * from "./sellerInfo";
 export * from "./sellerReview";
 export * from "./sellerReviewsResponse";
 export * from "./sendFileMessageBody";
+export * from "./sendImageMessageBody";
 export * from "./sendMessageRequest";
 export * from "./sendVideoMessageBody";
 export * from "./successResponse";

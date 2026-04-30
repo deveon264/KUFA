@@ -63,6 +63,7 @@ import type {
   ReviewEligibilityResponse,
   SellerReviewsResponse,
   SendFileMessageBody,
+  SendImageMessageBody,
   SendMessageRequest,
   SendVideoMessageBody,
   SuccessResponse,
@@ -3962,6 +3963,108 @@ export const useSendMessage = <TError = ErrorType<unknown>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Send a photo message (uploads bytes to object storage)
+ */
+export const getSendImageMessageUrl = () => {
+  return `/api/messages/send-image`;
+};
+
+export const sendImageMessage = async (
+  sendImageMessageBody: SendImageMessageBody,
+  options?: RequestInit,
+): Promise<Message> => {
+  const formData = new FormData();
+  formData.append(`image`, sendImageMessageBody.image);
+  if (sendImageMessageBody.text !== undefined) {
+    formData.append(`text`, sendImageMessageBody.text);
+  }
+  if (sendImageMessageBody.conversationId !== undefined) {
+    formData.append(`conversationId`, sendImageMessageBody.conversationId);
+  }
+  formData.append(`receiverId`, sendImageMessageBody.receiverId);
+  formData.append(`listingId`, sendImageMessageBody.listingId);
+  if (sendImageMessageBody.replyToId !== undefined) {
+    formData.append(`replyToId`, sendImageMessageBody.replyToId);
+  }
+
+  return customFetch<Message>(getSendImageMessageUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getSendImageMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendImageMessage>>,
+    TError,
+    { data: BodyType<SendImageMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendImageMessage>>,
+  TError,
+  { data: BodyType<SendImageMessageBody> },
+  TContext
+> => {
+  const mutationKey = ["sendImageMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendImageMessage>>,
+    { data: BodyType<SendImageMessageBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendImageMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendImageMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendImageMessage>>
+>;
+export type SendImageMessageMutationBody = BodyType<SendImageMessageBody>;
+export type SendImageMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a photo message (uploads bytes to object storage)
+ */
+export const useSendImageMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof sendImageMessage>>,
+      TError,
+      { data: BodyType<SendImageMessageBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof sendImageMessage>>,
+  TError,
+  { data: BodyType<SendImageMessageBody> },
+  TContext
+> => {
+  return useMutation(getSendImageMessageMutationOptions(options), queryClient);
 };
 
 /**

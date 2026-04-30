@@ -27,6 +27,7 @@ import {
   useGetMessages,
   useSendMessage,
   useGetConversations,
+  useSendImageMessage,
   useSendVideoMessage,
   useSendFileMessage,
   useBlockUser,
@@ -138,7 +139,7 @@ export default function ChatScreen() {
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
-  const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
+  const [pendingImage, setPendingImage] = useState<{ uri: string; mimeType?: string | null; fileName?: string | null } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -242,6 +243,7 @@ export default function ChatScreen() {
   }, [token, convId, refetchMessages]);
 
   const sendMessageMutation = useSendMessage();
+  const sendImageMutation = useSendImageMessage();
   const sendVideoMutation = useSendVideoMessage();
   const sendFileMutation = useSendFileMessage();
   const blockUserMutation = useBlockUser();
@@ -484,21 +486,22 @@ export default function ChatScreen() {
   const handlePickImage = useCallback(async () => {
     setShowAttachMenu(false);
     try {
+      // base64 is no longer requested from the picker — chat photos now
+      // upload as multipart bytes via /messages/send-image, so the message
+      // row only stores a short object-storage URL instead of a 33%-inflated
+      // base64 data URI. Mirrors how chat videos and chat files already work.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 0.7,
-        base64: true,
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        let base64Data = asset.base64;
-        if (!base64Data && asset.uri) {
-          base64Data = await FileSystem.readAsStringAsync(asset.uri, {
-            encoding: FileSystem.EncodingType.Base64,
+        if (asset.uri) {
+          setPendingImage({
+            uri: asset.uri,
+            mimeType: asset.mimeType ?? null,
+            fileName: asset.fileName ?? null,
           });
-        }
-        if (base64Data) {
-          setPendingImage({ uri: asset.uri, base64: base64Data });
         }
       }
     } catch (e) {
@@ -509,10 +512,51 @@ export default function ChatScreen() {
 
   const confirmSendImage = useCallback(async () => {
     if (!pendingImage) return;
-    const imageUrl = `data:image/jpeg;base64,${pendingImage.base64}`;
+    const picked = pendingImage;
     setPendingImage(null);
-    await sendMessage({ text: "📷 Photo", imageUrl });
-  }, [pendingImage, sendMessage]);
+    setSending(true);
+    try {
+      const currentConvId = convId;
+      // Hand the picker URI to multipart `image` so the bytes stream up
+      // exactly the way send-video / send-file already do, instead of being
+      // base64-encoded into a data URI and embedded directly in the JSON
+      // body of /messages/send (which used to bloat messages.image_url by
+      // ~33% per photo).
+      const filename = picked.fileName?.trim() || "image.jpg";
+      const mimeType = picked.mimeType?.trim() || "image/jpeg";
+      const newMessage = await sendImageMutation.mutateAsync({
+        data: {
+          image: {
+            uri: picked.uri,
+            name: filename,
+            type: mimeType,
+          } as unknown as Blob,
+          text: "📷 Photo",
+          conversationId: currentConvId ? String(currentConvId) : undefined,
+          receiverId: String(receiverId || ""),
+          listingId: String(listingId || ""),
+          replyToId: replyingTo ? String(replyingTo.id) : undefined,
+        },
+      });
+
+      if (!currentConvId && newMessage.conversationId) {
+        setConvId(newMessage.conversationId);
+      }
+      setReplyingTo(null);
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+      const resolvedConvId = currentConvId || newMessage.conversationId;
+      if (resolvedConvId) {
+        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+      }
+      // Same "first outbound chat artifact" trigger as text sends.
+      void triggerContextualPrompt("firstMessage");
+    } catch (e) {
+      console.error("Send image error:", e);
+      Alert.alert("Error", "Failed to send image");
+    } finally {
+      setSending(false);
+    }
+  }, [pendingImage, convId, receiverId, listingId, replyingTo, sendImageMutation, queryClient, triggerContextualPrompt]);
 
   const handleCamera = useCallback(async () => {
     setShowAttachMenu(false);
@@ -522,10 +566,13 @@ export default function ChatScreen() {
         Alert.alert("Permission Denied", "Camera permission is required.");
         return;
       }
+      // base64 is no longer requested here — captured photos now upload as
+      // multipart bytes via /messages/send-image (videos via /send-video),
+      // so encoding the file in-memory as base64 first would just waste RAM
+      // on big captures.
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ["images", "videos"],
         quality: 0.7,
-        base64: true,
         videoMaxDuration: 15,
         videoQuality: ImagePicker.UIImagePickerControllerQualityType.High,
       });
@@ -559,14 +606,14 @@ export default function ChatScreen() {
           }
           setPendingVideo({ uri: asset.uri });
         } else {
-          let base64Data = asset.base64;
-          if (!base64Data && asset.uri) {
-            base64Data = await FileSystem.readAsStringAsync(asset.uri, {
-              encoding: FileSystem.EncodingType.Base64,
+          // Photos taken via the camera also flow through the new
+          // multipart upload path — no base64 round-trip needed.
+          if (asset.uri) {
+            setPendingImage({
+              uri: asset.uri,
+              mimeType: asset.mimeType ?? null,
+              fileName: asset.fileName ?? null,
             });
-          }
-          if (base64Data) {
-            setPendingImage({ uri: asset.uri, base64: base64Data });
           }
         }
       }
@@ -1188,11 +1235,17 @@ export default function ChatScreen() {
         </View>
       );
     } else if (item.imageUrl) {
+      // Resolve relative object-storage paths (the new send-image upload
+      // path persists `/api/storage/objects/uploads/<id>`) against the
+      // configured API base URL. Legacy `data:image/...;base64,...` rows
+      // are recognized by `resolveImageUri` as already-absolute and pass
+      // through unchanged so old conversations keep rendering.
+      const resolvedImageUri = resolveImageUri(item.imageUrl) ?? item.imageUrl;
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
-            onPress={() => setViewingImage(item.imageUrl!)}
+            onPress={() => setViewingImage(resolvedImageUri)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -1201,7 +1254,7 @@ export default function ChatScreen() {
               </View>
             )}
             <Image
-              source={{ uri: item.imageUrl }}
+              source={{ uri: resolvedImageUri }}
               style={styles.messageImage}
               contentFit="cover"
             />

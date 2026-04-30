@@ -953,6 +953,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
 
+  /messages/send-image:
+    post:
+      operationId: sendImageMessage
+      tags: [messages]
+      summary: Send a photo message (uploads bytes to object storage)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SendImageMessageBody"
+      responses:
+        "201":
+          description: Image message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Image too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /messages/send-video:
     post:
       operationId: sendVideoMessage
@@ -2208,6 +2241,27 @@ components:
           nullable: true
       required:
         - reason
+
+    SendImageMessageBody:
+      type: object
+      properties:
+        image:
+          type: string
+          format: binary
+        text:
+          type: string
+        conversationId:
+          type: string
+        receiverId:
+          type: string
+        listingId:
+          type: string
+        replyToId:
+          type: string
+      required:
+        - image
+        - receiverId
+        - listingId
 
     SendVideoMessageBody:
       type: object
