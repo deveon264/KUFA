@@ -2,9 +2,13 @@ import type { Server as HttpServer, IncomingMessage } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { db } from "@workspace/db";
+import { conversationsTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
 
 const REALTIME_PATH = "/api/messages/ws";
 const HEARTBEAT_INTERVAL_MS = 30_000;
+const CONV_MEMBERSHIP_CACHE_TTL_MS = 60_000;
 
 function getJwtSecret(): string {
   const envSecret = process.env.JWT_SECRET;
@@ -31,7 +35,57 @@ export type RealtimeEvent =
   | {
       type: "conversation:updated";
       conversationId: number;
+    }
+  | {
+      type: "typing:start";
+      conversationId: number;
+      userId: number;
+    }
+  | {
+      type: "typing:stop";
+      conversationId: number;
+      userId: number;
+    }
+  | {
+      type: "message:read";
+      conversationId: number;
+      readerId: number;
+      lastReadMessageId: number;
     };
+
+interface ConvMembership {
+  buyerId: number;
+  sellerId: number;
+  cachedAt: number;
+}
+const convMembershipCache = new Map<number, ConvMembership>();
+
+async function getConversationMembership(
+  conversationId: number,
+): Promise<ConvMembership | null> {
+  const cached = convMembershipCache.get(conversationId);
+  if (cached && Date.now() - cached.cachedAt < CONV_MEMBERSHIP_CACHE_TTL_MS) {
+    return cached;
+  }
+  try {
+    const [conv] = await db
+      .select({ buyerId: conversationsTable.buyerId, sellerId: conversationsTable.sellerId })
+      .from(conversationsTable)
+      .where(eq(conversationsTable.id, conversationId))
+      .limit(1);
+    if (!conv) return null;
+    const entry: ConvMembership = {
+      buyerId: conv.buyerId,
+      sellerId: conv.sellerId,
+      cachedAt: Date.now(),
+    };
+    convMembershipCache.set(conversationId, entry);
+    return entry;
+  } catch (err) {
+    console.error("[realtime] conv membership lookup failed:", err);
+    return null;
+  }
+}
 
 interface AuthedSocket extends WebSocket {
   userId?: number;
@@ -151,15 +205,56 @@ export function setupRealtime(server: HttpServer) {
       });
 
       authed.on("message", (raw) => {
-        // Currently we only accept ping payloads from clients to keep the
-        // socket warm. Anything else is ignored.
+        // We accept ping payloads (to keep the socket warm) and JSON-encoded
+        // typing events from clients. Everything else is ignored.
+        let text: string;
         try {
-          const text = typeof raw === "string" ? raw : raw.toString("utf8");
-          if (text === "ping") {
-            authed.send("pong");
-          }
+          text = typeof raw === "string" ? raw : raw.toString("utf8");
         } catch {
-          // ignore
+          return;
+        }
+        if (text === "ping") {
+          try {
+            authed.send("pong");
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          return;
+        }
+        if (!parsed || typeof parsed !== "object") return;
+        const msg = parsed as { type?: string; conversationId?: number };
+        if (
+          (msg.type === "typing:start" || msg.type === "typing:stop") &&
+          typeof msg.conversationId === "number"
+        ) {
+          const convId = msg.conversationId;
+          const eventType = msg.type;
+          void (async () => {
+            const membership = await getConversationMembership(convId);
+            if (!membership) return;
+            if (
+              membership.buyerId !== userId &&
+              membership.sellerId !== userId
+            ) {
+              return;
+            }
+            const otherId =
+              membership.buyerId === userId
+                ? membership.sellerId
+                : membership.buyerId;
+            publishToUser(otherId, {
+              type: eventType,
+              conversationId: convId,
+              userId,
+            });
+          })();
         }
       });
 

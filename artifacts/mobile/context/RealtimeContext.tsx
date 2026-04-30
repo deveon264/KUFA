@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, AppStateStatus, Platform } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -6,6 +6,7 @@ import {
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
 } from "@workspace/api-client-react";
+import type { Message } from "@workspace/api-client-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
@@ -14,13 +15,25 @@ type RealtimeStatus = "idle" | "connecting" | "open" | "closed";
 
 interface RealtimeContextValue {
   status: RealtimeStatus;
+  // Typing state per conversation: set of remote user IDs currently typing.
+  typingByConversation: Record<number, number[]>;
+  // Highest message id known to be read by the other party, per conversation.
+  lastReadByConversation: Record<number, number>;
+  sendTyping: (conversationId: number, isTyping: boolean) => void;
 }
 
-const RealtimeContext = createContext<RealtimeContextValue>({ status: "idle" });
+const RealtimeContext = createContext<RealtimeContextValue>({
+  status: "idle",
+  typingByConversation: {},
+  lastReadByConversation: {},
+  sendTyping: () => {},
+});
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 const PING_INTERVAL_MS = 25_000;
+// If we haven't seen a typing:stop within this window, auto-clear the indicator.
+const TYPING_STALE_MS = 6_000;
 
 function buildWsUrl(token: string): string | null {
   // API_BASE looks like https://<domain>/api or just /api on web.
@@ -42,18 +55,101 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<RealtimeStatus>("idle");
+  const [typingByConversation, setTypingByConversation] = useState<
+    Record<number, number[]>
+  >({});
+  const [lastReadByConversation, setLastReadByConversation] = useState<
+    Record<number, number>
+  >({});
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tornDownRef = useRef(false);
+  // Per-(conversationId, userId) timer that auto-clears a stale typing
+  // indicator if no typing:stop arrives.
+  const typingClearTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
+
+  const clearTypingFor = useCallback((conversationId: number, userId: number) => {
+    setTypingByConversation((prev) => {
+      const list = prev[conversationId];
+      if (!list || !list.includes(userId)) return prev;
+      const next = list.filter((id) => id !== userId);
+      const copy = { ...prev };
+      if (next.length === 0) {
+        delete copy[conversationId];
+      } else {
+        copy[conversationId] = next;
+      }
+      return copy;
+    });
+  }, []);
+
+  const setTypingFor = useCallback(
+    (conversationId: number, userId: number) => {
+      setTypingByConversation((prev) => {
+        const list = prev[conversationId] || [];
+        if (list.includes(userId)) return prev;
+        return { ...prev, [conversationId]: [...list, userId] };
+      });
+      const key = `${conversationId}:${userId}`;
+      const existing = typingClearTimersRef.current.get(key);
+      if (existing) clearTimeout(existing);
+      const timer = setTimeout(() => {
+        typingClearTimersRef.current.delete(key);
+        clearTypingFor(conversationId, userId);
+      }, TYPING_STALE_MS);
+      typingClearTimersRef.current.set(key, timer);
+    },
+    [clearTypingFor],
+  );
+
+  const cancelTypingTimer = useCallback(
+    (conversationId: number, userId: number) => {
+      const key = `${conversationId}:${userId}`;
+      const t = typingClearTimersRef.current.get(key);
+      if (t) {
+        clearTimeout(t);
+        typingClearTimersRef.current.delete(key);
+      }
+    },
+    [],
+  );
+
+  const sendTyping = useCallback(
+    (conversationId: number, isTyping: boolean) => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== ws.OPEN) return;
+      try {
+        ws.send(
+          JSON.stringify({
+            type: isTyping ? "typing:start" : "typing:stop",
+            conversationId,
+          }),
+        );
+      } catch {
+        // ignore — socket will reconnect and the indicator is non-critical
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     tornDownRef.current = false;
 
     if (!token) {
       setStatus("idle");
+      // On logout / token loss, drop any stale realtime-derived state so the
+      // next signed-in user does not inherit indicators from the previous one.
+      setTypingByConversation({});
+      setLastReadByConversation({});
+      for (const t of typingClearTimersRef.current.values()) {
+        clearTimeout(t);
+      }
+      typingClearTimersRef.current.clear();
       return;
     }
 
@@ -133,7 +229,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (!payload || typeof payload !== "object") return;
-        const msg = payload as { type?: string; conversationId?: number };
+        const msg = payload as {
+          type?: string;
+          conversationId?: number;
+          userId?: number;
+          readerId?: number;
+          lastReadMessageId?: number;
+        };
         if (msg.type === "message:new") {
           if (typeof msg.conversationId === "number") {
             queryClient.invalidateQueries({
@@ -145,6 +247,57 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         } else if (msg.type === "conversation:updated") {
           queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+        } else if (msg.type === "typing:start") {
+          if (
+            typeof msg.conversationId === "number" &&
+            typeof msg.userId === "number"
+          ) {
+            setTypingFor(msg.conversationId, msg.userId);
+          }
+        } else if (msg.type === "typing:stop") {
+          if (
+            typeof msg.conversationId === "number" &&
+            typeof msg.userId === "number"
+          ) {
+            cancelTypingTimer(msg.conversationId, msg.userId);
+            clearTypingFor(msg.conversationId, msg.userId);
+          }
+        } else if (msg.type === "message:read") {
+          if (
+            typeof msg.conversationId === "number" &&
+            typeof msg.lastReadMessageId === "number"
+          ) {
+            const convId = msg.conversationId;
+            const lastReadId = msg.lastReadMessageId;
+            setLastReadByConversation((prev) => {
+              const current = prev[convId] || 0;
+              if (lastReadId <= current) return prev;
+              return { ...prev, [convId]: lastReadId };
+            });
+            // Optimistically flip isRead=true on cached messages we sent
+            // so the seen tick updates instantly without a refetch.
+            const readerId = typeof msg.readerId === "number" ? msg.readerId : null;
+            queryClient.setQueryData<Message[]>(
+              getGetMessagesQueryKey(convId),
+              (old) => {
+                if (!Array.isArray(old)) return old;
+                let mutated = false;
+                const next = old.map((m) => {
+                  if (
+                    m.id <= lastReadId &&
+                    m.isRead !== true &&
+                    readerId !== null &&
+                    m.senderId !== readerId
+                  ) {
+                    mutated = true;
+                    return { ...m, isRead: true };
+                  }
+                  return m;
+                });
+                return mutated ? next : old;
+              },
+            );
+          }
         }
       };
 
@@ -206,14 +359,39 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // ignore
         }
       }
+      const timers = typingClearTimersRef.current;
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
     };
-  }, [token, queryClient]);
+  }, [token, queryClient, setTypingFor, clearTypingFor, cancelTypingTimer]);
+
+  const value = useMemo<RealtimeContextValue>(
+    () => ({
+      status,
+      typingByConversation,
+      lastReadByConversation,
+      sendTyping,
+    }),
+    [status, typingByConversation, lastReadByConversation, sendTyping],
+  );
 
   return (
-    <RealtimeContext.Provider value={{ status }}>{children}</RealtimeContext.Provider>
+    <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>
   );
 }
 
 export function useRealtime() {
   return useContext(RealtimeContext);
+}
+
+export function useConversationTyping(conversationId: number | null): number[] {
+  const { typingByConversation } = useRealtime();
+  if (conversationId == null) return [];
+  return typingByConversation[conversationId] || [];
+}
+
+export function useConversationLastRead(conversationId: number | null): number {
+  const { lastReadByConversation } = useRealtime();
+  if (conversationId == null) return 0;
+  return lastReadByConversation[conversationId] || 0;
 }

@@ -44,6 +44,12 @@ import { useAuth } from "@/context/AuthContext";
 import ImageViewer from "@/components/ImageViewer";
 import { API_BASE } from "@/constants/api";
 import { RatingModal } from "@/components/RatingModal";
+import {
+  useConversationLastRead,
+  useConversationTyping,
+  useRealtime,
+} from "@/context/RealtimeContext";
+import { TypingDots } from "@/components/TypingDots";
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   const colors = useColors();
@@ -96,6 +102,7 @@ interface ChatMessage {
   locationName?: string | null;
   replyToId?: number | null;
   replyTo?: { id: number; senderId: number; text: string } | null;
+  isRead?: boolean;
   createdAt: string;
 }
 
@@ -231,10 +238,29 @@ export default function ChatScreen() {
 
   const sendMessageMutation = useSendMessage();
 
+  const { sendTyping } = useRealtime();
+
+  // Track typing state we've already broadcast so we don't spam the socket on
+  // every keystroke. We re-arm a timer on every change; if it fires without
+  // another change we publish typing:stop.
+  const typingActiveRef = useRef(false);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string; replyToId?: number }) => {
     const messageText = (overrides?.text ?? newMessage).trim();
     if (!messageText || !token) return;
     if (!overrides) setNewMessage("");
+    // Tearing down the typing indicator immediately on send avoids a brief
+    // window where the recipient still sees "typing…" right after the
+    // message bubble lands.
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (typingActiveRef.current && convId) {
+      sendTyping(convId, false);
+      typingActiveRef.current = false;
+    }
     setSending(true);
 
     const tempId = -Date.now();
@@ -305,7 +331,7 @@ export default function ChatScreen() {
     } finally {
       setSending(false);
     }
-  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo]);
+  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping]);
 
   const handlePickImage = useCallback(async () => {
     setShowAttachMenu(false);
@@ -621,6 +647,89 @@ export default function ChatScreen() {
     return null;
   }, [receiverId, messages, user?.id]);
 
+  const typingUserIds = useConversationTyping(convId);
+  const lastReadIdFromEvents = useConversationLastRead(convId);
+  const isOtherTyping = useMemo(() => {
+    if (!otherUserId) return typingUserIds.length > 0;
+    return typingUserIds.includes(otherUserId);
+  }, [typingUserIds, otherUserId]);
+
+  useEffect(() => {
+    return () => {
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      if (typingActiveRef.current && convId) {
+        sendTyping(convId, false);
+        typingActiveRef.current = false;
+      }
+    };
+  }, [convId, sendTyping]);
+
+  const handleInputChange = useCallback(
+    (text: string) => {
+      setNewMessage(text);
+      if (!convId) return;
+      const hasContent = text.trim().length > 0;
+      if (hasContent) {
+        if (!typingActiveRef.current) {
+          typingActiveRef.current = true;
+          sendTyping(convId, true);
+        }
+        if (typingStopTimerRef.current) {
+          clearTimeout(typingStopTimerRef.current);
+        }
+        typingStopTimerRef.current = setTimeout(() => {
+          typingStopTimerRef.current = null;
+          if (typingActiveRef.current && convId) {
+            sendTyping(convId, false);
+            typingActiveRef.current = false;
+          }
+        }, 3500);
+      } else if (typingActiveRef.current) {
+        if (typingStopTimerRef.current) {
+          clearTimeout(typingStopTimerRef.current);
+          typingStopTimerRef.current = null;
+        }
+        sendTyping(convId, false);
+        typingActiveRef.current = false;
+      }
+    },
+    [convId, sendTyping],
+  );
+
+  const stopTypingNow = useCallback(() => {
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (typingActiveRef.current && convId) {
+      sendTyping(convId, false);
+      typingActiveRef.current = false;
+    }
+  }, [convId, sendTyping]);
+
+  // The id of the most recent message *I* sent — used to position the
+  // "Seen" tick on the latest outgoing bubble only.
+  const lastSentMessageId = useMemo(() => {
+    if (!user?.id) return null;
+    for (const m of messages) {
+      if (m.senderId === user.id) return m.id;
+    }
+    return null;
+  }, [messages, user?.id]);
+
+  // True if the other user has read at least up to lastSentMessageId.
+  // Uses the live event stream first, then falls back to the persisted
+  // isRead flag from the messages payload.
+  const lastSentMessageRead = useMemo(() => {
+    if (lastSentMessageId == null) return false;
+    if (lastReadIdFromEvents >= lastSentMessageId) return true;
+    const lastSent = messages.find((m) => m.id === lastSentMessageId);
+    return lastSent?.isRead === true;
+  }, [lastSentMessageId, lastReadIdFromEvents, messages]);
+
   const handleBlockUser = () => {
     setShowChatMenu(false);
     Alert.alert(
@@ -747,6 +856,14 @@ export default function ChatScreen() {
   const renderMessage = ({ item, index }: { item: ChatMessage; index: number }) => {
     const isMe = item.senderId === user?.id;
     const showDateSeparator = shouldShowDateSeparator(index);
+    const showSeenTick = isMe && item.id === lastSentMessageId && lastSentMessageRead;
+    const seenTick = showSeenTick ? (
+      <View style={styles.seenRow}>
+        <Feather name="check" size={11} color={colors.accent} style={{ marginRight: -4 }} />
+        <Feather name="check" size={11} color={colors.accent} />
+        <Text style={styles.seenText}>Seen</Text>
+      </View>
+    ) : null;
 
     const dateSeparator = showDateSeparator ? (
       <View style={styles.dateSeparatorWrap}>
@@ -927,6 +1044,7 @@ export default function ChatScreen() {
 
     return (
       <>
+        {seenTick}
         {messageBubble}
         {dateSeparator}
       </>
@@ -988,6 +1106,15 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       </LinearGradient>
+
+      {isOtherTyping && (
+        <View style={styles.typingBanner}>
+          <Text style={styles.typingBannerText} numberOfLines={1}>
+            {otherUserName ? `${otherUserName} is typing` : "typing"}
+          </Text>
+          <TypingDots color={isDark ? "#F4AB74" : colors.primary} />
+        </View>
+      )}
 
       <Modal visible={showChatMenu} transparent animationType="fade" onRequestClose={() => setShowChatMenu(false)}>
         <Pressable style={styles.menuOverlay} onPress={() => setShowChatMenu(false)}>
@@ -1193,12 +1320,13 @@ export default function ChatScreen() {
             ref={inputRef}
             style={styles.input}
             value={newMessage}
-            onChangeText={setNewMessage}
+            onChangeText={handleInputChange}
             placeholder={sending ? "Sending..." : "Type a message..."}
             placeholderTextColor={colors.textMuted}
             multiline
             editable={!sending}
             onFocus={() => setShowAttachMenu(false)}
+            onBlur={stopTypingNow}
           />
         </View>
         <Pressable
@@ -1557,6 +1685,36 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
+  },
+  typingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    backgroundColor: c.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: c.border,
+  },
+  typingBannerText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: c.textSecondary,
+  },
+  seenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 4,
+    marginTop: 2,
+    marginBottom: 4,
+    paddingRight: 4,
+  },
+  seenText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: c.accent,
+    marginLeft: 2,
   },
   emptyChat: {
     alignItems: "center",

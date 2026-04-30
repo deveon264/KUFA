@@ -384,16 +384,42 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
       .where(eq(messagesTable.conversationId, conversationId))
       .orderBy(messagesTable.createdAt);
 
-    await db
-      .update(messagesTable)
-      .set({ isRead: true })
-      .where(
-        and(
-          eq(messagesTable.conversationId, conversationId),
-          eq(messagesTable.isRead, false),
-          eq(messagesTable.senderId, conv.buyerId === req.userId ? conv.sellerId : conv.buyerId)
-        )
-      );
+    const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
+
+    const newlyReadIds: number[] = [];
+    let lastReadId = 0;
+    for (const m of messages) {
+      if (m.senderId === otherUserId && !m.isRead) {
+        newlyReadIds.push(m.id);
+        if (m.id > lastReadId) lastReadId = m.id;
+      }
+    }
+
+    if (newlyReadIds.length > 0) {
+      await db
+        .update(messagesTable)
+        .set({ isRead: true })
+        .where(
+          and(
+            eq(messagesTable.conversationId, conversationId),
+            eq(messagesTable.isRead, false),
+            eq(messagesTable.senderId, otherUserId),
+          ),
+        );
+      // Mark the in-memory snapshot so the response reflects the new state.
+      for (const m of messages) {
+        if (m.senderId === otherUserId && !m.isRead) {
+          m.isRead = true;
+        }
+      }
+      // Tell the original sender that their messages have been read.
+      publishToUser(otherUserId, {
+        type: "message:read",
+        conversationId,
+        readerId: req.userId!,
+        lastReadMessageId: lastReadId,
+      });
+    }
 
     const messagesById = new Map(messages.map((m) => [m.id, m]));
 
@@ -413,6 +439,7 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
           replyTo: replyTo
             ? { id: replyTo.id, senderId: replyTo.senderId, text: replyTo.text }
             : null,
+          isRead: m.isRead,
           createdAt: m.createdAt.toISOString(),
         };
       })
