@@ -710,7 +710,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
   clearButtonText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
-    color: c.textSecondary,
+    color: "#FF3B30",
   },
   applyButton: {
     flex: 1,
