@@ -18,10 +18,33 @@ The project is structured as a pnpm workspace monorepo, using TypeScript for typ
 - `artifacts/`: Deployable applications (API server, mobile app).
 - `lib/`: Shared libraries (API specification, React API client, Zod schemas, database).
 
-**UI/UX Decisions (Mobile App):**
-- **Theme & Branding:** Features a teal/peach-orange gradient header and supports both light and dark modes. A custom theming pattern ensures consistent color application using semantic palette tokens.
-- **Navigation:** Employs a 5-tab layout (Home, Search, Saved, Messages, Profile) via `expo-router`.
-- **Image Handling:** Images are converted to base64 data URIs and compressed using `expo-image-manipulator` during upload.
+**React Type Resolution:**
+- `pnpm-workspace.yaml` pins `@types/react` and `@types/react-dom` via `overrides` so only one version (`^19.2.0`) resolves across the workspace; without this dedupe, expo's older transitive `@types/react@19.1.x` and the workspace's `^19.2.0` produce TS2322 "Two different types with this name exist" errors in mockup-sandbox UI components (calendar.tsx, spinner.tsx).
+- `.npmrc` uses `public-hoist-pattern[]=@types/react` and `public-hoist-pattern[]=@types/react-dom` to make those type packages reachable from third-party libraries (e.g. `input-otp`, `recharts`) that import `react` types in their bundled `.d.ts` but don't declare `@types/react` as a peer/dep. Without this hoist, TypeScript fails to resolve `React.Context<RenderProps>` / `PureComponent` in those packages and falls back to `unknown`, breaking mockup-sandbox typecheck (input-otp.tsx, chart.tsx).
+
+**Image Uploads / Object Storage (`artifacts/api-server`):**
+- `POST /api/listings/upload-image` and `POST /api/users/me/profile-photo` stream the multipart upload buffer straight to Replit Object Storage (GCS) via `ObjectStorageService.uploadBuffer` in `src/lib/objectStorage.ts`, then return an absolute URL of the form `${proto}://${host}/api/storage/objects/uploads/<uuid>`. The previous `data:` URI behaviour was removed to keep DB rows and API responses small.
+- `GET /api/storage/objects/*` (in `src/routes/storage.ts`) streams the object back from GCS with a long `Cache-Control` (`public, max-age=31536000, immutable`) — uploaded images are content-addressable by random UUID, so the URL never points at a different image.
+- Existing `data:` URIs already in the DB are still rendered by the mobile client (see `Image source={{ uri }}` callsites that branch on `startsWith("data:")` / `"http"`), so no migration was required. The `/api/listings/:id/og-image` route also still handles both forms.
+- `objectStorage.ts` and `objectAcl.ts` are copied verbatim from `.local/skills/object-storage/templates/` plus a `uploadBuffer` helper; do not edit the GCS sidecar auth block.
+
+**API Server Testing (`artifacts/api-server`):**
+- `pnpm --filter @workspace/api-server run test` runs the vitest suite against an isolated `kufa_messages_test` PostgreSQL database that the global setup provisions (drop + create + `drizzle-kit push --force`) and tears down per run, so tests never touch the dev DB. The setup file points `DATABASE_URL` at the test DB before any module-load-time db connection is opened, and a sanity check inside `messages.test.ts` refuses to start if the URL ever falls back to the dev one. The realtime + push modules are mocked so `publishToUser` / `publishToUsers` calls can be asserted without spinning up a WebSocket server. The `api-server-test` validation workflow runs this on every validation run.
+
+**API Codegen (`lib/api-spec`):**
+- `pnpm --filter @workspace/api-spec run codegen` runs orval (pinned to exact `8.5.3` for reproducibility), then `tsc -b ../api-client-react --force` to refresh `lib/api-client-react/dist/*.d.ts`. The `.d.ts` rebuild is required because consumers (e.g. `artifacts/mobile`) read the typed surface via TS project references; if it is skipped, callers see stale, un-`Partial<>`'d signatures even though `src/generated/api.ts` has been refreshed.
+- `orval.config.ts` pins `override.query.version: 5` for the `api-client-react` output; without it, orval inspects `lib/api-spec/package.json`, finds no `@tanstack/react-query` dep, and silently emits v4-style signatures (`UseQueryOptions` instead of `Partial<UseQueryOptions>`), which breaks every `useGet*` callsite in `artifacts/mobile`.
+- A `codegen-stable` validation runs codegen and `git diff --exit-code -- lib/api-client-react/src/generated lib/api-zod/src/generated` to catch drift; commit regenerated files together so the check passes against `HEAD`.
+
+**UI/UX Decisions (Mobile App - KUFA Marketplace):**
+- **Theme & Branding:**
+    - Teal/peach-orange gradient header (`["#4A9FA0", "#E8A76F"]`).
+    - Supports both light and dark modes with distinct color palettes.
+    - Theme toggling is available in the Profile screen and persisted via `AsyncStorage`.
+    - A custom theming pattern using `useColors()` hook and `createStyles()` function ensures consistent color application.
+    - All background/surface/border colors use semantic palette tokens; specific semantic colors (e.g., star gold, error red) are fixed across themes.
+- **Navigation:** 5-tab layout (Home, Search, Saved, Messages, Profile) using `expo-router`.
+- **Image Handling:** Profile photos and listing images are uploaded via multipart form to the API server, which streams them straight into Replit Object Storage; the API returns a `/api/storage/objects/uploads/<uuid>` URL that is stored in the DB and rendered with `expo-image`. Local images are compressed with `expo-image-manipulator` before upload. Existing rows that still hold `data:` URIs continue to render unchanged.
 
 **Technical Implementations & Feature Specifications:**
 

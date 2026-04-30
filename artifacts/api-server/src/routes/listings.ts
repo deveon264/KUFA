@@ -6,6 +6,15 @@ import type { Listing } from "@workspace/db/schema";
 import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
 import { getCityCoordinates } from "../city-coordinates";
+import { ObjectStorageService } from "../lib/objectStorage";
+
+const objectStorageService = new ObjectStorageService();
+
+function buildPublicObjectUrl(req: AuthRequest, objectId: string): string {
+  const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  return `${protocol}://${host}/api/storage/objects/uploads/${objectId}`;
+}
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
@@ -411,12 +420,15 @@ router.post(
       }
 
       const mimeType = req.file.mimetype || "image/jpeg";
-      const base64 = req.file.buffer.toString("base64");
-      const imageUrl = `data:${mimeType};base64,${base64}`;
       const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "image.jpg";
 
+      const { objectId } = await objectStorageService.uploadBuffer({
+        buffer: req.file.buffer,
+        contentType: mimeType,
+      });
+
       res.json({
-        url: imageUrl,
+        url: buildPublicObjectUrl(req, objectId),
         fileName,
       });
     } catch (error) {

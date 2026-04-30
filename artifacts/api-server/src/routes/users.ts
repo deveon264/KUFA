@@ -6,6 +6,15 @@ import { db } from "@workspace/db";
 import { usersTable, listingsTable, savedListingsTable, reviewsTable } from "@workspace/db/schema";
 import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+import { ObjectStorageService } from "../lib/objectStorage";
+
+const objectStorageService = new ObjectStorageService();
+
+function buildPublicObjectUrl(req: AuthRequest, objectId: string): string {
+  const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  return `${protocol}://${host}/api/storage/objects/uploads/${objectId}`;
+}
 
 function isUserDeleted(deletedAt: Date | null): boolean {
   return !!deletedAt;
@@ -97,11 +106,14 @@ router.post(
       }
 
       const mimeType = req.file.mimetype || "image/jpeg";
-      const base64 = req.file.buffer.toString("base64");
-      const url = `data:${mimeType};base64,${base64}`;
       const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "profile.jpg";
 
-      res.json({ url, fileName });
+      const { objectId } = await objectStorageService.uploadBuffer({
+        buffer: req.file.buffer,
+        contentType: mimeType,
+      });
+
+      res.json({ url: buildPublicObjectUrl(req, objectId), fileName });
     } catch (error) {
       console.error("Upload profile photo error:", error);
       res.status(500).json({ error: "Failed to upload profile photo" });

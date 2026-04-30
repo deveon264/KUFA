@@ -12,6 +12,7 @@ import notificationsRouter from "./notifications";
 import notificationPreferencesRouter from "./notification-preferences";
 import notificationPermissionEventsRouter from "./notification-permission-events";
 import pushTokensRouter from "./push-tokens";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(notificationsRouter);
 router.use(notificationPreferencesRouter);
 router.use(notificationPermissionEventsRouter);
 router.use(pushTokensRouter);
+router.use(storageRouter);
 
 export default router;
