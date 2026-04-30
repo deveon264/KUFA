@@ -416,7 +416,7 @@ export default function ListingDetailScreen() {
                 {listing.seller.isVerified && (
                   <View style={styles.verifiedRow}>
                     <Feather name="check-circle" size={14} color={colors.accent} />
-                    <Text style={styles.verifiedText}>Verified Seller</Text>
+                    <Text style={styles.verifiedText}>Verified User</Text>
                   </View>
                 )}
                 <Text style={styles.sellerName}>{listing.seller.name}</Text>
