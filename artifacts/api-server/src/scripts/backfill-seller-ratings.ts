@@ -1,18 +1,10 @@
-import { db } from "@workspace/db";
-import { sql } from "drizzle-orm";
+import { backfillAllSellerRatings } from "../lib/seller-rating";
 
-const result = await db.execute(sql`
-  UPDATE users AS u
-  SET rating = sub.avg_rating
-  FROM (
-    SELECT seller_id, ROUND(AVG(rating)::numeric, 2)::real AS avg_rating
-    FROM reviews
-    GROUP BY seller_id
-  ) AS sub
-  WHERE u.id = sub.seller_id
-    AND u.rating IS DISTINCT FROM sub.avg_rating
-`);
-
-const updated = (result as unknown as { rowCount?: number }).rowCount ?? 0;
-console.log(`Backfill complete. Rows updated: ${updated}`);
-process.exit(0);
+try {
+  const updated = await backfillAllSellerRatings();
+  console.log(`Backfill complete. Rows updated: ${updated}`);
+  process.exit(0);
+} catch (err) {
+  console.error("Backfill failed:", err);
+  process.exit(1);
+}

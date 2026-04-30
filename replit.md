@@ -28,6 +28,9 @@ The project is structured as a pnpm workspace monorepo, using TypeScript for typ
 - Existing `data:` URIs already in the DB are still rendered by the mobile client (see `Image source={{ uri }}` callsites that branch on `startsWith("data:")` / `"http"`), so no migration was required. The `/api/listings/:id/og-image` route also still handles both forms.
 - `objectStorage.ts` and `objectAcl.ts` are copied verbatim from `.local/skills/object-storage/templates/` plus a `uploadBuffer` helper; do not edit the GCS sidecar auth block.
 
+**Operational Scripts (`artifacts/api-server`):**
+- `pnpm --filter @workspace/api-server run backfill:seller-ratings` re-runs `backfillAllSellerRatings()` from `src/lib/seller-rating.ts` on demand. The API server no longer runs this on boot, so if the user reports stale `users.rating` rows (e.g. after a manual DB fix or a missed review write), the agent should run this script from the workspace shell. It logs the number of rows updated and exits non-zero on failure.
+
 **API Server Testing (`artifacts/api-server`):**
 - `pnpm --filter @workspace/api-server run test` runs the vitest suite against an isolated `kufa_messages_test` PostgreSQL database that the global setup provisions (drop + create + `drizzle-kit push --force`) and tears down per run, so tests never touch the dev DB. The setup file points `DATABASE_URL` at the test DB before any module-load-time db connection is opened, and a sanity check inside `messages.test.ts` refuses to start if the URL ever falls back to the dev one. The realtime + push modules are mocked so `publishToUser` / `publishToUsers` calls can be asserted without spinning up a WebSocket server. The `api-server-test` validation workflow runs this on every validation run.
 

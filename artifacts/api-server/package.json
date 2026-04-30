@@ -7,7 +7,8 @@
     "dev": "NODE_ENV=development tsx ./src/index.ts",
     "build": "tsx ./build.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "backfill:seller-ratings": "tsx ./src/scripts/backfill-seller-ratings.ts"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",
