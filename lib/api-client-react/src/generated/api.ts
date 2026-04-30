@@ -40,6 +40,8 @@ import type {
   ImageUploadResponse,
   Listing,
   LoginRequest,
+  MarkConversationReadRequest,
+  MarkConversationReadResponse,
   MarkListingSoldBody,
   Message,
   MessageResponse,
@@ -3370,6 +3372,110 @@ export const useRestoreConversation = <
 > => {
   return useMutation(
     getRestoreConversationMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * Upserts the persisted read pointer for the current user on this
+conversation, taking the maximum of the existing value and the
+supplied `lastReadMessageId` so stale requests can never roll the
+pointer backwards. Emits the same `message:read` realtime event the
+full GET handler does, so the other party's "Seen" tick advances
+message-by-message instead of in big chunks.
+
+ * @summary Advance the read pointer for a conversation
+ */
+export const getMarkConversationReadUrl = (id: number) => {
+  return `/api/messages/conversations/${id}/read`;
+};
+
+export const markConversationRead = async (
+  id: number,
+  markConversationReadRequest: MarkConversationReadRequest,
+  options?: RequestInit,
+): Promise<MarkConversationReadResponse> => {
+  return customFetch<MarkConversationReadResponse>(
+    getMarkConversationReadUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(markConversationReadRequest),
+    },
+  );
+};
+
+export const getMarkConversationReadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markConversationRead>>,
+    TError,
+    { id: number; data: BodyType<MarkConversationReadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markConversationRead>>,
+  TError,
+  { id: number; data: BodyType<MarkConversationReadRequest> },
+  TContext
+> => {
+  const mutationKey = ["markConversationRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markConversationRead>>,
+    { id: number; data: BodyType<MarkConversationReadRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return markConversationRead(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkConversationReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markConversationRead>>
+>;
+export type MarkConversationReadMutationBody =
+  BodyType<MarkConversationReadRequest>;
+export type MarkConversationReadMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Advance the read pointer for a conversation
+ */
+export const useMarkConversationRead = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof markConversationRead>>,
+      TError,
+      { id: number; data: BodyType<MarkConversationReadRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof markConversationRead>>,
+  TError,
+  { id: number; data: BodyType<MarkConversationReadRequest> },
+  TContext
+> => {
+  return useMutation(
+    getMarkConversationReadMutationOptions(options),
     queryClient,
   );
 };

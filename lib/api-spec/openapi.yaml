@@ -811,6 +811,52 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /messages/conversations/{id}/read:
+    post:
+      operationId: markConversationRead
+      tags: [messages]
+      summary: Advance the read pointer for a conversation
+      description: |
+        Upserts the persisted read pointer for the current user on this
+        conversation, taking the maximum of the existing value and the
+        supplied `lastReadMessageId` so stale requests can never roll the
+        pointer backwards. Emits the same `message:read` realtime event the
+        full GET handler does, so the other party's "Seen" tick advances
+        message-by-message instead of in big chunks.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkConversationReadRequest"
+      responses:
+        "200":
+          description: Read pointer updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkConversationReadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /messages/unread-count:
     get:
       operationId: getUnreadCount
@@ -1171,6 +1217,27 @@ components:
           type: integer
       required:
         - unreadCount
+
+    MarkConversationReadRequest:
+      type: object
+      properties:
+        lastReadMessageId:
+          type: integer
+          description: Highest message id (from the other party) that has been viewed by the current user.
+      required:
+        - lastReadMessageId
+
+    MarkConversationReadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        lastReadMessageId:
+          type: integer
+          description: The persisted last-read message id after the upsert (max of previous and supplied value).
+      required:
+        - success
+        - lastReadMessageId
 
     RegisterPushTokenRequest:
       type: object

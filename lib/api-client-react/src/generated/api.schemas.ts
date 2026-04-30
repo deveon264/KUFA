@@ -25,6 +25,17 @@ export interface UnreadCountResponse {
   unreadCount: number;
 }
 
+export interface MarkConversationReadRequest {
+  /** Highest message id (from the other party) that has been viewed by the current user. */
+  lastReadMessageId: number;
+}
+
+export interface MarkConversationReadResponse {
+  success: boolean;
+  /** The persisted last-read message id after the upsert (max of previous and supplied value). */
+  lastReadMessageId: number;
+}
+
 export type RegisterPushTokenRequestPlatform =
   (typeof RegisterPushTokenRequestPlatform)[keyof typeof RegisterPushTokenRequestPlatform];
 

@@ -607,6 +607,37 @@ export const RestoreConversationResponse = zod.object({
 });
 
 /**
+ * Upserts the persisted read pointer for the current user on this
+conversation, taking the maximum of the existing value and the
+supplied `lastReadMessageId` so stale requests can never roll the
+pointer backwards. Emits the same `message:read` realtime event the
+full GET handler does, so the other party's "Seen" tick advances
+message-by-message instead of in big chunks.
+
+ * @summary Advance the read pointer for a conversation
+ */
+export const MarkConversationReadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const MarkConversationReadBody = zod.object({
+  lastReadMessageId: zod
+    .number()
+    .describe(
+      "Highest message id (from the other party) that has been viewed by the current user.",
+    ),
+});
+
+export const MarkConversationReadResponse = zod.object({
+  success: zod.boolean(),
+  lastReadMessageId: zod
+    .number()
+    .describe(
+      "The persisted last-read message id after the upsert (max of previous and supplied value).",
+    ),
+});
+
+/**
  * @summary Get total unread message count for current user
  */
 export const GetUnreadCountResponse = zod.object({

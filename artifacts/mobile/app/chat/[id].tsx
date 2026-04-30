@@ -33,6 +33,7 @@ import {
   useReportUser,
   useDeleteConversation,
   useCheckReviewEligibility,
+  useMarkConversationRead,
   getGetMessagesQueryKey,
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
@@ -243,6 +244,137 @@ export default function ChatScreen() {
   const blockUserMutation = useBlockUser();
   const reportUserMutation = useReportUser();
   const deleteConversationMutation = useDeleteConversation();
+  const markConversationReadMutation = useMarkConversationRead();
+
+  // Highest message id from the OTHER party that we've already reported as
+  // read for this conversation. Live in a ref so the viewability callback can
+  // skip redundant work without re-rendering.
+  const reportedReadIdRef = useRef<number>(0);
+  const lastReportedConvRef = useRef<number | null>(null);
+  // Reset the high-water mark when we switch conversations so a stale id from
+  // the previous chat doesn't suppress a legitimate first report. Seed it
+  // with whatever the server already has on file (read off the cached
+  // conversations list) so reopening a chat doesn't re-report messages we've
+  // already acknowledged.
+  useEffect(() => {
+    if (lastReportedConvRef.current !== convId) {
+      let seed = 0;
+      if (convId) {
+        const convs = queryClient.getQueryData<any[]>(getGetConversationsQueryKey());
+        if (Array.isArray(convs)) {
+          const match = convs.find((c) => c?.id === convId);
+          const serverPointer = Number(match?.lastReadMessageId);
+          if (Number.isFinite(serverPointer) && serverPointer > 0) {
+            seed = serverPointer;
+          }
+        }
+      }
+      reportedReadIdRef.current = seed;
+      lastReportedConvRef.current = convId;
+    }
+  }, [convId, queryClient]);
+
+  const reportRead = useCallback(
+    (candidateMessageId: number) => {
+      if (!convId || !token) return;
+      if (!Number.isFinite(candidateMessageId) || candidateMessageId <= 0) return;
+      if (candidateMessageId <= reportedReadIdRef.current) return;
+      // Optimistically advance the local high-water mark BEFORE the request
+      // resolves so concurrent viewability events don't all fire requests for
+      // the same id. The server clamps to messages that actually exist, so a
+      // brief over-report is harmless.
+      reportedReadIdRef.current = candidateMessageId;
+      const targetConvId = convId;
+      markConversationReadMutation
+        .mutateAsync({
+          id: targetConvId,
+          data: { lastReadMessageId: candidateMessageId },
+        })
+        .then(() => {
+          // Keep the in-app surfaces (badge, conversation list) in sync with
+          // the new pointer. The realtime `conversation:updated` event the
+          // server emits also triggers these, but doing it here covers the
+          // case where the socket happens to be down.
+          queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+        })
+        .catch((err) => {
+          console.warn("[chat] markConversationRead failed:", err);
+          // Roll the high-water mark back so a future viewability event will
+          // retry. We don't retry inline to avoid hammering a flaky network.
+          if (reportedReadIdRef.current === candidateMessageId) {
+            reportedReadIdRef.current = Math.max(
+              0,
+              candidateMessageId - 1,
+            );
+          }
+        });
+    },
+    [convId, token, markConversationReadMutation, queryClient],
+  );
+
+  // The "other user" id, used to filter viewability events to messages that
+  // count as unread for *us*. Falls back to inferring the other side from
+  // cached messages when receiverId isn't in the route params (e.g. deep
+  // links into an existing chat).
+  const otherUserIdNum = useMemo(() => {
+    const parsed = parseInt(receiverId || "0");
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    const myId = user?.id;
+    if (!myId) return null;
+    for (const m of messages) {
+      if (m.senderId !== myId) return m.senderId;
+    }
+    return null;
+  }, [receiverId, messages, user?.id]);
+
+  // Viewability callback: report the highest other-party message id that has
+  // actually crossed the viewport. This is the ONLY path that advances the
+  // read pointer for incoming messages — we deliberately do NOT scan loaded
+  // messages eagerly, because that would mark messages "read" purely because
+  // they exist in the cache (e.g. a new message arriving while the user is
+  // scrolled up reading older history). The pointer advances
+  // message-by-message as items become visible.
+  const viewabilityConfig = useMemo(
+    () => ({
+      itemVisiblePercentThreshold: 50,
+      minimumViewTime: 250,
+    }),
+    [],
+  );
+  const onViewableItemsChanged = useRef(
+    ({
+      viewableItems,
+    }: {
+      viewableItems: Array<{ item: ChatMessage }>;
+    }) => {
+      if (!viewableItems || viewableItems.length === 0) return;
+      const otherId = otherUserIdNumRef.current;
+      if (!otherId) return;
+      let highest = 0;
+      for (const v of viewableItems) {
+        const item = v.item;
+        if (item && item.senderId === otherId && item.id > highest) {
+          highest = item.id;
+        }
+      }
+      if (highest > 0) {
+        reportReadRef.current(highest);
+      }
+    },
+  ).current;
+
+  // Refs so the stable viewability callback can read the latest values
+  // without re-creating itself on every render (FlatList doesn't allow
+  // changing onViewableItemsChanged after mount).
+  const otherUserIdNumRef = useRef<number | null>(otherUserIdNum);
+  const reportReadRef = useRef(reportRead);
+  useEffect(() => {
+    otherUserIdNumRef.current = otherUserIdNum;
+  }, [otherUserIdNum]);
+  useEffect(() => {
+    reportReadRef.current = reportRead;
+  }, [reportRead]);
 
   const { sendTyping } = useRealtime();
 
@@ -1202,6 +1334,8 @@ export default function ChatScreen() {
               setShowScrollDown(offsetY > 300);
             }}
             scrollEventThrottle={16}
+            viewabilityConfig={viewabilityConfig}
+            onViewableItemsChanged={onViewableItemsChanged}
             onScrollToIndexFailed={(info) => {
               setTimeout(() => {
                 flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
