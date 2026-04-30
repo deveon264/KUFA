@@ -136,7 +136,7 @@ export default function ChatScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const { data: conversations } = useGetConversations({
+  const { data: conversations } = useGetConversations(undefined, {
     query: {
       enabled: id === "new" && !convId && !!token && !!receiverId && !!listingId,
     },

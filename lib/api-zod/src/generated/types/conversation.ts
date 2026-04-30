@@ -12,8 +12,12 @@ export interface Conversation {
   listingId: number;
   listingTitle: string;
   listingImage?: string | null;
+  isBuyer?: boolean;
   otherUser: SellerInfo;
   lastMessage?: string | null;
   lastMessageAt?: Date | null;
   unreadCount: number;
+  isPinned?: boolean;
+  isDeleted?: boolean;
+  deletedAt?: Date | null;
 }

@@ -23,17 +23,15 @@ import {
   useGetConversations,
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
+  usePinConversation,
+  useUnpinConversation,
+  useSoftDeleteConversation,
+  useRestoreConversation,
 } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/constants/api";
-
-const DELETED_CONVERSATIONS_QUERY_KEY = [
-  ...getGetConversationsQueryKey(),
-  { deleted: true },
-] as const;
 
 const sortConversations = (list: ConversationItem[]) =>
   [...list].sort((a, b) => {
@@ -290,11 +288,14 @@ export default function MessagesScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [showDeleted, setShowDeleted] = useState(false);
 
+  const mainConversationsQueryKey = getGetConversationsQueryKey();
+  const deletedConversationsQueryKey = getGetConversationsQueryKey({ deleted: true });
+
   const {
     data: mainData,
     isLoading: mainLoading,
     refetch: refetchMain,
-  } = useGetConversations<ConversationItem[]>({
+  } = useGetConversations<ConversationItem[]>(undefined, {
     query: { enabled: !!token },
   });
 
@@ -302,19 +303,12 @@ export default function MessagesScreen() {
     data: deletedData,
     isLoading: deletedLoading,
     refetch: refetchDeleted,
-  } = useGetConversations<ConversationItem[]>({
-    query: {
-      queryKey: DELETED_CONVERSATIONS_QUERY_KEY,
-      queryFn: async () => {
-        const res = await fetch(`${API_BASE}/messages/conversations?deleted=true`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error("Failed to fetch deleted conversations");
-        return res.json();
-      },
-      enabled: !!token && showDeleted,
+  } = useGetConversations<ConversationItem[]>(
+    { deleted: true },
+    {
+      query: { enabled: !!token && showDeleted },
     },
-  });
+  );
 
   const mainConversations = mainData ?? [];
   const deletedConversations = deletedData ?? [];
@@ -327,7 +321,7 @@ export default function MessagesScreen() {
     const prevUnread = item.unreadCount ?? 0;
     if (prevUnread <= 0) return;
     queryClient.setQueryData<ConversationItem[] | undefined>(
-      getGetConversationsQueryKey(),
+      mainConversationsQueryKey,
       (old) => {
         if (!old) return old;
         return old.map((c) => (c.id === item.id ? { ...c, unreadCount: 0 } : c));
@@ -340,7 +334,7 @@ export default function MessagesScreen() {
         return { unreadCount: Math.max(0, current - prevUnread) };
       }
     );
-  }, [queryClient]);
+  }, [queryClient, mainConversationsQueryKey]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -356,85 +350,89 @@ export default function MessagesScreen() {
     }
   }, [showDeleted, refetchMain, refetchDeleted]);
 
-  const softDeleteChat = useCallback(async (convId: number) => {
-    try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/soft-delete`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
+  const softDeleteMutation = useSoftDeleteConversation({
+    mutation: {
+      onSuccess: (_data, { id }) => {
         queryClient.setQueryData<ConversationItem[] | undefined>(
-          getGetConversationsQueryKey(),
-          (old) => (old ? old.filter((c) => c.id !== convId) : old)
+          mainConversationsQueryKey,
+          (old) => (old ? old.filter((c) => c.id !== id) : old)
         );
-        queryClient.invalidateQueries({ queryKey: DELETED_CONVERSATIONS_QUERY_KEY });
-      }
-    } catch (e) {
-      console.error("Delete error:", e);
-    }
-  }, [token, queryClient]);
+        queryClient.invalidateQueries({ queryKey: deletedConversationsQueryKey });
+      },
+      onError: (e) => {
+        console.error("Delete error:", e);
+      },
+    },
+  });
 
-  const restoreChat = useCallback(async (convId: number) => {
-    try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/soft-delete`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
+  const restoreMutation = useRestoreConversation({
+    mutation: {
+      onSuccess: (_data, { id }) => {
         queryClient.setQueryData<ConversationItem[] | undefined>(
-          DELETED_CONVERSATIONS_QUERY_KEY,
-          (old) => (old ? old.filter((c) => c.id !== convId) : old)
+          deletedConversationsQueryKey,
+          (old) => (old ? old.filter((c) => c.id !== id) : old)
         );
-        queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
-      }
-    } catch (e) {
-      console.error("Restore error:", e);
-    }
-  }, [token, queryClient]);
+        queryClient.invalidateQueries({ queryKey: mainConversationsQueryKey });
+      },
+      onError: (e) => {
+        console.error("Restore error:", e);
+      },
+    },
+  });
 
-  const pinChat = useCallback(async (convId: number) => {
-    try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/pin`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
+  const pinMutation = usePinConversation({
+    mutation: {
+      onSuccess: (_data, { id }) => {
         queryClient.setQueryData<ConversationItem[] | undefined>(
-          getGetConversationsQueryKey(),
+          mainConversationsQueryKey,
           (old) => {
             if (!old) return old;
             return sortConversations(
-              old.map((c) => (c.id === convId ? { ...c, isPinned: true } : c))
+              old.map((c) => (c.id === id ? { ...c, isPinned: true } : c))
             );
           }
         );
-      }
-    } catch (e) {
-      console.error("Pin error:", e);
-    }
-  }, [token, queryClient]);
+      },
+      onError: (e) => {
+        console.error("Pin error:", e);
+      },
+    },
+  });
 
-  const unpinChat = useCallback(async (convId: number) => {
-    try {
-      const res = await fetch(`${API_BASE}/messages/conversations/${convId}/pin`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
+  const unpinMutation = useUnpinConversation({
+    mutation: {
+      onSuccess: (_data, { id }) => {
         queryClient.setQueryData<ConversationItem[] | undefined>(
-          getGetConversationsQueryKey(),
+          mainConversationsQueryKey,
           (old) => {
             if (!old) return old;
             return sortConversations(
-              old.map((c) => (c.id === convId ? { ...c, isPinned: false } : c))
+              old.map((c) => (c.id === id ? { ...c, isPinned: false } : c))
             );
           }
         );
-      }
-    } catch (e) {
-      console.error("Unpin error:", e);
-    }
-  }, [token, queryClient]);
+      },
+      onError: (e) => {
+        console.error("Unpin error:", e);
+      },
+    },
+  });
+
+  const softDeleteChat = useCallback((convId: number) => {
+    softDeleteMutation.mutate({ id: convId });
+  }, [softDeleteMutation]);
+
+  const restoreChat = useCallback((convId: number) => {
+    restoreMutation.mutate({ id: convId });
+  }, [restoreMutation]);
+
+  const pinChat = useCallback((convId: number) => {
+    pinMutation.mutate({ id: convId });
+  }, [pinMutation]);
+
+  const unpinChat = useCallback((convId: number) => {
+    unpinMutation.mutate({ id: convId });
+  }, [unpinMutation]);
 
   const handleDelete = useCallback((convId: number) => {
     Alert.alert(

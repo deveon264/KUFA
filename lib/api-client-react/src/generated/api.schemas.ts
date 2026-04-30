@@ -17,6 +17,10 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface SuccessResponse {
+  success: boolean;
+}
+
 export interface UnreadCountResponse {
   unreadCount: number;
 }
@@ -209,10 +213,14 @@ export interface Conversation {
   listingId: number;
   listingTitle: string;
   listingImage?: string | null;
+  isBuyer?: boolean;
   otherUser: SellerInfo;
   lastMessage?: string | null;
   lastMessageAt?: string | null;
   unreadCount: number;
+  isPinned?: boolean;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
 }
 
 export type MessageReplyTo = {
@@ -284,4 +292,11 @@ export const GetListingsSort = {
 
 export type MarkListingSoldBody = {
   isSold: boolean;
+};
+
+export type GetConversationsParams = {
+  /**
+   * When true, return soft-deleted conversations instead of active ones
+   */
+  deleted?: boolean;
 };

@@ -402,11 +402,21 @@ export const UnsaveListingResponse = zod.object({
 /**
  * @summary Get user conversations
  */
+export const GetConversationsQueryParams = zod.object({
+  deleted: zod.coerce
+    .boolean()
+    .optional()
+    .describe(
+      "When true, return soft-deleted conversations instead of active ones",
+    ),
+});
+
 export const GetConversationsResponseItem = zod.object({
   id: zod.number(),
   listingId: zod.number(),
   listingTitle: zod.string(),
   listingImage: zod.string().nullish(),
+  isBuyer: zod.boolean().optional(),
   otherUser: zod.object({
     id: zod.number(),
     name: zod.string(),
@@ -418,8 +428,55 @@ export const GetConversationsResponseItem = zod.object({
   lastMessage: zod.string().nullish(),
   lastMessageAt: zod.date().nullish(),
   unreadCount: zod.number(),
+  isPinned: zod.boolean().optional(),
+  isDeleted: zod.boolean().optional(),
+  deletedAt: zod.date().nullish(),
 });
 export const GetConversationsResponse = zod.array(GetConversationsResponseItem);
+
+/**
+ * @summary Pin a conversation
+ */
+export const PinConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PinConversationResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Unpin a conversation
+ */
+export const UnpinConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UnpinConversationResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Soft-delete a conversation
+ */
+export const SoftDeleteConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SoftDeleteConversationResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Restore a soft-deleted conversation
+ */
+export const RestoreConversationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RestoreConversationResponse = zod.object({
+  success: zod.boolean(),
+});
 
 /**
  * @summary Get total unread message count for current user

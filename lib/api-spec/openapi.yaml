@@ -476,6 +476,12 @@ paths:
       summary: Get user conversations
       security:
         - bearerAuth: []
+      parameters:
+        - name: deleted
+          in: query
+          description: When true, return soft-deleted conversations instead of active ones
+          schema:
+            type: boolean
       responses:
         "200":
           description: List of conversations
@@ -485,6 +491,98 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Conversation"
+
+  /messages/conversations/{id}/pin:
+    post:
+      operationId: pinConversation
+      tags: [messages]
+      summary: Pin a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pinned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unpinConversation
+      tags: [messages]
+      summary: Unpin a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Unpinned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /messages/conversations/{id}/soft-delete:
+    post:
+      operationId: softDeleteConversation
+      tags: [messages]
+      summary: Soft-delete a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Soft-deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: restoreConversation
+      tags: [messages]
+      summary: Restore a soft-deleted conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
 
   /messages/unread-count:
     get:
@@ -597,6 +695,14 @@ components:
           type: string
       required:
         - message
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
 
     UnreadCountResponse:
       type: object
@@ -967,6 +1073,8 @@ components:
         listingImage:
           type: string
           nullable: true
+        isBuyer:
+          type: boolean
         otherUser:
           $ref: "#/components/schemas/SellerInfo"
         lastMessage:
@@ -978,6 +1086,14 @@ components:
           nullable: true
         unreadCount:
           type: integer
+        isPinned:
+          type: boolean
+        isDeleted:
+          type: boolean
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
       required:
         - id
         - listingId

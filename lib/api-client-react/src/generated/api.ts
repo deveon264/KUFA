@@ -28,6 +28,7 @@ import type {
   CreateListingRequest,
   CreateReportRequest,
   ErrorResponse,
+  GetConversationsParams,
   GetListingsParams,
   HealthStatus,
   ImageUploadResponse,
@@ -41,6 +42,7 @@ import type {
   RegisterRequest,
   ResetPasswordRequest,
   SendMessageRequest,
+  SuccessResponse,
   UnreadCountResponse,
   UpdateListingRequest,
   UpdateProfileRequest,
@@ -2115,39 +2117,62 @@ export const useUnsaveListing = <
 /**
  * @summary Get user conversations
  */
-export const getGetConversationsUrl = () => {
-  return `/api/messages/conversations`;
+export const getGetConversationsUrl = (params?: GetConversationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/messages/conversations?${stringifiedParams}`
+    : `/api/messages/conversations`;
 };
 
 export const getConversations = async (
+  params?: GetConversationsParams,
   options?: RequestInit,
 ): Promise<Conversation[]> => {
-  return customFetch<Conversation[]>(getGetConversationsUrl(), {
+  return customFetch<Conversation[]>(getGetConversationsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetConversationsQueryKey = () => {
-  return [`/api/messages/conversations`] as const;
+export const getGetConversationsQueryKey = (
+  params?: GetConversationsParams,
+) => {
+  return [`/api/messages/conversations`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetConversationsQueryOptions = <
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getConversations>>, TError, TData>
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetConversationsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getConversations>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetConversationsQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetConversationsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getConversations>>
-  > = ({ signal }) => getConversations({ signal, ...requestOptions });
+  > = ({ signal }) => getConversations(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getConversations>>,
@@ -2165,6 +2190,7 @@ export function useGetConversations<
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(
+  params: undefined | GetConversationsParams,
   options: {
     query: Partial<
       UseQueryOptions<
@@ -2191,6 +2217,7 @@ export function useGetConversations<
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(
+  params?: GetConversationsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -2217,6 +2244,7 @@ export function useGetConversations<
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(
+  params?: GetConversationsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -2239,6 +2267,7 @@ export function useGetConversations<
   TData = Awaited<ReturnType<typeof getConversations>>,
   TError = ErrorType<unknown>,
 >(
+  params?: GetConversationsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -2253,7 +2282,7 @@ export function useGetConversations<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getGetConversationsQueryOptions(options);
+  const queryOptions = getGetConversationsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -2262,6 +2291,360 @@ export function useGetConversations<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Pin a conversation
+ */
+export const getPinConversationUrl = (id: number) => {
+  return `/api/messages/conversations/${id}/pin`;
+};
+
+export const pinConversation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getPinConversationUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getPinConversationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pinConversation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pinConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["pinConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pinConversation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return pinConversation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PinConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pinConversation>>
+>;
+
+export type PinConversationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Pin a conversation
+ */
+export const usePinConversation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pinConversation>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pinConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getPinConversationMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Unpin a conversation
+ */
+export const getUnpinConversationUrl = (id: number) => {
+  return `/api/messages/conversations/${id}/pin`;
+};
+
+export const unpinConversation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getUnpinConversationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getUnpinConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unpinConversation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unpinConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["unpinConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unpinConversation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return unpinConversation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnpinConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof unpinConversation>>
+>;
+
+export type UnpinConversationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Unpin a conversation
+ */
+export const useUnpinConversation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof unpinConversation>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof unpinConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getUnpinConversationMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Soft-delete a conversation
+ */
+export const getSoftDeleteConversationUrl = (id: number) => {
+  return `/api/messages/conversations/${id}/soft-delete`;
+};
+
+export const softDeleteConversation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getSoftDeleteConversationUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSoftDeleteConversationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof softDeleteConversation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof softDeleteConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["softDeleteConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof softDeleteConversation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return softDeleteConversation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SoftDeleteConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof softDeleteConversation>>
+>;
+
+export type SoftDeleteConversationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Soft-delete a conversation
+ */
+export const useSoftDeleteConversation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof softDeleteConversation>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof softDeleteConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(
+    getSoftDeleteConversationMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * @summary Restore a soft-deleted conversation
+ */
+export const getRestoreConversationUrl = (id: number) => {
+  return `/api/messages/conversations/${id}/soft-delete`;
+};
+
+export const restoreConversation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getRestoreConversationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRestoreConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreConversation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["restoreConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreConversation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return restoreConversation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreConversation>>
+>;
+
+export type RestoreConversationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Restore a soft-deleted conversation
+ */
+export const useRestoreConversation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof restoreConversation>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof restoreConversation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(
+    getRestoreConversationMutationOptions(options),
+    queryClient,
+  );
+};
 
 /**
  * @summary Get total unread message count for current user
