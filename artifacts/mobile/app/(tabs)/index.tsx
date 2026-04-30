@@ -408,8 +408,7 @@ export default function HomeScreen() {
           )}
         </View>
         {selectedCategory && (
-          <Pressable onPress={clearCategory} style={styles.clearCategoryBtn}>
-            <Feather name="x-circle" size={14} color="#E53935" />
+          <Pressable onPress={clearCategory} style={styles.clearCategoryBtn} hitSlop={6}>
             <Text style={styles.clearCategoryText}>Clear filter</Text>
           </Pressable>
         )}
@@ -716,18 +715,17 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     color: "#FF3B30",
   },
   clearCategoryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: c.card,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,59,48,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,59,48,0.45)",
   },
   clearCategoryText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    color: "#E53935",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#FF3B30",
   },
   emptyContainer: {
     alignItems: "center",
