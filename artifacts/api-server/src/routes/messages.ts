@@ -4,7 +4,52 @@ import { db } from "@workspace/db";
 import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
 import { eq, and, or, desc, lt, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
-import { publishToUser, publishToUsers } from "../lib/realtime";
+import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
+import { getPushTokensForUser, sendExpoPush } from "../lib/push";
+
+function buildMessagePreview(text: string | null | undefined): string {
+  if (!text) return "Sent you a message";
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return "Sent you a message";
+  if (trimmed.length <= 140) return trimmed;
+  return `${trimmed.slice(0, 137)}…`;
+}
+
+async function sendMessagePush(
+  receiverId: number,
+  senderId: number,
+  conversationId: number,
+  messageId: number,
+  messageText: string | null,
+) {
+  try {
+    const tokens = await getPushTokensForUser(receiverId);
+    if (tokens.length === 0) return;
+
+    const [sender] = await db
+      .select({ name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.id, senderId))
+      .limit(1);
+
+    const senderName = sender?.name?.trim() || "New message";
+
+    await sendExpoPush(tokens, {
+      title: senderName,
+      body: buildMessagePreview(messageText),
+      data: {
+        type: "message:new",
+        conversationId,
+        senderId,
+        receiverId,
+        messageId,
+      },
+      channelId: "messages",
+    });
+  } catch (err) {
+    console.error("[messages] push send failed:", err);
+  }
+}
 
 const fileUpload = multer({
   storage: multer.memoryStorage(),
@@ -17,6 +62,7 @@ async function broadcastNewMessage(
   conversationId: number,
   senderId: number,
   messageId: number,
+  messageText: string | null,
 ) {
   try {
     const [conv] = await db
@@ -37,6 +83,13 @@ async function broadcastNewMessage(
       type: "conversation:updated",
       conversationId,
     });
+
+    // Fire an OS-level push notification when the receiver doesn't have a
+    // live WebSocket connection, so backgrounded/closed app users still
+    // know they got a new message.
+    if (!hasActiveSocket(receiverId)) {
+      void sendMessagePush(receiverId, senderId, conversationId, messageId, messageText);
+    }
   } catch (err) {
     console.error("[messages] broadcast failed:", err);
   }
@@ -462,7 +515,7 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
       createdAt: message.createdAt.toISOString(),
     });
 
-    void broadcastNewMessage(message.conversationId, message.senderId, message.id);
+    void broadcastNewMessage(message.conversationId, message.senderId, message.id, message.text);
   } catch (error) {
     console.error("Send message error:", error);
     res.status(500).json({ error: "Failed to send message" });
@@ -568,7 +621,7 @@ router.post(
         createdAt: message.createdAt.toISOString(),
       });
 
-      void broadcastNewMessage(message.conversationId, message.senderId, message.id);
+      void broadcastNewMessage(message.conversationId, message.senderId, message.id, message.text);
     } catch (error) {
       console.error("Send video error:", error);
       res.status(500).json({ error: "Failed to send video" });
@@ -676,7 +729,7 @@ router.post(
         createdAt: message.createdAt.toISOString(),
       });
 
-      void broadcastNewMessage(message.conversationId, message.senderId, message.id);
+      void broadcastNewMessage(message.conversationId, message.senderId, message.id, message.text);
     } catch (error) {
       console.error("Send file error:", error);
       res.status(500).json({ error: "Failed to send file" });

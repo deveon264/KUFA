@@ -19,6 +19,7 @@ import { Platform } from "react-native";
 import { configureFetch } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PushNotificationHandler } from "@/components/PushNotificationHandler";
 import { AuthProvider } from "@/context/AuthContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
 import { ThemeProvider, useColors } from "@/context/ThemeContext";
@@ -97,6 +98,7 @@ export default function RootLayout() {
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <StatusBar style="light" />
+                    <PushNotificationHandler />
                     <RootLayoutNav />
                   </KeyboardProvider>
                 </GestureHandlerRootView>

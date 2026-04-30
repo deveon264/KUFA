@@ -23,6 +23,8 @@ tags:
     description: Saved listings
   - name: reports
     description: Reports
+  - name: push-tokens
+    description: Mobile push notification tokens
 
 paths:
   /healthz:
@@ -643,6 +645,52 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
 
+  /push-tokens:
+    post:
+      operationId: registerPushToken
+      tags: [push-tokens]
+      summary: Register an Expo push notification token for the current device
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPushTokenRequest"
+      responses:
+        "201":
+          description: Push token registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          description: Invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unregisterPushToken
+      tags: [push-tokens]
+      summary: Unregister an Expo push notification token (e.g. on logout)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnregisterPushTokenRequest"
+      responses:
+        "200":
+          description: Push token unregistered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
   /reports:
     post:
       operationId: createReport
@@ -711,6 +759,36 @@ components:
           type: integer
       required:
         - unreadCount
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    RegisterPushTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Expo push token (starts with `ExponentPushToken[`).
+        platform:
+          type: string
+          enum: [ios, android, web]
+        deviceName:
+          type: string
+      required:
+        - token
+
+    UnregisterPushTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+      required:
+        - token
 
     RegisterRequest:
       type: object

@@ -529,6 +529,28 @@ export const SendMessageBody = zod.object({
 });
 
 /**
+ * @summary Register an Expo push notification token for the current device
+ */
+export const RegisterPushTokenBody = zod.object({
+  token: zod
+    .string()
+    .describe("Expo push token (starts with `ExponentPushToken[`)."),
+  platform: zod.enum(["ios", "android", "web"]).optional(),
+  deviceName: zod.string().optional(),
+});
+
+/**
+ * @summary Unregister an Expo push notification token (e.g. on logout)
+ */
+export const UnregisterPushTokenBody = zod.object({
+  token: zod.string(),
+});
+
+export const UnregisterPushTokenResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
  * @summary Report a listing
  */
 export const CreateReportBody = zod.object({

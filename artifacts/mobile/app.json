@@ -32,6 +32,7 @@
       "expo-font",
       "expo-web-browser",
       "expo-video",
+      "expo-notifications",
       [
         "expo-splash-screen",
         {

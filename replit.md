@@ -81,6 +81,7 @@ The project is structured as a pnpm workspace monorepo, facilitating shared code
     - **Auth:** Login/Register modal, 3-step Forgot Password.
     - **Post:** Create listing with image picker, category/condition selection.
     - **Chat:** Inverted message list, send/receive text, image/file/location/video (15s camera-only) sharing. Live updates arrive over a WebSocket channel (`/api/messages/ws`) wired up in `RealtimeProvider` (`artifacts/mobile/context/RealtimeContext.tsx`), which invalidates the relevant React Query keys on each `message:new` / `conversation:updated` event. The 60s `refetchInterval` is a fallback only.
+    - **Push Notifications (Expo):** When a chat message is sent and the receiver has no live WebSocket connection (`hasActiveSocket()` in `lib/realtime.ts` returns false), `broadcastNewMessage` also fires an Expo Push notification via `lib/push.ts`. Tokens are stored in the `push_tokens` table and registered/unregistered via `POST /api/push-tokens` and `DELETE /api/push-tokens`. The mobile app obtains a token after login (`AuthContext` effect), persists it in `AsyncStorage` under `kufa_push_token`, and unregisters on logout. Tapping a notification deep-links to `/chat/[id]` via the listener in `components/PushNotificationHandler.tsx`. Tokens that Expo reports as `DeviceNotRegistered` / `InvalidCredentials` / `MismatchSenderId` are deleted from the DB. Only works on physical devices in dev/standalone builds, not in plain Expo Go on iOS.
     - **Seller Profile:** Seller information and their listings.
 
 **System Design Choices:**

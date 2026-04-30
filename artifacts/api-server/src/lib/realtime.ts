@@ -75,6 +75,20 @@ export function publishToUser(userId: number, event: RealtimeEvent) {
   }
 }
 
+/**
+ * Returns true if the user currently has at least one open WebSocket
+ * connection. Used to decide whether we still need to send an OS-level
+ * push notification.
+ */
+export function hasActiveSocket(userId: number): boolean {
+  const bucket = userSockets.get(userId);
+  if (!bucket) return false;
+  for (const ws of bucket) {
+    if (ws.readyState === ws.OPEN) return true;
+  }
+  return false;
+}
+
 export function publishToUsers(userIds: Iterable<number>, event: RealtimeEvent) {
   const seen = new Set<number>();
   for (const id of userIds) {

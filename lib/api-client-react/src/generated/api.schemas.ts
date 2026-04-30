@@ -25,6 +25,30 @@ export interface UnreadCountResponse {
   unreadCount: number;
 }
 
+export interface SuccessResponse {
+  success: boolean;
+}
+
+export type RegisterPushTokenRequestPlatform =
+  (typeof RegisterPushTokenRequestPlatform)[keyof typeof RegisterPushTokenRequestPlatform];
+
+export const RegisterPushTokenRequestPlatform = {
+  ios: "ios",
+  android: "android",
+  web: "web",
+} as const;
+
+export interface RegisterPushTokenRequest {
+  /** Expo push token (starts with `ExponentPushToken[`). */
+  token: string;
+  platform?: RegisterPushTokenRequestPlatform;
+  deviceName?: string;
+}
+
+export interface UnregisterPushTokenRequest {
+  token: string;
+}
+
 export interface RegisterRequest {
   name: string;
   email: string;

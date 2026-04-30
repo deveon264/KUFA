@@ -9,6 +9,7 @@ import messagesRouter from "./messages";
 import reportsRouter from "./reports";
 import reviewsRouter from "./reviews";
 import notificationsRouter from "./notifications";
+import pushTokensRouter from "./push-tokens";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(messagesRouter);
 router.use(reportsRouter);
 router.use(reviewsRouter);
 router.use(notificationsRouter);
+router.use(pushTokensRouter);
 
 export default router;
