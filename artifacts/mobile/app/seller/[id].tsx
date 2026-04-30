@@ -332,7 +332,7 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: c.primary,
+    backgroundColor: c.accent,
     alignItems: "center",
     justifyContent: "center",
   },
