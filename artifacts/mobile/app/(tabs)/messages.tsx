@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useRef, useEffect } from "react";
+import React, { useCallback, useState, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,18 +13,36 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Swipeable } from "react-native-gesture-handler";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetUnreadCountQueryKey } from "@workspace/api-client-react";
+import {
+  useGetConversations,
+  getGetConversationsQueryKey,
+  getGetUnreadCountQueryKey,
+} from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/constants/api";
+
+const DELETED_CONVERSATIONS_QUERY_KEY = [
+  ...getGetConversationsQueryKey(),
+  { deleted: true },
+] as const;
+
+const sortConversations = (list: ConversationItem[]) =>
+  [...list].sort((a, b) => {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    if (!a.lastMessageAt) return 1;
+    if (!b.lastMessageAt) return -1;
+    return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+  });
 
 interface ConversationItem {
   id: number;
@@ -271,16 +289,49 @@ export default function MessagesScreen() {
   const queryClient = useQueryClient();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const [showDeleted, setShowDeleted] = useState(false);
-  const [mainConversations, setMainConversations] = useState<ConversationItem[]>([]);
-  const [deletedConversations, setDeletedConversations] = useState<ConversationItem[]>([]);
-  const [mainLoaded, setMainLoaded] = useState(false);
-  const [deletedLoaded, setDeletedLoaded] = useState(false);
+
+  const {
+    data: mainData,
+    isLoading: mainLoading,
+    refetch: refetchMain,
+  } = useGetConversations<ConversationItem[]>({
+    query: { enabled: !!token },
+  });
+
+  const {
+    data: deletedData,
+    isLoading: deletedLoading,
+    refetch: refetchDeleted,
+  } = useGetConversations<ConversationItem[]>({
+    query: {
+      queryKey: DELETED_CONVERSATIONS_QUERY_KEY,
+      queryFn: async () => {
+        const res = await fetch(`${API_BASE}/messages/conversations?deleted=true`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Failed to fetch deleted conversations");
+        return res.json();
+      },
+      enabled: !!token && showDeleted,
+    },
+  });
+
+  const mainConversations = mainData ?? [];
+  const deletedConversations = deletedData ?? [];
+  const conversations = showDeleted ? deletedConversations : mainConversations;
+  const loading = showDeleted
+    ? deletedLoading && deletedConversations.length === 0
+    : mainLoading && mainConversations.length === 0;
 
   const handleOpenConversation = useCallback((item: ConversationItem) => {
     const prevUnread = item.unreadCount ?? 0;
     if (prevUnread <= 0) return;
-    setMainConversations((prev) =>
-      prev.map((c) => (c.id === item.id ? { ...c, unreadCount: 0 } : c))
+    queryClient.setQueryData<ConversationItem[] | undefined>(
+      getGetConversationsQueryKey(),
+      (old) => {
+        if (!old) return old;
+        return old.map((c) => (c.id === item.id ? { ...c, unreadCount: 0 } : c));
+      }
     );
     queryClient.setQueryData<{ unreadCount: number } | undefined>(
       getGetUnreadCountQueryKey(),
@@ -291,53 +342,19 @@ export default function MessagesScreen() {
     );
   }, [queryClient]);
 
-  const conversations = showDeleted ? deletedConversations : mainConversations;
-  const loading = showDeleted ? !deletedLoaded : !mainLoaded;
-
-  const fetchConversations = useCallback(async (deleted?: boolean) => {
-    if (!token) return;
-    const isDeleted = deleted ?? showDeleted;
-    try {
-      const url = isDeleted
-        ? `${API_BASE}/messages/conversations?deleted=true`
-        : `${API_BASE}/messages/conversations`;
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (isDeleted) {
-          setDeletedConversations(data);
-          setDeletedLoaded(true);
-        } else {
-          setMainConversations(data);
-          setMainLoaded(true);
-        }
-      }
-    } catch (e) {
-      console.error("Fetch conversations error:", e);
-    }
-  }, [token, showDeleted]);
-
-  useEffect(() => {
-    fetchConversations();
-  }, [showDeleted, token]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (token) fetchConversations(false);
-    }, [token])
-  );
-
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await fetchConversations();
+      if (showDeleted) {
+        await refetchDeleted();
+      } else {
+        await refetchMain();
+      }
     } finally {
       setTimeout(() => setRefreshing(false), 300);
     }
-  }, [fetchConversations]);
+  }, [showDeleted, refetchMain, refetchDeleted]);
 
   const softDeleteChat = useCallback(async (convId: number) => {
     try {
@@ -346,13 +363,16 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setMainConversations(prev => prev.filter(c => c.id !== convId));
-        setDeletedLoaded(false);
+        queryClient.setQueryData<ConversationItem[] | undefined>(
+          getGetConversationsQueryKey(),
+          (old) => (old ? old.filter((c) => c.id !== convId) : old)
+        );
+        queryClient.invalidateQueries({ queryKey: DELETED_CONVERSATIONS_QUERY_KEY });
       }
     } catch (e) {
       console.error("Delete error:", e);
     }
-  }, [token]);
+  }, [token, queryClient]);
 
   const restoreChat = useCallback(async (convId: number) => {
     try {
@@ -361,13 +381,16 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setDeletedConversations(prev => prev.filter(c => c.id !== convId));
-        setMainLoaded(false);
+        queryClient.setQueryData<ConversationItem[] | undefined>(
+          DELETED_CONVERSATIONS_QUERY_KEY,
+          (old) => (old ? old.filter((c) => c.id !== convId) : old)
+        );
+        queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
       }
     } catch (e) {
       console.error("Restore error:", e);
     }
-  }, [token]);
+  }, [token, queryClient]);
 
   const pinChat = useCallback(async (convId: number) => {
     try {
@@ -376,21 +399,20 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setMainConversations(prev => {
-          const updated = prev.map(c => c.id === convId ? { ...c, isPinned: true } : c);
-          return updated.sort((a, b) => {
-            if (a.isPinned && !b.isPinned) return -1;
-            if (!a.isPinned && b.isPinned) return 1;
-            if (!a.lastMessageAt) return 1;
-            if (!b.lastMessageAt) return -1;
-            return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
-          });
-        });
+        queryClient.setQueryData<ConversationItem[] | undefined>(
+          getGetConversationsQueryKey(),
+          (old) => {
+            if (!old) return old;
+            return sortConversations(
+              old.map((c) => (c.id === convId ? { ...c, isPinned: true } : c))
+            );
+          }
+        );
       }
     } catch (e) {
       console.error("Pin error:", e);
     }
-  }, [token]);
+  }, [token, queryClient]);
 
   const unpinChat = useCallback(async (convId: number) => {
     try {
@@ -399,21 +421,20 @@ export default function MessagesScreen() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setMainConversations(prev => {
-          const updated = prev.map(c => c.id === convId ? { ...c, isPinned: false } : c);
-          return updated.sort((a, b) => {
-            if (a.isPinned && !b.isPinned) return -1;
-            if (!a.isPinned && b.isPinned) return 1;
-            if (!a.lastMessageAt) return 1;
-            if (!b.lastMessageAt) return -1;
-            return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
-          });
-        });
+        queryClient.setQueryData<ConversationItem[] | undefined>(
+          getGetConversationsQueryKey(),
+          (old) => {
+            if (!old) return old;
+            return sortConversations(
+              old.map((c) => (c.id === convId ? { ...c, isPinned: false } : c))
+            );
+          }
+        );
       }
     } catch (e) {
       console.error("Unpin error:", e);
     }
-  }, [token]);
+  }, [token, queryClient]);
 
   const handleDelete = useCallback((convId: number) => {
     Alert.alert(
