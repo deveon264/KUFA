@@ -428,7 +428,12 @@ export default function ChatScreen() {
   // go through, instead of the bubble silently disappearing the same way it
   // does for a user-initiated cancel.
   type PendingUpload = {
-    kind: "image" | "video" | "file";
+    // "text" entries piggyback on the same pending-uploads bookkeeping the
+    // media flows use so the failed-bubble UX (red error indicator +
+    // Retry/Delete sheet) is shared across kinds. Text sends don't have a
+    // streaming upload to abort, but we still keep an unused
+    // AbortController on the entry to keep the shape uniform.
+    kind: "image" | "video" | "file" | "text";
     progress: number;
     controller: AbortController;
     status: "uploading" | "failed";
@@ -708,100 +713,6 @@ export default function ChatScreen() {
   const typingActiveRef = useRef(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string; replyToId?: number }) => {
-    const messageText = (overrides?.text ?? newMessage).trim();
-    if (!messageText || !token) return;
-    if (!overrides) setNewMessage("");
-    // Tearing down the typing indicator immediately on send avoids a brief
-    // window where the recipient still sees "typing…" right after the
-    // message bubble lands.
-    if (typingStopTimerRef.current) {
-      clearTimeout(typingStopTimerRef.current);
-      typingStopTimerRef.current = null;
-    }
-    if (typingActiveRef.current && convId) {
-      sendTyping(convId, false);
-      typingActiveRef.current = false;
-    }
-    setSending(true);
-
-    const tempId = -Date.now();
-    const replyId = overrides?.replyToId ?? replyingTo?.id;
-
-    if (convId) {
-      const tempMsg: ChatMessage = {
-        id: tempId,
-        conversationId: convId,
-        senderId: user?.id ?? 0,
-        text: messageText,
-        imageUrl: overrides?.imageUrl ?? null,
-        locationLat: overrides?.locationLat ?? null,
-        locationLng: overrides?.locationLng ?? null,
-        locationName: overrides?.locationName ?? null,
-        replyToId: replyId ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      queryClient.setQueryData(getGetMessagesQueryKey(convId), (old: any) => {
-        if (!old) return [tempMsg];
-        return [...(old as ChatMessage[]), tempMsg];
-      });
-      flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }
-
-    try {
-      const body: {
-        text: string;
-        receiverId: number;
-        listingId: number;
-        conversationId?: number;
-        imageUrl?: string;
-        locationLat?: string;
-        locationLng?: string;
-        locationName?: string;
-        replyToId?: number;
-      } = {
-        text: messageText,
-        receiverId: parseInt(receiverId || "0"),
-        listingId: parseInt(listingId || "0"),
-      };
-      if (convId) body.conversationId = convId;
-      if (overrides?.imageUrl) body.imageUrl = overrides.imageUrl;
-      if (overrides?.locationLat) body.locationLat = overrides.locationLat;
-      if (overrides?.locationLng) body.locationLng = overrides.locationLng;
-      if (overrides?.locationName) body.locationName = overrides.locationName;
-      if (replyId) body.replyToId = replyId;
-
-      const data = await sendMessageMutation.mutateAsync({ data: body });
-      const msg = data as ChatMessage;
-      if (!convId && msg.conversationId) {
-        setConvId(msg.conversationId);
-      }
-
-      if (msg.conversationId) {
-        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(msg.conversationId) });
-      }
-      setReplyingTo(null);
-
-      // High-intent "aha" moment: the user has just sent a chat message,
-      // so a notification reminder ("get pinged when they reply") is now
-      // very tangible. The trigger is gated/cooldown-checked inside the
-      // context, so calling it on every send is safe — it only fires
-      // once per install.
-      void triggerContextualPrompt("firstMessage");
-    } catch (e) {
-      console.error("Failed to send message:", e);
-      if (convId) {
-        queryClient.setQueryData(getGetMessagesQueryKey(convId), (old: any) => {
-          if (!old) return [];
-          return (old as ChatMessage[]).filter((m) => m.id !== tempId);
-        });
-      }
-      if (!overrides) setNewMessage(messageText);
-    } finally {
-      setSending(false);
-    }
-  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping, triggerContextualPrompt]);
-
   const handlePickImage = useCallback(async () => {
     setShowAttachMenu(false);
     try {
@@ -942,21 +853,31 @@ export default function ChatScreen() {
   );
 
   // Surfaced when the user taps the failed-upload indicator on a bubble.
-  // Retry is a stub (the actual retry-from-bubble flow is tracked in a
-  // separate task) — it just dismisses the menu and leaves the failed bubble
-  // in place so the sender can decide what to do next. Delete clears the
-  // bubble entirely.
+  // Retry is wired up by callers that have the original payload handy
+  // (currently text bubbles — see the renderer below); media callers leave
+  // it unset and the action is a no-op stub for now (their retry-from-
+  // bubble flow is tracked separately). Delete clears the bubble entirely.
+  // `title` lets text bubbles show a slightly nicer "Failed to send" header
+  // since "Upload failed" reads oddly for a plain text message.
   const presentFailedUploadOptions = useCallback(
-    (tempId: number, targetConvId: number | null, errorMessage?: string) => {
+    (
+      tempId: number,
+      targetConvId: number | null,
+      errorMessage?: string,
+      onRetry?: () => void,
+      title?: string,
+    ) => {
       Alert.alert(
-        "Upload failed",
+        title ?? "Upload failed",
         errorMessage || "This message couldn't be sent.",
         [
           {
             text: "Retry",
             onPress: () => {
-              // Stub. Re-attempting the upload from the bubble is wired up
-              // in a follow-up task; for now we just close the menu.
+              if (onRetry) onRetry();
+              // Without an onRetry the action is a stub — media bubbles
+              // currently fall here; their retry-from-bubble plumbing is
+              // tracked in a follow-up task.
             },
           },
           {
@@ -1015,6 +936,172 @@ export default function ChatScreen() {
     },
     [queryClient],
   );
+
+  const sendMessage = useCallback(async (overrides?: { text?: string; imageUrl?: string; locationLat?: string; locationLng?: string; locationName?: string; replyToId?: number | null }) => {
+    const messageText = (overrides?.text ?? newMessage).trim();
+    if (!messageText || !token) return;
+    if (!overrides) setNewMessage("");
+    // Tearing down the typing indicator immediately on send avoids a brief
+    // window where the recipient still sees "typing…" right after the
+    // message bubble lands.
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (typingActiveRef.current && convId) {
+      sendTyping(convId, false);
+      typingActiveRef.current = false;
+    }
+    setSending(true);
+
+    const tempId = -Date.now();
+    // When `overrides` is provided (e.g. failed-text retry, location share,
+    // imageUrl passthrough), the caller is asserting full control over the
+    // payload. Falling back to `replyingTo?.id` here would cause a retried
+    // non-reply message to silently inherit a NEW reply the user is
+    // composing, sending it as a reply to an unrelated bubble. So when
+    // overrides are present we use overrides.replyToId verbatim (treating
+    // missing/undefined as "no reply"). Only the no-override path (the
+    // user pressing Send in the composer) inherits current `replyingTo`.
+    const replyId =
+      overrides !== undefined
+        ? (overrides.replyToId ?? null)
+        : (replyingTo?.id ?? null);
+    const currentConvId = convId;
+    // Plain text sends (no media URL passthrough, no shared location) opt
+    // into the same optimistic-bubble + failed-state plumbing the media
+    // flows use (task-215). Location / imageUrl overrides keep their old
+    // behavior (silent temp removal on failure) to avoid widening the
+    // scope of this task to other bubble kinds.
+    const isTextOnly =
+      !overrides?.imageUrl &&
+      !overrides?.locationLat &&
+      !overrides?.locationLng;
+
+    const tempMsg: ChatMessage = {
+      id: tempId,
+      // 0 placeholder for the brand-new-conv case — once the server
+      // returns the real id we swap the bubble out via replaceTempMessage.
+      conversationId: currentConvId ?? 0,
+      senderId: user?.id ?? 0,
+      text: messageText,
+      imageUrl: overrides?.imageUrl ?? null,
+      locationLat: overrides?.locationLat ?? null,
+      locationLng: overrides?.locationLng ?? null,
+      locationName: overrides?.locationName ?? null,
+      replyToId: replyId ?? null,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (currentConvId) {
+      queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+        if (!old) return [tempMsg];
+        return [...(old as ChatMessage[]), tempMsg];
+      });
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    } else if (isTextOnly) {
+      // Brand-new conversation: there's no react-query cache to write
+      // into yet (the messages query is disabled until convId is set), so
+      // park the temp alongside the media flow's pendingNewConvMessages.
+      // Without this stash, a failed first-message send would have nothing
+      // on screen to flip into the red error state.
+      setPendingNewConvMessages((prev) => [...prev, tempMsg]);
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+
+    if (isTextOnly) {
+      setPendingUploads((prev) => ({
+        ...prev,
+        [tempId]: {
+          kind: "text",
+          progress: 0,
+          // Text sends don't actually need an AbortController — the JSON
+          // POST is small and uncancellable today — but the
+          // PendingUpload shape requires one and it costs nothing to keep
+          // the type uniform across kinds.
+          controller: new AbortController(),
+          status: "uploading",
+        },
+      }));
+    }
+
+    try {
+      const body: {
+        text: string;
+        receiverId: number;
+        listingId: number;
+        conversationId?: number;
+        imageUrl?: string;
+        locationLat?: string;
+        locationLng?: string;
+        locationName?: string;
+        replyToId?: number;
+      } = {
+        text: messageText,
+        receiverId: parseInt(receiverId || "0"),
+        listingId: parseInt(listingId || "0"),
+      };
+      if (currentConvId) body.conversationId = currentConvId;
+      if (overrides?.imageUrl) body.imageUrl = overrides.imageUrl;
+      if (overrides?.locationLat) body.locationLat = overrides.locationLat;
+      if (overrides?.locationLng) body.locationLng = overrides.locationLng;
+      if (overrides?.locationName) body.locationName = overrides.locationName;
+      if (replyId) body.replyToId = replyId;
+
+      const data = await sendMessageMutation.mutateAsync({ data: body });
+      const msg = data as ChatMessage;
+      if (!currentConvId && msg.conversationId) {
+        setConvId(msg.conversationId);
+      }
+
+      const resolvedConvId = currentConvId || msg.conversationId;
+      if (isTextOnly && resolvedConvId) {
+        // Swap the temp bubble for the real server message in-place so
+        // there's no flicker between "optimistic temp" and "refetched
+        // real". replaceTempMessage also clears the pendingUploads /
+        // pendingNewConvMessages entries.
+        replaceTempMessage(resolvedConvId, tempId, msg);
+      }
+      if (resolvedConvId) {
+        queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
+      }
+      // Only the composer-driven send (no overrides) owns the reply
+      // composition state, so only clear it then. Override-driven sends
+      // (failed-text retry, location share, imageUrl passthrough) snapshot
+      // their own replyToId — touching `replyingTo` here would silently
+      // wipe a NEW reply the user is in the middle of composing.
+      if (!overrides) {
+        setReplyingTo(null);
+      }
+
+      // High-intent "aha" moment: the user has just sent a chat message,
+      // so a notification reminder ("get pinged when they reply") is now
+      // very tangible. The trigger is gated/cooldown-checked inside the
+      // context, so calling it on every send is safe — it only fires
+      // once per install.
+      void triggerContextualPrompt("firstMessage");
+    } catch (e) {
+      console.error("Failed to send message:", e);
+      if (isTextOnly) {
+        // Keep the optimistic bubble on screen with a red error indicator
+        // (matches the media bubble flow added in task-213) instead of
+        // silently dropping it back into the input field. The renderer
+        // surfaces a tap-for-options affordance with Retry / Delete.
+        markUploadFailed(tempId, "Failed to send message");
+      } else if (currentConvId) {
+        // Legacy behavior preserved for the non-text overrides path
+        // (location share, imageUrl passthrough): silently remove the
+        // temp so the user isn't left with a phantom bubble. Surfacing
+        // the failure for those bubble kinds is out of scope for this task.
+        queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
+          if (!old) return [];
+          return (old as ChatMessage[]).filter((m) => m.id !== tempId);
+        });
+      }
+    } finally {
+      setSending(false);
+    }
+  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping, triggerContextualPrompt, user?.id, replaceTempMessage, markUploadFailed]);
 
   // The actual photo upload work, parameterised by the picked asset +
   // captured replyId so the failure alert's "Try again" button can
@@ -2162,6 +2249,13 @@ export default function ChatScreen() {
         </View>
       );
     } else {
+      // Plain text bubble. When a text send fails, the optimistic bubble
+      // stays on screen and flips into a red "Failed to send. Tap for
+      // options." row instead of silently disappearing — mirrors the
+      // media bubble flow added in task-213.
+      const isTextFailed =
+        pendingUpload?.kind === "text" && pendingUpload.status === "failed";
+      const textFailedColor = isMe ? "#FFD3D0" : "#D62E1F";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
@@ -2170,6 +2264,57 @@ export default function ChatScreen() {
           >
             {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
             <Text style={[styles.messageText, isMe && styles.myMessageText]}>{item.text}</Text>
+            {isTextFailed && (
+              <Pressable
+                onPress={() =>
+                  presentFailedUploadOptions(
+                    item.id,
+                    item.conversationId,
+                    pendingUpload!.errorMessage,
+                    () => {
+                      // Real retry: snapshot the failed message's payload,
+                      // drop the failed temp + pending entry, then re-run
+                      // sendMessage so the retry shows up as a fresh
+                      // optimistic bubble (with a brand-new tempId). We
+                      // pass replyToId explicitly (null when the original
+                      // wasn't a reply) so sendMessage's override path
+                      // doesn't accidentally inherit the user's currently-
+                      // composed `replyingTo` and re-target the retry.
+                      const retryText = item.text;
+                      const retryReplyId = item.replyToId ?? null;
+                      removeTempMessage(item.conversationId, item.id);
+                      void sendMessage({
+                        text: retryText,
+                        replyToId: retryReplyId,
+                      });
+                    },
+                    "Failed to send",
+                  )
+                }
+                hitSlop={6}
+                style={fileInlineStyles.failedRow}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  pendingUpload!.errorMessage
+                    ? `Failed to send: ${pendingUpload!.errorMessage}. Tap for options.`
+                    : "Failed to send. Tap for options."
+                }
+              >
+                <Feather
+                  name="alert-circle"
+                  size={14}
+                  color={textFailedColor}
+                />
+                <Text
+                  style={[
+                    fileInlineStyles.failedText,
+                    { color: textFailedColor },
+                  ]}
+                >
+                  Failed to send. Tap for options.
+                </Text>
+              </Pressable>
+            )}
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
               {formatTime(item.createdAt)}
             </Text>
