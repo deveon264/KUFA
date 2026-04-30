@@ -78,4 +78,5 @@ export * from "./updateProfileRequest";
 export * from "./updateQuietHoursRequest";
 export * from "./updateQuietHoursResponse";
 export * from "./uploadListingImageBody";
+export * from "./uploadProfilePhotoBody";
 export * from "./user";

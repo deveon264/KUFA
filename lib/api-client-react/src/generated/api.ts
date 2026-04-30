@@ -75,6 +75,7 @@ import type {
   UpdateQuietHoursRequest,
   UpdateQuietHoursResponse,
   UploadListingImageBody,
+  UploadProfilePhotoBody,
   User,
 } from "./api.schemas";
 
@@ -2359,16 +2360,21 @@ export const uploadListingImage = async (
   uploadListingImageBody: UploadListingImageBody,
   options?: RequestInit,
 ): Promise<ImageUploadResponse> => {
+  const formData = new FormData();
+  formData.append(`image`, uploadListingImageBody.image);
+  if (uploadListingImageBody.fileName !== undefined) {
+    formData.append(`fileName`, uploadListingImageBody.fileName);
+  }
+
   return customFetch<ImageUploadResponse>(getUploadListingImageUrl(), {
     ...options,
     method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(uploadListingImageBody),
+    body: formData,
   });
 };
 
 export const getUploadListingImageMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2409,13 +2415,13 @@ export type UploadListingImageMutationResult = NonNullable<
   Awaited<ReturnType<typeof uploadListingImage>>
 >;
 export type UploadListingImageMutationBody = BodyType<UploadListingImageBody>;
-export type UploadListingImageMutationError = ErrorType<unknown>;
+export type UploadListingImageMutationError = ErrorType<ErrorResponse>;
 
 /**
  * @summary Upload a listing image
  */
 export const useUploadListingImage = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(
   options?: {
@@ -2436,6 +2442,103 @@ export const useUploadListingImage = <
 > => {
   return useMutation(
     getUploadListingImageMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * @summary Upload the current user's profile photo
+ */
+export const getUploadProfilePhotoUrl = () => {
+  return `/api/users/me/profile-photo`;
+};
+
+export const uploadProfilePhoto = async (
+  uploadProfilePhotoBody: UploadProfilePhotoBody,
+  options?: RequestInit,
+): Promise<ImageUploadResponse> => {
+  const formData = new FormData();
+  formData.append(`image`, uploadProfilePhotoBody.image);
+  if (uploadProfilePhotoBody.fileName !== undefined) {
+    formData.append(`fileName`, uploadProfilePhotoBody.fileName);
+  }
+
+  return customFetch<ImageUploadResponse>(getUploadProfilePhotoUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadProfilePhotoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadProfilePhoto>>,
+    TError,
+    { data: BodyType<UploadProfilePhotoBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadProfilePhoto>>,
+  TError,
+  { data: BodyType<UploadProfilePhotoBody> },
+  TContext
+> => {
+  const mutationKey = ["uploadProfilePhoto"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadProfilePhoto>>,
+    { data: BodyType<UploadProfilePhotoBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadProfilePhoto(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadProfilePhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadProfilePhoto>>
+>;
+export type UploadProfilePhotoMutationBody = BodyType<UploadProfilePhotoBody>;
+export type UploadProfilePhotoMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload the current user's profile photo
+ */
+export const useUploadProfilePhoto = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadProfilePhoto>>,
+      TError,
+      { data: BodyType<UploadProfilePhotoBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadProfilePhoto>>,
+  TError,
+  { data: BodyType<UploadProfilePhotoBody> },
+  TContext
+> => {
+  return useMutation(
+    getUploadProfilePhotoMutationOptions(options),
     queryClient,
   );
 };

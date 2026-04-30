@@ -453,11 +453,24 @@ export const MarkListingSoldResponse = zod.object({
  * @summary Upload a listing image
  */
 export const UploadListingImageBody = zod.object({
-  imageBase64: zod.string(),
+  image: zod.instanceof(File),
   fileName: zod.string().optional(),
 });
 
 export const UploadListingImageResponse = zod.object({
+  url: zod.string(),
+  fileName: zod.string().optional(),
+});
+
+/**
+ * @summary Upload the current user's profile photo
+ */
+export const UploadProfilePhotoBody = zod.object({
+  image: zod.instanceof(File),
+  fileName: zod.string().optional(),
+});
+
+export const UploadProfilePhotoResponse = zod.object({
   url: zod.string(),
   fileName: zod.string().optional(),
 });

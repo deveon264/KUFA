@@ -368,7 +368,12 @@ export interface PaginatedListings {
 }
 
 export interface UploadListingImageBody {
-  imageBase64: string;
+  image: Blob;
+  fileName?: string;
+}
+
+export interface UploadProfilePhotoBody {
+  image: Blob;
   fileName?: string;
 }
 

@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
@@ -9,6 +10,11 @@ import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 function isUserDeleted(deletedAt: Date | null): boolean {
   return !!deletedAt;
 }
+
+const profilePhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 const router: IRouter = Router();
 
@@ -78,6 +84,30 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
     res.status(500).json({ error: "Failed to update profile" });
   }
 });
+
+router.post(
+  "/users/me/profile-photo",
+  authMiddleware,
+  profilePhotoUpload.single("image"),
+  async (req: AuthRequest, res) => {
+    try {
+      if (!req.file) {
+        res.status(400).json({ error: "Image file is required" });
+        return;
+      }
+
+      const mimeType = req.file.mimetype || "image/jpeg";
+      const base64 = req.file.buffer.toString("base64");
+      const url = `data:${mimeType};base64,${base64}`;
+      const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "profile.jpg";
+
+      res.json({ url, fileName });
+    } catch (error) {
+      console.error("Upload profile photo error:", error);
+      res.status(500).json({ error: "Failed to upload profile photo" });
+    }
+  },
+);
 
 router.get("/users/:id", async (req, res) => {
   try {

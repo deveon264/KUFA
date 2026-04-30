@@ -7,6 +7,6 @@
  */
 
 export interface UploadListingImageBody {
-  imageBase64: string;
+  image: Blob;
   fileName?: string;
 }

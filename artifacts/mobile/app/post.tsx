@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { useGetCategories, useCreateListing, CreateListingRequestCondition, uploadListingImage } from "@workspace/api-client-react";
+import { useGetCategories, useCreateListing, CreateListingRequestCondition, useUploadListingImage } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
@@ -35,6 +35,7 @@ export default function PostScreen() {
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
   const createListingMutation = useCreateListing();
+  const uploadImageMutation = useUploadListingImage();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -92,19 +93,16 @@ export default function PostScreen() {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const convertToBase64 = async (uri: string): Promise<string> => {
-    if (uri.startsWith("data:")) return uri.split(",")[1];
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        resolve(result.split(",")[1]);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
+  const buildImagePart = async (uri: string): Promise<Blob> => {
+    if (uri.startsWith("data:")) {
+      const response = await fetch(uri);
+      return await response.blob();
+    }
+    return {
+      uri,
+      name: "listing.jpg",
+      type: "image/jpeg",
+    } as unknown as Blob;
   };
 
   const handleSubmit = async () => {
@@ -119,13 +117,13 @@ export default function PostScreen() {
 
     setLoading(true);
     try {
-      const base64Results = await Promise.all(
-        images.map((uri) => convertToBase64(uri))
-      );
       const uploadResults = await Promise.all(
-        base64Results.map((b64, i) =>
-          uploadListingImage({ imageBase64: b64, fileName: `listing_${Date.now()}_${i}.jpg` })
-        )
+        images.map(async (uri, i) => {
+          const image = await buildImagePart(uri);
+          return uploadImageMutation.mutateAsync({
+            data: { image, fileName: `listing_${Date.now()}_${i}.jpg` },
+          });
+        }),
       );
       const uploadedUrls = uploadResults.map((r) => r.url);
 

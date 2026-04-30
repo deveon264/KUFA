@@ -1,10 +1,16 @@
 import { Router, type IRouter } from "express";
+import multer from "multer";
 import { db } from "@workspace/db";
 import { listingsTable, usersTable, categoriesTable, savedListingsTable, reviewsTable } from "@workspace/db/schema";
 import type { Listing } from "@workspace/db/schema";
 import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
 import { authMiddleware, optionalAuth, type AuthRequest } from "../middlewares/auth";
 import { getCityCoordinates } from "../city-coordinates";
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+});
 
 const router: IRouter = Router();
 
@@ -393,26 +399,32 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
   }
 });
 
-router.post("/listings/upload-image", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const { imageBase64, fileName } = req.body;
+router.post(
+  "/listings/upload-image",
+  authMiddleware,
+  imageUpload.single("image"),
+  async (req: AuthRequest, res) => {
+    try {
+      if (!req.file) {
+        res.status(400).json({ error: "Image file is required" });
+        return;
+      }
 
-    if (!imageBase64) {
-      res.status(400).json({ error: "Image data is required" });
-      return;
+      const mimeType = req.file.mimetype || "image/jpeg";
+      const base64 = req.file.buffer.toString("base64");
+      const imageUrl = `data:${mimeType};base64,${base64}`;
+      const fileName = (req.body?.fileName as string | undefined) || req.file.originalname || "image.jpg";
+
+      res.json({
+        url: imageUrl,
+        fileName,
+      });
+    } catch (error) {
+      console.error("Upload image error:", error);
+      res.status(500).json({ error: "Failed to upload image" });
     }
-
-    const imageUrl = `data:image/jpeg;base64,${imageBase64}`;
-
-    res.json({
-      url: imageUrl,
-      fileName: fileName || "image.jpg",
-    });
-  } catch (error) {
-    console.error("Upload image error:", error);
-    res.status(500).json({ error: "Failed to upload image" });
-  }
-});
+  },
+);
 
 router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
   try {

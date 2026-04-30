@@ -21,7 +21,7 @@ import {
   useGetCategories,
   useUpdateListing,
   CreateListingRequestCondition,
-  uploadListingImage,
+  useUploadListingImage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -49,6 +49,7 @@ export default function EditListingScreen() {
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
   const updateMutation = useUpdateListing();
+  const uploadImageMutation = useUploadListingImage();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState("");
@@ -169,20 +170,17 @@ export default function EditListingScreen() {
     }
   };
 
-  const convertToBase64 = async (uri: string): Promise<string> => {
+  const buildImagePart = async (uri: string): Promise<Blob> => {
     const optimizedUri = await resizeImage(uri);
-    if (optimizedUri.startsWith("data:")) return optimizedUri.split(",")[1];
-    const response = await fetch(optimizedUri);
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        resolve(result.split(",")[1]);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
+    if (optimizedUri.startsWith("data:")) {
+      const response = await fetch(optimizedUri);
+      return await response.blob();
+    }
+    return {
+      uri: optimizedUri,
+      name: "listing.jpg",
+      type: "image/jpeg",
+    } as unknown as Blob;
   };
 
   const handleSave = async () => {
@@ -196,10 +194,9 @@ export default function EditListingScreen() {
       const uploadedMap = new Map<string, string>();
       for (const item of imageItems) {
         if (item.source !== "new") continue;
-        const base64 = await convertToBase64(item.uri);
-        const result = await uploadListingImage({
-          imageBase64: base64,
-          fileName: `listing_${Date.now()}.jpg`,
+        const image = await buildImagePart(item.uri);
+        const result = await uploadImageMutation.mutateAsync({
+          data: { image, fileName: `listing_${Date.now()}.jpg` },
         });
         uploadedMap.set(item.uri, result.url);
       }

@@ -598,7 +598,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               $ref: "#/components/schemas/UploadListingImageBody"
       responses:
@@ -608,6 +608,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImageUploadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/profile-photo:
+    post:
+      operationId: uploadProfilePhoto
+      tags: [users]
+      summary: Upload the current user's profile photo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadProfilePhotoBody"
+      responses:
+        "200":
+          description: Uploaded photo URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUploadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /saved:
     get:
@@ -1972,12 +2005,24 @@ components:
     UploadListingImageBody:
       type: object
       properties:
-        imageBase64:
+        image:
           type: string
+          format: binary
         fileName:
           type: string
       required:
-        - imageBase64
+        - image
+
+    UploadProfilePhotoBody:
+      type: object
+      properties:
+        image:
+          type: string
+          format: binary
+        fileName:
+          type: string
+      required:
+        - image
 
     ImageUploadResponse:
       type: object

@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { useUpdateMyProfile } from "@workspace/api-client-react";
+import { useUpdateMyProfile, useUploadProfilePhoto } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
@@ -37,6 +37,7 @@ export default function EditProfileScreen() {
   const [profilePhoto, setProfilePhoto] = useState(user?.profilePhoto ?? "");
   const [showCities, setShowCities] = useState(false);
 
+  const uploadPhoto = useUploadProfilePhoto();
   const updateProfile = useUpdateMyProfile({
     mutation: {
       onSuccess: async () => {
@@ -51,7 +52,7 @@ export default function EditProfileScreen() {
     },
   });
 
-  const saving = updateProfile.isPending;
+  const saving = updateProfile.isPending || uploadPhoto.isPending;
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -84,22 +85,28 @@ export default function EditProfileScreen() {
     }
   };
 
-  const convertToBase64Uri = async (uri: string): Promise<string> => {
-    const optimizedUri = await resizeImage(uri);
-    if (optimizedUri.startsWith("data:")) return optimizedUri;
-    const response = await fetch(optimizedUri);
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  };
-
   const isLocalUri = (uri: string) =>
     uri.startsWith("file://") || uri.startsWith("ph://") || uri.startsWith("content://") ||
     (uri.startsWith("/") && !uri.startsWith("/api"));
+
+  const uploadLocalPhoto = async (uri: string): Promise<string> => {
+    const optimizedUri = await resizeImage(uri);
+    let filePart: Blob;
+    if (optimizedUri.startsWith("data:")) {
+      const response = await fetch(optimizedUri);
+      filePart = await response.blob();
+    } else {
+      filePart = {
+        uri: optimizedUri,
+        name: "profile.jpg",
+        type: "image/jpeg",
+      } as unknown as Blob;
+    }
+    const result = await uploadPhoto.mutateAsync({
+      data: { image: filePart, fileName: "profile.jpg" },
+    });
+    return result.url;
+  };
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -110,9 +117,9 @@ export default function EditProfileScreen() {
     let photoToSave: string | null = profilePhoto || null;
     if (photoToSave && isLocalUri(photoToSave)) {
       try {
-        photoToSave = await convertToBase64Uri(photoToSave);
+        photoToSave = await uploadLocalPhoto(photoToSave);
       } catch {
-        Alert.alert("Error", "Failed to process profile photo");
+        Alert.alert("Error", "Failed to upload profile photo");
         return;
       }
     }
