@@ -10,4 +10,8 @@ import type { User } from "./user";
 export interface AuthResponse {
   token: string;
   user: User;
+  /** True when the account had a pending deletion at login time. The client should call /users/cancel-deletion to clear it. */
+  pendingDeletion?: boolean;
+  /** When the pending deletion was originally scheduled. Only present when pendingDeletion is true. */
+  deletionScheduledAt?: Date;
 }

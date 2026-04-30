@@ -4,6 +4,7 @@ import {
   login as apiLogin,
   register as apiRegister,
   getMyProfile,
+  cancelAccountDeletion,
 } from "@workspace/api-client-react";
 import type { User } from "@workspace/api-client-react";
 import {
@@ -20,6 +21,15 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
   refreshProfile: () => Promise<void>;
+  /**
+   * When the user signs back in while their account had a pending
+   * deletion, this is set to true after the client successfully calls
+   * /users/cancel-deletion. UI surfaces (e.g. the home screen) read this
+   * to show a friendly "deletion cancelled" banner. Call
+   * `dismissDeletionCancelledNotice` to clear it once acknowledged.
+   */
+  deletionCancelledNotice: boolean;
+  dismissDeletionCancelledNotice: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -28,6 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [deletionCancelledNotice, setDeletionCancelledNotice] = useState(false);
 
   useEffect(() => {
     loadStoredAuth();
@@ -58,6 +69,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem("kufa_user", JSON.stringify(data.user));
     setToken(data.token);
     setUser(data.user);
+
+    // If the server reports a pending account deletion, confirm the
+    // cancellation by calling /users/cancel-deletion and surface a banner
+    // so the user knows their previous "delete in 90 days" request was
+    // reverted. Wording is kept consistent with the deletion alert in
+    // settings.tsx ("If you log back in before then, the deletion will be
+    // cancelled."). Failure here is non-fatal — the next successful login
+    // will re-prompt the same flow.
+    if (data.pendingDeletion) {
+      try {
+        await cancelAccountDeletion();
+        setDeletionCancelledNotice(true);
+      } catch (e) {
+        console.warn("Failed to confirm cancel-deletion after login:", e);
+      }
+    }
   }, []);
 
   const handleRegister = useCallback(async (regData: { name: string; email: string; password: string; phone: string; city?: string }) => {
@@ -81,6 +108,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.removeItem("kufa_user");
     setToken(null);
     setUser(null);
+    setDeletionCancelledNotice(false);
+  }, []);
+
+  const dismissDeletionCancelledNotice = useCallback(() => {
+    setDeletionCancelledNotice(false);
   }, []);
 
   const updateUser = useCallback((updatedUser: User) => {
@@ -99,7 +131,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, updateUser]);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login: handleLogin, register: handleRegister, logout, updateUser, refreshProfile }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        login: handleLogin,
+        register: handleRegister,
+        logout,
+        updateUser,
+        refreshProfile,
+        deletionCancelledNotice,
+        dismissDeletionCancelledNotice,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

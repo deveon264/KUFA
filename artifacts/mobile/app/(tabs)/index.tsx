@@ -42,7 +42,7 @@ export default function HomeScreen() {
   const styles = createStyles(colors, isDark);
   const { width } = useWindowDimensions();
   const numColumns = useResponsiveColumns();
-  const { token, user } = useAuth();
+  const { token, user, deletionCancelledNotice, dismissDeletionCancelledNotice } = useAuth();
   const [search, setSearch] = useState("");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locationSource, setLocationSource] = useState<"city" | "gps" | null>(null);
@@ -311,6 +311,28 @@ export default function HomeScreen() {
 
   const renderScrollableContent = useCallback(() => (
     <View style={styles.headerContent}>
+      {deletionCancelledNotice && (
+        <View style={styles.deletionBanner} accessibilityRole="alert">
+          <View style={styles.deletionBannerIcon}>
+            <Feather name="check-circle" size={18} color="#1E7F4F" />
+          </View>
+          <View style={styles.deletionBannerText}>
+            <Text style={styles.deletionBannerTitle}>Welcome back!</Text>
+            <Text style={styles.deletionBannerSubtitle}>
+              Your account deletion has been cancelled. Your account and listings are safe.
+            </Text>
+          </View>
+          <Pressable
+            onPress={dismissDeletionCancelledNotice}
+            hitSlop={8}
+            accessibilityLabel="Dismiss"
+            style={styles.deletionBannerClose}
+          >
+            <Feather name="x" size={16} color="#1E7F4F" />
+          </Pressable>
+        </View>
+      )}
+
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
         <CategoryGrid
@@ -389,7 +411,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns, deletionCancelledNotice, dismissDeletionCancelledNotice, locationSource, user?.city]);
 
   const isFirstLoad = loading && !mainData && !refreshing && displayListings.length === 0;
 
@@ -717,5 +739,42 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     color: c.textMuted,
+  },
+  deletionBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: isDark ? "rgba(30,127,79,0.18)" : "rgba(30,127,79,0.10)",
+    borderWidth: 1,
+    borderColor: isDark ? "rgba(30,127,79,0.45)" : "rgba(30,127,79,0.25)",
+  },
+  deletionBannerIcon: {
+    marginTop: 2,
+  },
+  deletionBannerText: {
+    flex: 1,
+    gap: 2,
+  },
+  deletionBannerTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    color: isDark ? "#7CD3A4" : "#1E7F4F",
+  },
+  deletionBannerSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: "Inter_400Regular",
+    color: isDark ? "#BCE5CC" : "#26603F",
+  },
+  deletionBannerClose: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
   },
 });

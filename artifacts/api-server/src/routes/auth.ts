@@ -108,11 +108,14 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
-    let deletionCancelled = false;
-    if (user.deletedAt) {
-      await db.update(usersTable).set({ deletedAt: null }).where(eq(usersTable.id, user.id));
-      deletionCancelled = true;
-    }
+    // Note: We intentionally do NOT auto-clear `deletedAt` here. The mobile
+    // client is expected to call POST /users/cancel-deletion when it sees
+    // `pendingDeletion: true` in this response, so it can confirm the
+    // cancellation and surface a friendly banner to the user. If the client
+    // never makes that call (e.g. network drops between login and confirm),
+    // the next successful login will re-prompt the same flow.
+    const pendingDeletion = !!user.deletedAt;
+    const deletionScheduledAt = user.deletedAt ? user.deletedAt.toISOString() : undefined;
 
     const token = generateToken(user.id);
 
@@ -145,7 +148,8 @@ router.post("/auth/login", async (req, res) => {
         savedCount: savedCountResult.value,
         createdAt: user.createdAt.toISOString(),
       },
-      deletionCancelled,
+      pendingDeletion,
+      ...(deletionScheduledAt ? { deletionScheduledAt } : {}),
     });
   } catch (error) {
     console.error("Login error:", error);

@@ -1679,6 +1679,13 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/User"
+        pendingDeletion:
+          type: boolean
+          description: True when the account had a pending deletion at login time. The client should call /users/cancel-deletion to clear it.
+        deletionScheduledAt:
+          type: string
+          format: date-time
+          description: When the pending deletion was originally scheduled. Only present when pendingDeletion is true.
       required:
         - token
         - user
