@@ -27,9 +27,9 @@ import {
   useGetMessages,
   useSendMessage,
   useGetConversations,
-  useSendImageMessage,
-  useSendVideoMessage,
-  useSendFileMessage,
+  sendImageMessage,
+  sendVideoMessage,
+  sendFileMessage,
   useBlockUser,
   useReportUser,
   useDeleteConversation,
@@ -39,6 +39,7 @@ import {
   getGetConversationsQueryKey,
   getGetUnreadCountQueryKey,
   getCheckReviewEligibilityQueryKey,
+  type CustomFetchOptions,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
@@ -66,6 +67,63 @@ import {
   useRealtime,
 } from "@/context/RealtimeContext";
 import { TypingDots } from "@/components/TypingDots";
+
+function UploadProgressBar({
+  progress,
+  colors,
+}: {
+  progress: number;
+  colors: ColorPalette;
+}) {
+  // Clamp defensively so a slightly-out-of-range value (e.g. from a runtime
+  // that briefly reports loaded > total) can't push the bar past 100%.
+  const pct = Math.max(0, Math.min(1, progress));
+  return (
+    <View
+      style={uploadBarStyles.container}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
+    >
+      <View style={[uploadBarStyles.track, { backgroundColor: colors.border }]}>
+        <View
+          style={[
+            uploadBarStyles.fill,
+            { width: `${Math.round(pct * 100)}%`, backgroundColor: colors.accent },
+          ]}
+        />
+      </View>
+      <Text style={[uploadBarStyles.label, { color: colors.textSecondary }]}>
+        {Math.round(pct * 100)}%
+      </Text>
+    </View>
+  );
+}
+
+const uploadBarStyles = StyleSheet.create({
+  container: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: -4,
+  },
+  track: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  label: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    minWidth: 36,
+    textAlign: "right",
+  },
+});
 
 function ChatVideoPlayer({ uri, style }: { uri: string; style?: any }) {
   const [localUri, setLocalUri] = useState<string | null>(null);
@@ -141,6 +199,16 @@ export default function ChatScreen() {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [pendingImage, setPendingImage] = useState<{ uri: string; mimeType?: string | null; fileName?: string | null } | null>(null);
   const [pendingVideo, setPendingVideo] = useState<{ uri: string } | null>(null);
+  // Real-time upload progress (0-1) for the multipart photo / video / file
+  // sends. `null` means "not currently uploading" — the modal & sending
+  // banner switch into a progress UI whenever this is non-null. Mirrored on
+  // a ref because the abort handler needs the latest controller to call
+  // .abort() without re-creating the cancel callback on every render.
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadKind, setUploadKind] = useState<"image" | "video" | "file" | null>(
+    null,
+  );
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
@@ -243,9 +311,12 @@ export default function ChatScreen() {
   }, [token, convId, refetchMessages]);
 
   const sendMessageMutation = useSendMessage();
-  const sendImageMutation = useSendImageMessage();
-  const sendVideoMutation = useSendVideoMessage();
-  const sendFileMutation = useSendFileMessage();
+  // Photo / video / file sends bypass the generated react-query mutation
+  // hooks because real upload-progress reporting needs per-call options
+  // (an AbortController signal + onUploadProgress callback) that the
+  // hook-level `request` channel can't provide — orval captures it once at
+  // hook construction. We call the bare async functions instead and track
+  // pending / progress state locally (uploadProgress + sending).
   const blockUserMutation = useBlockUser();
   const reportUserMutation = useReportUser();
   const deleteConversationMutation = useDeleteConversation();
@@ -510,11 +581,61 @@ export default function ChatScreen() {
     }
   }, []);
 
+  // Shared helper for the multipart upload paths (photo / video / file).
+  // Wires an AbortController + onUploadProgress callback through the shared
+  // customFetch so the modal can show a real % bar and the user can cancel
+  // mid-flight. Returns whether the upload was aborted (so callers can skip
+  // the error toast on a user-initiated cancel).
+  const isAbortError = (err: unknown): boolean => {
+    if (!err || typeof err !== "object") return false;
+    const name = (err as { name?: unknown }).name;
+    return name === "AbortError";
+  };
+
+  const buildUploadOptions = useCallback(
+    (kind: "image" | "video" | "file"): { options: CustomFetchOptions; controller: AbortController } => {
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+      setUploadKind(kind);
+      setUploadProgress(0);
+      const options: CustomFetchOptions = {
+        signal: controller.signal,
+        onUploadProgress: (event) => {
+          // total can be 0 when the runtime can't compute the body length
+          // — fall back to an indeterminate state by leaving progress at 0
+          // until something computable arrives. We cap to 0.99 while the
+          // upload is still in flight so the bar visibly "settles" to 100%
+          // only once the server actually responds.
+          if (event.total > 0) {
+            setUploadProgress(Math.min(0.99, event.ratio));
+          }
+        },
+      };
+      return { options, controller };
+    },
+    [],
+  );
+
+  const finishUpload = useCallback(() => {
+    uploadAbortRef.current = null;
+    setUploadProgress(null);
+    setUploadKind(null);
+  }, []);
+
+  const cancelUpload = useCallback(() => {
+    const controller = uploadAbortRef.current;
+    if (controller) {
+      controller.abort();
+    }
+    // The send promise will resolve to an AbortError shortly after; the
+    // catch block below is responsible for clearing pendingImage / etc.
+  }, []);
+
   const confirmSendImage = useCallback(async () => {
     if (!pendingImage) return;
     const picked = pendingImage;
-    setPendingImage(null);
     setSending(true);
+    const { options } = buildUploadOptions("image");
     try {
       const currentConvId = convId;
       // Hand the picker URI to multipart `image` so the bytes stream up
@@ -524,8 +645,8 @@ export default function ChatScreen() {
       // ~33% per photo).
       const filename = picked.fileName?.trim() || "image.jpg";
       const mimeType = picked.mimeType?.trim() || "image/jpeg";
-      const newMessage = await sendImageMutation.mutateAsync({
-        data: {
+      const newMessage = await sendImageMessage(
+        {
           image: {
             uri: picked.uri,
             name: filename,
@@ -537,8 +658,13 @@ export default function ChatScreen() {
           listingId: String(listingId || ""),
           replyToId: replyingTo ? String(replyingTo.id) : undefined,
         },
-      });
+        options,
+      );
 
+      // Settle the bar at 100% briefly before tearing the modal down so the
+      // transition feels deliberate instead of "send → vanish".
+      setUploadProgress(1);
+      setPendingImage(null);
       if (!currentConvId && newMessage.conversationId) {
         setConvId(newMessage.conversationId);
       }
@@ -551,12 +677,22 @@ export default function ChatScreen() {
       // Same "first outbound chat artifact" trigger as text sends.
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
-      console.error("Send image error:", e);
-      Alert.alert("Error", "Failed to send image");
+      if (isAbortError(e)) {
+        // User-initiated cancel — drop the pending image silently. The
+        // server-side handler validates conv membership BEFORE writing to
+        // object storage, so an in-flight abort never leaves an orphan
+        // blob (the body never finishes streaming, so the upload to
+        // object storage never starts).
+        setPendingImage(null);
+      } else {
+        console.error("Send image error:", e);
+        Alert.alert("Error", "Failed to send image");
+      }
     } finally {
+      finishUpload();
       setSending(false);
     }
-  }, [pendingImage, convId, receiverId, listingId, replyingTo, sendImageMutation, queryClient, triggerContextualPrompt]);
+  }, [pendingImage, convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
 
   const handleCamera = useCallback(async () => {
     setShowAttachMenu(false);
@@ -625,14 +761,15 @@ export default function ChatScreen() {
 
   const confirmSendVideo = useCallback(async () => {
     if (!pendingVideo) return;
+    const picked = pendingVideo;
     setSending(true);
-    setPendingVideo(null);
+    const { options } = buildUploadOptions("video");
     try {
       const currentConvId = convId;
-      const newMessage = await sendVideoMutation.mutateAsync({
-        data: {
+      const newMessage = await sendVideoMessage(
+        {
           video: {
-            uri: pendingVideo.uri,
+            uri: picked.uri,
             name: "video.mp4",
             type: "video/mp4",
           } as unknown as Blob,
@@ -641,8 +778,11 @@ export default function ChatScreen() {
           listingId: String(listingId || ""),
           replyToId: replyingTo ? String(replyingTo.id) : undefined,
         },
-      });
+        options,
+      );
 
+      setUploadProgress(1);
+      setPendingVideo(null);
       if (!currentConvId && newMessage.conversationId) {
         setConvId(newMessage.conversationId);
       }
@@ -655,17 +795,24 @@ export default function ChatScreen() {
       // Same "first outbound chat artifact" trigger as text sends.
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
-      console.error("Send video error:", e);
-      // Mirror the file-attachment path: if the API surfaced a specific
-      // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
-      // show that to the user instead of the generic fallback so they know
-      // exactly why the send was rejected. Pinned by
-      // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
-      Alert.alert("Error", formatSendVideoErrorMessage(e));
+      if (isAbortError(e)) {
+        // User-initiated cancel — clear silently. Same orphan-blob safety
+        // as the photo path (see confirmSendImage).
+        setPendingVideo(null);
+      } else {
+        console.error("Send video error:", e);
+        // Mirror the file-attachment path: if the API surfaced a specific
+        // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
+        // show that to the user instead of the generic fallback so they know
+        // exactly why the send was rejected. Pinned by
+        // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
+        Alert.alert("Error", formatSendVideoErrorMessage(e));
+      }
     } finally {
+      finishUpload();
       setSending(false);
     }
-  }, [pendingVideo, convId, receiverId, listingId, replyingTo, sendVideoMutation, queryClient, triggerContextualPrompt]);
+  }, [pendingVideo, convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
 
   const handlePickFile = useCallback(async () => {
     setShowAttachMenu(false);
@@ -690,10 +837,11 @@ export default function ChatScreen() {
         }
 
         setSending(true);
+        const { options } = buildUploadOptions("file");
         try {
           const currentConvId = convId;
-          const newMessage = await sendFileMutation.mutateAsync({
-            data: {
+          const newMessage = await sendFileMessage(
+            {
               file: {
                 uri: file.uri,
                 name: file.name,
@@ -705,8 +853,10 @@ export default function ChatScreen() {
               listingId: String(listingId || ""),
               replyToId: replyingTo ? String(replyingTo.id) : undefined,
             },
-          });
+            options,
+          );
 
+          setUploadProgress(1);
           if (!currentConvId && newMessage.conversationId) {
             setConvId(newMessage.conversationId);
           }
@@ -719,15 +869,20 @@ export default function ChatScreen() {
           // Same "first outbound chat artifact" trigger as text sends.
           void triggerContextualPrompt("firstMessage");
         } catch (e) {
-          console.error("Send file error:", e);
-          // The API returns a friendly `error` string for 413 (too large)
-          // and 400 (unsupported type) responses — surface it so the sender
-          // understands exactly why the upload was rejected instead of
-          // seeing a generic "Failed to send file" toast. Pinned by
-          // `chatFileLimits.test.ts` → `formatSendFileAlert`.
-          const { title, message } = formatSendFileAlert(e);
-          Alert.alert(title, message);
+          if (isAbortError(e)) {
+            // User-initiated cancel from the sending banner — drop quietly.
+          } else {
+            console.error("Send file error:", e);
+            // The API returns a friendly `error` string for 413 (too large)
+            // and 400 (unsupported type) responses — surface it so the sender
+            // understands exactly why the upload was rejected instead of
+            // seeing a generic "Failed to send file" toast. Pinned by
+            // `chatFileLimits.test.ts` → `formatSendFileAlert`.
+            const { title, message } = formatSendFileAlert(e);
+            Alert.alert(title, message);
+          }
         } finally {
+          finishUpload();
           setSending(false);
         }
       }
@@ -735,7 +890,7 @@ export default function ChatScreen() {
       console.error("File pick error:", e);
       Alert.alert("Error", "Failed to pick file");
     }
-  }, [convId, receiverId, listingId, replyingTo, sendFileMutation, queryClient, triggerContextualPrompt]);
+  }, [convId, receiverId, listingId, replyingTo, queryClient, triggerContextualPrompt, buildUploadOptions, finishUpload]);
 
   // Identify file/document attachments by the marker the server prefixes
   // onto every send-file message ("📎 File: <name>"). This deliberately
@@ -1546,8 +1701,41 @@ export default function ChatScreen() {
 
       {sending && (
         <View style={styles.sendingBar}>
-          <ActivityIndicator size="small" color="#F49B4D" />
-          <Text style={styles.sendingBarText}>Sending...</Text>
+          {uploadProgress != null && uploadKind === "file" ? (
+            // For file uploads we don't show a preview modal, so the
+            // sending banner doubles as the progress UI: text % on the
+            // left, cancel button on the right, and a thin progress fill
+            // along the bottom edge so users can see real movement on
+            // slow networks.
+            <>
+              <Feather name="upload" size={14} color={colors.accent} />
+              <Text style={styles.sendingBarText}>
+                Uploading file… {Math.round(uploadProgress * 100)}%
+              </Text>
+              <Pressable
+                onPress={cancelUpload}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel upload"
+                style={styles.sendingBarCancel}
+              >
+                <Text style={styles.sendingBarCancelText}>Cancel</Text>
+              </Pressable>
+              <View style={styles.sendingBarTrack}>
+                <View
+                  style={[
+                    styles.sendingBarFill,
+                    { width: `${Math.round(uploadProgress * 100)}%` },
+                  ]}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator size="small" color="#F49B4D" />
+              <Text style={styles.sendingBarText}>Sending...</Text>
+            </>
+          )}
         </View>
       )}
 
@@ -1596,29 +1784,53 @@ export default function ChatScreen() {
         visible={!!pendingVideo}
         transparent
         animationType="fade"
-        onRequestClose={() => setPendingVideo(null)}
+        onRequestClose={() => {
+          // Block dismissing the modal mid-upload via the OS back gesture
+          // — the user must hit Cancel so we abort the request cleanly.
+          if (uploadKind === "video") return;
+          setPendingVideo(null);
+        }}
       >
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>Send this video?</Text>
-            <Text style={styles.videoLimitNote}>Max 15 seconds</Text>
+            <Text style={styles.confirmTitle}>
+              {uploadKind === "video" ? "Sending video…" : "Send this video?"}
+            </Text>
+            {uploadKind !== "video" && (
+              <Text style={styles.videoLimitNote}>Max 15 seconds</Text>
+            )}
             {pendingVideo && (
               <ChatVideoPlayer uri={pendingVideo.uri} style={styles.confirmVideo} />
             )}
+            {uploadKind === "video" && uploadProgress != null && (
+              <UploadProgressBar progress={uploadProgress} colors={colors} />
+            )}
             <View style={styles.confirmButtons}>
-              <Pressable
-                style={styles.confirmCancel}
-                onPress={() => setPendingVideo(null)}
-              >
-                <Text style={styles.confirmCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={styles.confirmSend}
-                onPress={confirmSendVideo}
-              >
-                <Feather name="send" size={16} color={colors.white} />
-                <Text style={styles.confirmSendText}>Send</Text>
-              </Pressable>
+              {uploadKind === "video" ? (
+                <Pressable
+                  style={[styles.confirmCancel, { width: "100%" }]}
+                  onPress={cancelUpload}
+                  accessibilityLabel="Cancel upload"
+                >
+                  <Text style={styles.confirmCancelText}>Cancel upload</Text>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable
+                    style={styles.confirmCancel}
+                    onPress={() => setPendingVideo(null)}
+                  >
+                    <Text style={styles.confirmCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.confirmSend}
+                    onPress={confirmSendVideo}
+                  >
+                    <Feather name="send" size={16} color={colors.white} />
+                    <Text style={styles.confirmSendText}>Send</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -1628,11 +1840,20 @@ export default function ChatScreen() {
         visible={!!pendingImage}
         transparent
         animationType="fade"
-        onRequestClose={() => setPendingImage(null)}
+        onRequestClose={() => {
+          // See pendingVideo modal: don't allow OS back to silently
+          // dismiss while we're still streaming bytes — the in-flight
+          // upload must be aborted explicitly via the Cancel button so
+          // the AbortController fires.
+          if (uploadKind === "image") return;
+          setPendingImage(null);
+        }}
       >
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>Send this photo?</Text>
+            <Text style={styles.confirmTitle}>
+              {uploadKind === "image" ? "Sending photo…" : "Send this photo?"}
+            </Text>
             {pendingImage && (
               <Image
                 source={{ uri: pendingImage.uri }}
@@ -1640,20 +1861,35 @@ export default function ChatScreen() {
                 contentFit="cover"
               />
             )}
+            {uploadKind === "image" && uploadProgress != null && (
+              <UploadProgressBar progress={uploadProgress} colors={colors} />
+            )}
             <View style={styles.confirmButtons}>
-              <Pressable
-                style={styles.confirmCancel}
-                onPress={() => setPendingImage(null)}
-              >
-                <Text style={styles.confirmCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={styles.confirmSend}
-                onPress={confirmSendImage}
-              >
-                <Feather name="send" size={16} color={colors.white} />
-                <Text style={styles.confirmSendText}>Send</Text>
-              </Pressable>
+              {uploadKind === "image" ? (
+                <Pressable
+                  style={[styles.confirmCancel, { width: "100%" }]}
+                  onPress={cancelUpload}
+                  accessibilityLabel="Cancel upload"
+                >
+                  <Text style={styles.confirmCancelText}>Cancel upload</Text>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable
+                    style={styles.confirmCancel}
+                    onPress={() => setPendingImage(null)}
+                  >
+                    <Text style={styles.confirmCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.confirmSend}
+                    onPress={confirmSendImage}
+                  >
+                    <Feather name="send" size={16} color={colors.white} />
+                    <Text style={styles.confirmSendText}>Send</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -2072,14 +2308,38 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 8,
+    paddingHorizontal: 12,
     backgroundColor: c.accentMuted,
     borderTopWidth: 1,
     borderTopColor: c.border,
+    position: "relative",
   },
   sendingBarText: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: c.accent,
+  },
+  sendingBarCancel: {
+    marginLeft: "auto",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  sendingBarCancelText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: c.accent,
+  },
+  sendingBarTrack: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 3,
+    backgroundColor: "rgba(0,0,0,0.06)",
+  },
+  sendingBarFill: {
+    height: "100%",
+    backgroundColor: c.accent,
   },
   inputBar: {
     flexDirection: "row",
