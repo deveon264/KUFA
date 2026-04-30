@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,24 +8,29 @@ import {
   Platform,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useQueryClient } from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   useGetNotifications,
   useMarkNotificationRead,
   useMarkAllNotificationsRead,
+  useUpdateNotificationPreference,
   getGetNotificationsQueryKey,
   getGetNotificationsUnreadCountQueryKey,
+  getGetNotificationPreferencesQueryKey,
 } from "@workspace/api-client-react";
 import type { AppNotification } from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { PUSH_TOKEN_STORAGE_KEY } from "@/lib/pushNotifications";
 
 const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   rating:       { icon: "star",           color: "#F5A623", bg: "#FFF8EC" },
@@ -48,6 +53,41 @@ function getTypeConfig(type: string, colors: { primary: string; surface: string 
   return config[type] ?? { icon: "bell", color: colors.primary, bg: colors.surface };
 }
 
+// Mirrors `categoryForNotificationType` in
+// `artifacts/api-server/src/lib/notification-preferences.ts`. Returns null
+// for types not gated by a category. The "account" category is intentionally
+// non-mutable on the server (security/system messages must always be
+// delivered), so the row's mute action shows an explanatory alert instead.
+const NOT_MUTABLE = Symbol("not-mutable");
+type CategoryResult = string | null | typeof NOT_MUTABLE;
+
+function getCategoryForNotificationType(type: string): CategoryResult {
+  switch (type) {
+    case "message:new":
+      return "messages";
+    case "rating":
+      return "ratings";
+    case "recommendation":
+      return "recommendations";
+    case "safety":
+      return "safety_tips";
+    case "admin":
+      return "admin";
+    case "system":
+      return NOT_MUTABLE;
+    default:
+      return null;
+  }
+}
+
+const CATEGORY_LABEL: Record<string, string> = {
+  messages: "Messages",
+  ratings: "Ratings & reviews",
+  recommendations: "Recommendations",
+  safety_tips: "Safety tips",
+  admin: "Announcements from KUFA",
+};
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -64,10 +104,12 @@ function NotificationRow({
   item,
   expanded,
   onPress,
+  onLongPress,
 }: {
   item: AppNotification;
   expanded: boolean;
   onPress: (id: number) => void;
+  onLongPress: (item: AppNotification) => void;
 }) {
   const colors = useColors();
   const { isDark } = useTheme();
@@ -82,6 +124,8 @@ function NotificationRow({
         pressed && { opacity: 0.75 },
       ]}
       onPress={() => onPress(item.id)}
+      onLongPress={() => onLongPress(item)}
+      delayLongPress={350}
     >
       <View style={[styles.iconWrap, { backgroundColor: cfg.bg }]}>
         <Feather name={cfg.icon as any} size={20} color={cfg.color} />
@@ -98,7 +142,7 @@ function NotificationRow({
           {item.body}
         </Text>
         {expanded && (
-          <Text style={styles.tapHint}>Tap to collapse</Text>
+          <Text style={styles.tapHint}>Tap to collapse · Long-press to mute</Text>
         )}
       </View>
 
@@ -117,6 +161,26 @@ export default function NotificationsScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [snackbar, setSnackbar] = useState<
+    | { categoryLabel: string }
+    | null
+  >(null);
+  const snackbarTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showSnackbar = (next: { categoryLabel: string }) => {
+    if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
+    setSnackbar(next);
+    snackbarTimer.current = setTimeout(() => {
+      setSnackbar(null);
+      snackbarTimer.current = null;
+    }, 5000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
+    };
+  }, []);
 
   const {
     data: notificationsData,
@@ -138,6 +202,7 @@ export default function NotificationsScreen() {
   const markReadMutation = useMarkNotificationRead();
   const markAllReadMutation = useMarkAllNotificationsRead();
   const markingAll = markAllReadMutation.isPending;
+  const updatePreference = useUpdateNotificationPreference();
 
   const onRefresh = async () => {
     await refetch();
@@ -176,6 +241,100 @@ export default function NotificationsScreen() {
         invalidateNotifications();
       }
     }
+  };
+
+  const muteCategory = async (category: string) => {
+    let pushToken: string | null = null;
+    try {
+      pushToken = await AsyncStorage.getItem(PUSH_TOKEN_STORAGE_KEY);
+    } catch {
+      pushToken = null;
+    }
+    if (!pushToken) {
+      // No registered device on this user/install — preferences are
+      // per-device, so without a token we can't persist a mute. Send the
+      // user to the screen that explains this and offers to enable
+      // notifications.
+      Alert.alert(
+        "Notifications aren't set up yet",
+        "We can only mute categories on a device that has notifications turned on. Open notification settings to enable them first.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Open settings",
+            onPress: () => router.push("/notification-preferences"),
+          },
+        ],
+      );
+      return;
+    }
+    try {
+      await updatePreference.mutateAsync({
+        data: { pushToken, category, enabled: false },
+      });
+      // Invalidate the preferences query so the dedicated screen reflects
+      // the new value the next time the user visits it.
+      queryClient.invalidateQueries({
+        queryKey: getGetNotificationPreferencesQueryKey({ pushToken }),
+      });
+      showSnackbar({ categoryLabel: CATEGORY_LABEL[category] ?? category });
+    } catch {
+      Alert.alert(
+        "Couldn't mute",
+        "We couldn't update your notification preferences. Please try again.",
+      );
+    }
+  };
+
+  const confirmMute = (label: string): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (Platform.OS === "web") {
+        // RN-Web maps Alert.alert to window.alert (single OK button), so
+        // use window.confirm for a working two-option prompt.
+        const ok = typeof window !== "undefined" && window.confirm
+          ? window.confirm(
+              `Stop notifications like this?\n\nWe'll mute "${label}" pushes on this device. You can turn them back on in notification settings.`,
+            )
+          : true;
+        resolve(ok);
+        return;
+      }
+      Alert.alert(
+        "Stop notifications like this?",
+        `We'll mute "${label}" pushes on this device. You can turn them back on in notification settings.`,
+        [
+          { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+          {
+            text: "Mute",
+            style: "destructive",
+            onPress: () => resolve(true),
+          },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+  };
+
+  const handleLongPress = async (item: AppNotification) => {
+    const category = getCategoryForNotificationType(item.type);
+    if (category === NOT_MUTABLE) {
+      Alert.alert(
+        "Always-on notification",
+        "Account and security alerts can't be muted — you'll keep getting these so we can let you know about important changes to your account.",
+      );
+      return;
+    }
+    if (category === null) {
+      Alert.alert(
+        "Can't mute this notification",
+        "This kind of alert isn't tied to a category we can turn off.",
+      );
+      return;
+    }
+    const label = CATEGORY_LABEL[category] ?? category;
+    const confirmed = await confirmMute(label);
+    if (!confirmed) return;
+    await muteCategory(category);
   };
 
   const markAllRead = async () => {
@@ -234,7 +393,14 @@ export default function NotificationsScreen() {
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => <NotificationRow item={item} expanded={expandedId === item.id} onPress={handlePress} />}
+          renderItem={({ item }) => (
+            <NotificationRow
+              item={item}
+              expanded={expandedId === item.id}
+              onPress={handlePress}
+              onLongPress={handleLongPress}
+            />
+          )}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: insets.bottom + 24 },
@@ -261,6 +427,32 @@ export default function NotificationsScreen() {
             </View>
           }
         />
+      )}
+
+      {snackbar && (
+        <View
+          style={[
+            styles.snackbar,
+            { bottom: insets.bottom + 16 },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
+          <Feather name="bell-off" size={16} color={colors.white} />
+          <Text style={styles.snackbarText} numberOfLines={2}>
+            Muted "{snackbar.categoryLabel}" notifications
+          </Text>
+          <Pressable
+            onPress={() => {
+              if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
+              setSnackbar(null);
+              router.push("/notification-preferences");
+            }}
+            hitSlop={10}
+            style={styles.snackbarLinkBtn}
+          >
+            <Text style={styles.snackbarLink}>Settings</Text>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -415,5 +607,37 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     color: c.textMuted,
     textAlign: "center",
     lineHeight: 21,
+  },
+  snackbar: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: isDark ? "#1F2422" : "#2A2F2D",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  snackbarText: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  snackbarLinkBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  snackbarLink: {
+    color: "#F49B4D",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
 });
