@@ -67,6 +67,16 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # Dedupe @types/react and @types/react-dom across the workspace so the same
+  # React type definitions are used everywhere. Without this, expo / react-native
+  # peer deps pull in an older @types/react that pnpm hoists into
+  # node_modules/.pnpm/node_modules/@types/react, and TypeScript resolves it
+  # when type-checking artifacts whose dependencies (e.g. react-day-picker,
+  # lucide-react) don't declare @types/react themselves. The duplicate type
+  # identities then surface as TS2322 "Two different types with this name
+  # exist, but they are unrelated." in the mockup-sandbox UI components.
+  "@types/react": "^19.2.0"
+  "@types/react-dom": "^19.2.0"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"

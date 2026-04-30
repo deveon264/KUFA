@@ -39,7 +39,7 @@ isValidation = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pnpm run typecheck:libs && pnpm --filter @workspace/mobile --filter @workspace/api-server -r typecheck"
+args = "pnpm run typecheck"
 
 [[workflows.workflow]]
 name = "codegen-stable"
