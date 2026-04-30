@@ -73,13 +73,46 @@ import { TypingDots } from "@/components/TypingDots";
 // still streaming to the server. Mirrors the WhatsApp / iMessage pattern: a
 // dim layer with the live percentage in the middle and a small cancel
 // affordance in the corner so the user can abort before the upload finishes.
+//
+// When `status === "failed"` the same surface flips to a red error state so
+// the optimistic bubble doesn't silently vanish on a network/server error
+// (which would otherwise look identical to a user-initiated cancel). Tapping
+// the overlay opens a Retry/Delete action sheet via `onErrorPress`.
 function MediaUploadOverlay({
   progress,
   onCancel,
+  status,
+  errorMessage,
+  onErrorPress,
 }: {
   progress: number;
   onCancel: () => void;
+  status: "uploading" | "failed";
+  errorMessage?: string;
+  onErrorPress: () => void;
 }) {
+  if (status === "failed") {
+    const a11yLabel = errorMessage
+      ? `Upload failed: ${errorMessage}. Tap for options.`
+      : "Upload failed. Tap for options.";
+    return (
+      <Pressable
+        onPress={onErrorPress}
+        style={mediaOverlayStyles.container}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+      >
+        <View style={mediaOverlayStyles.dimError} pointerEvents="none" />
+        <View style={mediaOverlayStyles.center} pointerEvents="none">
+          <View style={mediaOverlayStyles.errorBadge}>
+            <Feather name="alert-circle" size={22} color="#FFFFFF" />
+          </View>
+          <Text style={mediaOverlayStyles.errorTitle}>Failed to send</Text>
+          <Text style={mediaOverlayStyles.errorHint}>Tap for options</Text>
+        </View>
+      </Pressable>
+    );
+  }
   const pct = Math.max(0, Math.min(1, progress));
   const display = Math.round(pct * 100);
   return (
@@ -162,6 +195,30 @@ const mediaOverlayStyles = StyleSheet.create({
     height: "100%",
     backgroundColor: "#FFFFFF",
   },
+  dimError: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  errorBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FF3B30",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  errorTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    color: "#FFFFFF",
+  },
+  errorHint: {
+    marginTop: 2,
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,255,255,0.85)",
+  },
 });
 
 // Inline progress shown inside a file bubble (which has no image preview to
@@ -173,12 +230,41 @@ function FileUploadInline({
   onCancel,
   isMe,
   colors,
+  status,
+  errorMessage,
+  onErrorPress,
 }: {
   progress: number;
   onCancel: () => void;
   isMe: boolean;
   colors: ColorPalette;
+  status: "uploading" | "failed";
+  errorMessage?: string;
+  onErrorPress: () => void;
 }) {
+  if (status === "failed") {
+    // File bubbles have no preview surface, so the failed state lives as a
+    // compact inline row below the filename. Tapping it surfaces the same
+    // Retry/Delete sheet the media overlay opens.
+    const errorColor = isMe ? "#FFD3D0" : "#D62E1F";
+    const a11yLabel = errorMessage
+      ? `Upload failed: ${errorMessage}. Tap for options.`
+      : "Upload failed. Tap for options.";
+    return (
+      <Pressable
+        onPress={onErrorPress}
+        hitSlop={6}
+        style={fileInlineStyles.failedRow}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+      >
+        <Feather name="alert-circle" size={14} color={errorColor} />
+        <Text style={[fileInlineStyles.failedText, { color: errorColor }]}>
+          Failed to send. Tap for options.
+        </Text>
+      </Pressable>
+    );
+  }
   const pct = Math.max(0, Math.min(1, progress));
   const display = Math.round(pct * 100);
   const trackBg = isMe ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.1)";
@@ -238,6 +324,16 @@ const fileInlineStyles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
   },
   cancel: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  failedRow: {
+    marginTop: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  failedText: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
   },
@@ -324,10 +420,18 @@ export default function ChatScreen() {
   // waiting for the bytes to finish streaming. The AbortController is
   // captured here so the bubble's cancel button can abort the in-flight
   // request even after the modal that started it has been dismissed.
+  // Each entry tracks one in-flight (or already-failed) optimistic upload.
+  // `status` flips from "uploading" to "failed" when the upload errors out
+  // for a non-cancel reason — at that point the bubble stays on screen with
+  // a red error indicator so the sender notices the message didn't actually
+  // go through, instead of the bubble silently disappearing the same way it
+  // does for a user-initiated cancel.
   type PendingUpload = {
     kind: "image" | "video" | "file";
     progress: number;
     controller: AbortController;
+    status: "uploading" | "failed";
+    errorMessage?: string;
   };
   const [pendingUploads, setPendingUploads] = useState<Record<number, PendingUpload>>({});
   // Optimistic media bubbles inserted BEFORE a real conversation id exists.
@@ -799,6 +903,60 @@ export default function ChatScreen() {
     [queryClient],
   );
 
+  // Flip a still-pending upload entry into the "failed" state. The temp
+  // bubble stays in the chat cache (we deliberately do NOT call
+  // removeTempMessage) so the sender can see something went wrong, mirroring
+  // WhatsApp / iMessage. The bubble's overlay/inline UI keys off this state
+  // to render a red error badge instead of the progress bar.
+  const markUploadFailed = useCallback(
+    (tempId: number, errorMessage: string) => {
+      setPendingUploads((prev) => {
+        const entry = prev[tempId];
+        if (!entry) return prev;
+        return {
+          ...prev,
+          [tempId]: {
+            ...entry,
+            status: "failed",
+            errorMessage,
+            progress: 0,
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  // Surfaced when the user taps the failed-upload indicator on a bubble.
+  // Retry is a stub (the actual retry-from-bubble flow is tracked in a
+  // separate task) — it just dismisses the menu and leaves the failed bubble
+  // in place so the sender can decide what to do next. Delete clears the
+  // bubble entirely.
+  const presentFailedUploadOptions = useCallback(
+    (tempId: number, targetConvId: number | null, errorMessage?: string) => {
+      Alert.alert(
+        "Upload failed",
+        errorMessage || "This message couldn't be sent.",
+        [
+          {
+            text: "Retry",
+            onPress: () => {
+              // Stub. Re-attempting the upload from the bubble is wired up
+              // in a follow-up task; for now we just close the menu.
+            },
+          },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: () => removeTempMessage(targetConvId, tempId),
+          },
+          { text: "Cancel", style: "cancel" },
+        ],
+      );
+    },
+    [removeTempMessage],
+  );
+
   // Swap the temp bubble for the real server message after a successful
   // upload. We rewrite the cache in-place (instead of relying on the
   // refetch alone) so the bubble doesn't blink out and back in between
@@ -894,7 +1052,7 @@ export default function ChatScreen() {
       flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
-        [tempId]: { kind: "image", progress: 0, controller },
+        [tempId]: { kind: "image", progress: 0, controller, status: "uploading" },
       }));
 
       try {
@@ -931,24 +1089,33 @@ export default function ChatScreen() {
         // Same "first outbound chat artifact" trigger as text sends.
         void triggerContextualPrompt("firstMessage");
       } catch (e) {
-        removeTempMessage(currentConvId, tempId);
         if (isAbortError(e)) {
           // User-initiated cancel — silent. The server-side handler validates
           // conv membership BEFORE writing to object storage, so an in-flight
           // abort never leaves an orphan blob (the body never finishes
           // streaming, so the upload to object storage never starts).
+          removeTempMessage(currentConvId, tempId);
         } else {
           console.error("Send image error:", e);
-          // Offer a one-tap retry that re-runs the same upload with the
-          // same picked payload + replyId (task-209). The picker URI is
-          // still valid and the captured replyId preserves the original
-          // quoted message even though the live `replyingTo` was cleared
-          // when the user tapped Send. Going through the ref keeps the
-          // retry bound to the latest closure so it picks up the freshest
-          // convId if the component re-rendered while the alert was up.
+          const errorMessage = "Failed to send image";
+          if (currentConvId) {
+            // Keep the optimistic bubble on screen with a red error indicator
+            // (task-213) so the upload failure isn't indistinguishable from a
+            // user-initiated cancel. Tapping the indicator opens a Retry/Delete
+            // sheet via presentFailedUploadOptions.
+            markUploadFailed(tempId, errorMessage);
+          } else {
+            // No conv yet → no bubble to mark; just clean up the orphan
+            // pending entry. The toast below still notifies the sender.
+            removeTempMessage(currentConvId, tempId);
+          }
+          // Also surface the immediate "Try again" alert (task-209). Going
+          // through the ref keeps the retry bound to the latest closure so
+          // it picks up the freshest convId if the component re-rendered
+          // while the alert was up.
           Alert.alert(
             "Error",
-            "Failed to send image",
+            errorMessage,
             buildUploadRetryAlertButtons(() => {
               void performImageUploadRef.current(picked, replyId);
             }),
@@ -956,7 +1123,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   // Latest-closure ref so the failure alert's "Try again" button always
@@ -1086,7 +1253,7 @@ export default function ChatScreen() {
       flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
-        [tempId]: { kind: "video", progress: 0, controller },
+        [tempId]: { kind: "video", progress: 0, controller, status: "uploading" },
       }));
 
       try {
@@ -1118,10 +1285,10 @@ export default function ChatScreen() {
         // Same "first outbound chat artifact" trigger as text sends.
         void triggerContextualPrompt("firstMessage");
       } catch (e) {
-        removeTempMessage(currentConvId, tempId);
         if (isAbortError(e)) {
           // User-initiated cancel — silent. Same orphan-blob safety as the
           // photo path (see performImageUpload).
+          removeTempMessage(currentConvId, tempId);
         } else {
           console.error("Send video error:", e);
           // Mirror the file-attachment path: if the API surfaced a specific
@@ -1129,10 +1296,19 @@ export default function ChatScreen() {
           // show that to the user instead of the generic fallback so they know
           // exactly why the send was rejected. Pinned by
           // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
+          const errorMessage = formatSendVideoErrorMessage(e);
+          if (currentConvId) {
+            // Keep the optimistic bubble visible with a red error indicator
+            // (task-213) so the upload failure isn't indistinguishable from a
+            // user-initiated cancel.
+            markUploadFailed(tempId, errorMessage);
+          } else {
+            removeTempMessage(currentConvId, tempId);
+          }
           // The "Try again" button re-runs the same upload (task-209).
           Alert.alert(
             "Error",
-            formatSendVideoErrorMessage(e),
+            errorMessage,
             buildUploadRetryAlertButtons(() => {
               void performVideoUploadRef.current(picked, replyId);
             }),
@@ -1140,7 +1316,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performVideoUploadRef = useRef(performVideoUpload);
@@ -1206,7 +1382,7 @@ export default function ChatScreen() {
       flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
       setPendingUploads((prev) => ({
         ...prev,
-        [tempId]: { kind: "file", progress: 0, controller },
+        [tempId]: { kind: "file", progress: 0, controller, status: "uploading" },
       }));
 
       try {
@@ -1239,9 +1415,9 @@ export default function ChatScreen() {
         // Same "first outbound chat artifact" trigger as text sends.
         void triggerContextualPrompt("firstMessage");
       } catch (e) {
-        removeTempMessage(currentConvId, tempId);
         if (isAbortError(e)) {
           // User-initiated cancel from the bubble — drop quietly.
+          removeTempMessage(currentConvId, tempId);
         } else {
           console.error("Send file error:", e);
           // The API returns a friendly `error` string for 413 (too large)
@@ -1249,8 +1425,16 @@ export default function ChatScreen() {
           // understands exactly why the upload was rejected instead of
           // seeing a generic "Failed to send file" toast. Pinned by
           // `chatFileLimits.test.ts` → `formatSendFileAlert`.
-          // The "Try again" button re-runs the same upload (task-209).
           const { title, message } = formatSendFileAlert(e);
+          if (currentConvId) {
+            // Keep the file bubble visible with an inline failed indicator
+            // (task-213); tapping it opens the same Retry/Delete sheet the
+            // media overlays use.
+            markUploadFailed(tempId, message);
+          } else {
+            removeTempMessage(currentConvId, tempId);
+          }
+          // The "Try again" button re-runs the same upload (task-209).
           Alert.alert(
             title,
             message,
@@ -1261,7 +1445,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage],
+    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performFileUploadRef = useRef(performFileUpload);
@@ -1761,7 +1945,12 @@ export default function ChatScreen() {
         </View>
       );
     } else if (item.imageUrl && isVideoUrl(item.imageUrl)) {
-      const isUploadingVideo = pendingUpload?.kind === "video";
+      // True while the bubble has an in-flight OR already-failed video
+      // upload — both states should suppress the native player (failed
+      // bytes never made it to the server, so the local URI is the only
+      // playable copy and we'd rather keep the surface stable for the
+      // overlay).
+      const hasPendingVideo = pendingUpload?.kind === "video";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
@@ -1774,7 +1963,7 @@ export default function ChatScreen() {
               </View>
             )}
             <View style={styles.videoContainer}>
-              {isUploadingVideo ? (
+              {hasPendingVideo ? (
                 // Suppress the native video player while uploading: the
                 // local picker URI plays fine but the controls would race
                 // with the in-progress XHR if the user hit play. A static
@@ -1793,6 +1982,15 @@ export default function ChatScreen() {
                 <MediaUploadOverlay
                   progress={pendingUpload.progress}
                   onCancel={() => cancelPendingUpload(item.id)}
+                  status={pendingUpload.status}
+                  errorMessage={pendingUpload.errorMessage}
+                  onErrorPress={() =>
+                    presentFailedUploadOptions(
+                      item.id,
+                      item.conversationId,
+                      pendingUpload.errorMessage,
+                    )
+                  }
                 />
               )}
             </View>
@@ -1806,7 +2004,17 @@ export default function ChatScreen() {
       const fileName = item.text.startsWith(FILE_TEXT_PREFIX)
         ? item.text.slice(FILE_TEXT_PREFIX.length)
         : item.text;
-      const isUploadingFile = pendingUpload?.kind === "file";
+      // True for both in-flight and failed file uploads. Either way the
+      // file isn't actually available on the server yet, so tap-to-open
+      // would point at a local cache path the receiver couldn't share.
+      const hasPendingFile = pendingUpload?.kind === "file";
+      const isFileUploading = hasPendingFile && pendingUpload!.status === "uploading";
+      const isFileFailed = hasPendingFile && pendingUpload!.status === "failed";
+      const fileTapHint = isFileUploading
+        ? "Uploading…"
+        : isFileFailed
+          ? "Not sent"
+          : "Tap to open";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
@@ -1814,9 +2022,9 @@ export default function ChatScreen() {
             // Don't try to open the local cache file before it's been
             // accepted by the server — `openFile` would download from a
             // local path that may not be shareable yet, and the bubble's
-            // explicit Cancel control inside the inline progress UI is
-            // the supported way to abort.
-            onPress={isUploadingFile ? undefined : () => openFile(item.imageUrl!, fileName)}
+            // explicit Cancel/error control inside the inline UI is the
+            // supported way to abort or recover.
+            onPress={hasPendingFile ? undefined : () => openFile(item.imageUrl!, fileName)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && renderReplyPreview(item.replyTo, isMe)}
@@ -1828,17 +2036,24 @@ export default function ChatScreen() {
                 <Text style={styles.fileNameText} numberOfLines={2}>
                   {fileName}
                 </Text>
-                <Text style={styles.fileTapText}>
-                  {isUploadingFile ? "Uploading…" : "Tap to open"}
-                </Text>
+                <Text style={styles.fileTapText}>{fileTapHint}</Text>
               </View>
             </View>
-            {isUploadingFile && (
+            {hasPendingFile && (
               <FileUploadInline
                 progress={pendingUpload!.progress}
                 onCancel={() => cancelPendingUpload(item.id)}
                 isMe={isMe}
                 colors={colors}
+                status={pendingUpload!.status}
+                errorMessage={pendingUpload!.errorMessage}
+                onErrorPress={() =>
+                  presentFailedUploadOptions(
+                    item.id,
+                    item.conversationId,
+                    pendingUpload!.errorMessage,
+                  )
+                }
               />
             )}
             <Text style={[styles.messageTime, isMe && styles.myMessageTime, !isMe && styles.theirMessageMeta]}>
@@ -1854,15 +2069,17 @@ export default function ChatScreen() {
       // are recognized by `resolveImageUri` as already-absolute and pass
       // through unchanged so old conversations keep rendering.
       const resolvedImageUri = resolveImageUri(item.imageUrl) ?? item.imageUrl;
-      const isUploadingImage = pendingUpload?.kind === "image";
+      // True for both in-flight and failed image uploads; the overlay
+      // covers the preview either way.
+      const hasPendingImage = pendingUpload?.kind === "image";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4 }]}
             // Don't open the full-screen viewer for an image whose bytes
-            // are still in flight — the local URI works but the cancel
-            // button on the overlay is the intended interaction.
-            onPress={isUploadingImage ? undefined : () => setViewingImage(resolvedImageUri)}
+            // are still in flight (or already failed) — the overlay's
+            // cancel/error tap is the intended interaction.
+            onPress={hasPendingImage ? undefined : () => setViewingImage(resolvedImageUri)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -1880,6 +2097,15 @@ export default function ChatScreen() {
                 <MediaUploadOverlay
                   progress={pendingUpload.progress}
                   onCancel={() => cancelPendingUpload(item.id)}
+                  status={pendingUpload.status}
+                  errorMessage={pendingUpload.errorMessage}
+                  onErrorPress={() =>
+                    presentFailedUploadOptions(
+                      item.id,
+                      item.conversationId,
+                      pendingUpload.errorMessage,
+                    )
+                  }
                 />
               )}
             </View>
