@@ -22,6 +22,7 @@ router.get("/categories", async (_req, res) => {
           id: cat.id,
           name: cat.name,
           icon: cat.icon,
+          iconSet: cat.iconSet,
           listingsCount: countResult.value,
         };
       })

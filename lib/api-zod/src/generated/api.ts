@@ -140,6 +140,7 @@ export const GetCategoriesResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
   icon: zod.string(),
+  iconSet: zod.enum(["feather", "mci"]),
   listingsCount: zod.number(),
 });
 export const GetCategoriesResponse = zod.array(GetCategoriesResponseItem);

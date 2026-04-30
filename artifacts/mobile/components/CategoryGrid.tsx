@@ -2,13 +2,13 @@ import React, { useRef, useEffect, useMemo } from "react";
 import { StyleSheet, Text, View, Pressable, ScrollView } from "react-native";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useColors } from "@/context/ThemeContext";
-import { CATEGORY_ICONS } from "@/constants/categories";
 import type { ColorPalette } from "@/constants/colors";
 
 interface Category {
   id: number;
   name: string;
   icon: string;
+  iconSet?: "feather" | "mci";
   listingsCount: number;
 }
 
@@ -51,7 +51,8 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
     >
       {categories.map((cat) => {
         const isSelected = selectedId === cat.id;
-        const iconInfo = CATEGORY_ICONS[cat.name] || { name: cat.icon || "package", set: "feather" as const };
+        const iconName = cat.icon || "package";
+        const iconSet: "feather" | "mci" = cat.iconSet ?? "feather";
         const iconColor = isSelected ? colors.white : colors.accent;
         return (
           <Pressable
@@ -60,15 +61,15 @@ export function CategoryGrid({ categories, onSelect, selectedId }: CategoryGridP
             onPress={() => onSelect(cat)}
           >
             <View style={[styles.iconContainer, isSelected && styles.iconSelected]}>
-              {iconInfo.set === "mci" ? (
+              {iconSet === "mci" ? (
                 <MaterialCommunityIcons
-                  name={iconInfo.name as any}
+                  name={iconName as any}
                   size={24}
                   color={iconColor}
                 />
               ) : (
                 <Feather
-                  name={iconInfo.name as any}
+                  name={iconName as any}
                   size={22}
                   color={iconColor}
                 />

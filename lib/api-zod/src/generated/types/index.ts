@@ -8,6 +8,7 @@
 
 export * from "./authResponse";
 export * from "./category";
+export * from "./categoryIconSet";
 export * from "./conversation";
 export * from "./createListingRequest";
 export * from "./createListingRequestCondition";

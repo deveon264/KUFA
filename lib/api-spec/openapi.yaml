@@ -729,12 +729,16 @@ components:
           type: string
         icon:
           type: string
+        iconSet:
+          type: string
+          enum: [feather, mci]
         listingsCount:
           type: integer
       required:
         - id
         - name
         - icon
+        - iconSet
         - listingsCount
 
     Listing:

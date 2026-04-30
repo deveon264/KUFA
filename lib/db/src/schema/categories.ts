@@ -6,6 +6,7 @@ export const categoriesTable = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   icon: text("icon").notNull(),
+  iconSet: text("icon_set").notNull().default("feather"),
   displayOrder: integer("display_order").notNull().default(9999),
 });
 

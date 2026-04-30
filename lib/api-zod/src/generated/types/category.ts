@@ -5,10 +5,12 @@
  * KUFA Marketplace API
  * OpenAPI spec version: 0.1.0
  */
+import type { CategoryIconSet } from "./categoryIconSet";
 
 export interface Category {
   id: number;
   name: string;
   icon: string;
+  iconSet: CategoryIconSet;
   listingsCount: number;
 }

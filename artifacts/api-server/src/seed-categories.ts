@@ -36,10 +36,10 @@ export async function seedCategories() {
       const displayOrder = i;
       await db
         .insert(categoriesTable)
-        .values({ name: cat.name, icon: cat.icon, displayOrder })
+        .values({ name: cat.name, icon: cat.icon, iconSet: cat.iconSet, displayOrder })
         .onConflictDoUpdate({
           target: categoriesTable.name,
-          set: { icon: cat.icon, displayOrder },
+          set: { icon: cat.icon, iconSet: cat.iconSet, displayOrder },
         });
     }
 

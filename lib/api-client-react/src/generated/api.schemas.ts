@@ -76,10 +76,19 @@ export interface UpdateProfileRequest {
   profilePhoto?: string | null;
 }
 
+export type CategoryIconSet =
+  (typeof CategoryIconSet)[keyof typeof CategoryIconSet];
+
+export const CategoryIconSet = {
+  feather: "feather",
+  mci: "mci",
+} as const;
+
 export interface Category {
   id: number;
   name: string;
   icon: string;
+  iconSet: CategoryIconSet;
   listingsCount: number;
 }
 
