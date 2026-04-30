@@ -1,5 +1,88 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
+import { Readable } from "node:stream";
+
+// `/messages/send-video` uploads to object storage via `ObjectStorageService`,
+// which constructs a real `@google-cloud/storage` client wired to the Replit
+// sidecar. Replace that client with an in-memory fake so the suite can
+// exercise the upload path without touching real Object Storage. Mirrors the
+// fake used by storage-upload.test.ts.
+const fakeStorage = vi.hoisted(() => {
+  const files = new Map<
+    string,
+    { buffer: Buffer; contentType: string; cacheControl?: string }
+  >();
+
+  function makeFile(bucketName: string, objectName: string) {
+    const key = `${bucketName}/${objectName}`;
+    return {
+      name: objectName,
+      bucket: { name: bucketName },
+      async exists() {
+        return [files.has(key)];
+      },
+      async save(
+        buffer: Buffer,
+        opts?: {
+          contentType?: string;
+          metadata?: { cacheControl?: string };
+        },
+      ) {
+        files.set(key, {
+          buffer,
+          contentType: opts?.contentType ?? "application/octet-stream",
+          cacheControl: opts?.metadata?.cacheControl,
+        });
+      },
+      async getMetadata() {
+        const f = files.get(key);
+        if (!f) {
+          return [{}];
+        }
+        return [
+          {
+            contentType: f.contentType,
+            size: f.buffer.length,
+            cacheControl: f.cacheControl,
+            metadata: {},
+          },
+        ];
+      },
+      createReadStream() {
+        const f = files.get(key);
+        return Readable.from(f ? f.buffer : Buffer.alloc(0));
+      },
+      async setMetadata() {},
+    };
+  }
+
+  class FakeStorage {
+    bucket(bucketName: string) {
+      return {
+        file(objectName: string) {
+          return makeFile(bucketName, objectName);
+        },
+      };
+    }
+  }
+
+  return {
+    files,
+    Storage: FakeStorage,
+    File: class FakeFile {},
+    reset() {
+      files.clear();
+    },
+  };
+});
+
+vi.mock("@google-cloud/storage", () => ({
+  Storage: fakeStorage.Storage,
+  File: fakeStorage.File,
+}));
+
+process.env.PRIVATE_OBJECT_DIR = "/test-bucket/private";
+process.env.PUBLIC_OBJECT_SEARCH_PATHS = "/test-bucket/public";
 
 // Mock realtime / push BEFORE importing the app so the route handler picks up
 // our spies. `hasActiveSocket` defaults to true so the broadcast path skips
@@ -105,11 +188,18 @@ beforeEach(async () => {
     async (tokens) => tokens,
   );
   objectStorageMock.reset();
+  fakeStorage.reset();
   await resetMessagingTables();
 });
 
 const OBJECT_PATH_RE =
   /^\/api\/storage\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Chat-video uploads land in object storage and the message row stores a
+// host-independent serve URL pointing at /api/storage/objects/uploads/<uuid>
+// suffixed with the `#video` discriminator fragment.
+const VIDEO_URL_RE =
+  /^\/api\/storage\/objects\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#video$/;
 
 // `broadcastNewMessage` is fire-and-forget (`void broadcastNewMessage(...)`),
 // so the response returns before the realtime fan-out has run. Poll the spy
@@ -394,17 +484,18 @@ describe("POST /api/messages/send", () => {
 });
 
 describe("POST /api/messages/send-video", () => {
-  it("creates a video message, broadcasts message:new + conversation:updated, and returns the persisted row", async () => {
+  it("uploads the video to object storage, persists only the serve URL on the message row, and broadcasts message:new + conversation:updated", async () => {
     const buyer = await createUser("Buyer");
     const seller = await createUser("Seller");
     const listingId = await createListing(seller.id);
 
+    const videoBytes = Buffer.from("fake-mp4-bytes");
     const res = await request(app)
       .post("/api/messages/send-video")
       .set("Authorization", `Bearer ${buyer.token}`)
       .field("receiverId", String(seller.id))
       .field("listingId", String(listingId))
-      .attach("video", Buffer.from("fake-mp4-bytes"), {
+      .attach("video", videoBytes, {
         filename: "clip.mp4",
         contentType: "video/mp4",
       });
@@ -415,7 +506,19 @@ describe("POST /api/messages/send-video", () => {
       text: "🎥 Video",
     });
     expect(typeof res.body.imageUrl).toBe("string");
-    expect(res.body.imageUrl.startsWith("data:video/mp4;base64,")).toBe(true);
+    // The row stores a short, host-independent URL — never the raw bytes
+    // and never a base64 data URI — so the messages table doesn't bloat
+    // by ~33% per video.
+    expect(res.body.imageUrl).toMatch(VIDEO_URL_RE);
+    expect(res.body.imageUrl.startsWith("data:")).toBe(false);
+
+    // Bytes round-tripped to the (faked) object storage with the right
+    // content type so the serve route can stream them back later.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(1);
+    const [stored] = Array.from(objectStorageMock.uploadedBuffers.values());
+    expect(stored.contentType).toBe("video/mp4");
+    expect(stored.buffer.equals(videoBytes)).toBe(true);
+
     const convId = res.body.conversationId;
 
     await waitForBroadcast();
@@ -492,7 +595,47 @@ describe("POST /api/messages/send-video", () => {
     });
   });
 
-  it("accepts each whitelisted video mime type", async () => {
+  it("does not upload to object storage when the request is missing required IDs (no orphan blobs)", async () => {
+    const buyer = await createUser("Buyer");
+
+    const res = await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      // intentionally omit receiverId/listingId
+      .attach("video", Buffer.from("payload"), {
+        filename: "clip.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(res.status).toBe(400);
+    // The validation runs BEFORE the upload, so nothing landed in storage.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("does not upload to object storage when caller is not a participant of the supplied conversation", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const stranger = await createUser("Stranger");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .field("conversationId", String(convId))
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("video", Buffer.from("payload"), {
+        filename: "clip.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(res.status).toBe(403);
+    // Authorization check runs BEFORE the upload, so the bucket stays empty.
+    expect(objectStorageMock.uploadedBuffers.size).toBe(0);
+  });
+
+  it("accepts each whitelisted video mime type and stores it in object storage with the matching content type", async () => {
     const buyer = await createUser("Buyer");
     const seller = await createUser("Seller");
     const listingId = await createListing(seller.id);
@@ -503,6 +646,7 @@ describe("POST /api/messages/send-video", () => {
       { filename: "clip.webm", contentType: "video/webm" },
     ];
 
+    const seenContentTypes = new Set<string>();
     for (const { filename, contentType } of allowed) {
       const res = await request(app)
         .post("/api/messages/send-video")
@@ -512,10 +656,18 @@ describe("POST /api/messages/send-video", () => {
         .attach("video", Buffer.from("payload"), { filename, contentType });
 
       expect(res.status, `expected 201 for ${contentType}`).toBe(201);
-      expect(res.body.imageUrl.startsWith(`data:${contentType};base64,`)).toBe(
-        true,
+      expect(res.body.imageUrl).toMatch(VIDEO_URL_RE);
+
+      // The matching object in storage must carry the same content type the
+      // client uploaded, so the serve route hands it back with a usable
+      // Content-Type header instead of falling back to octet-stream.
+      const matching = Array.from(objectStorageMock.uploadedBuffers.values()).find(
+        (f) => f.contentType === contentType,
       );
+      expect(matching, `expected stored object for ${contentType}`).toBeDefined();
+      seenContentTypes.add(contentType);
     }
+    expect(seenContentTypes.size).toBe(allowed.length);
   });
 });
 

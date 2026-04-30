@@ -15,6 +15,16 @@ function buildPublicObjectPath(objectId: string): string {
   return `/api/storage/objects/uploads/${objectId}`;
 }
 
+// Marker fragment appended to chat-video object URLs so the mobile client can
+// tell a video attachment apart from an image attachment without an extra
+// schema column. HTTP fragments are stripped by clients before being sent
+// back to the server, so the actual GET still resolves to the same object.
+const VIDEO_URL_MARKER = "#video";
+
+function buildChatVideoUrl(objectId: string): string {
+  return `${buildPublicObjectPath(objectId)}${VIDEO_URL_MARKER}`;
+}
+
 // Upsert the persisted last-read pointer for (conversation, user). Always
 // stores the maximum of the existing value and the new candidate so a stale
 // request can't roll the pointer backwards.
@@ -160,11 +170,11 @@ const fileUpload = multer({
   limits: { fileSize: 100 * 1024 * 1024 },
 });
 
-// Video attachments are persisted as base64 data URIs on the message row
-// (same shape as documents), so we cap their raw byte size well below the
-// generic 100 MB media limit and only accept a small allowlist of common
-// video mime types. Anything bigger or non-video gets rejected before it
-// can bloat the messages table.
+// Video attachments are streamed to object storage and the message row only
+// keeps a short URL pointing at the resulting object. We still cap raw byte
+// size well below the generic 100 MB media limit and only accept a small
+// allowlist of common video mime types so we never spend the upload bandwidth
+// on something we'd reject anyway.
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 
 const ALLOWED_VIDEO_MIME_TYPES: ReadonlySet<string> = new Set([
@@ -930,13 +940,12 @@ router.post(
         return;
       }
 
-      const mimeType = req.file.mimetype || "video/mp4";
-      const base64 = req.file.buffer.toString("base64");
-      const videoUrl = `data:${mimeType};base64,${base64}`;
-
       const parsedListingId = listingId ? parseInt(listingId) : null;
       const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
 
+      // Validate identity / required IDs and conversation membership BEFORE
+      // streaming the bytes to object storage so a malformed or unauthorized
+      // request can't leave behind an orphan blob in the bucket.
       if (!parsedReceiverId || !parsedListingId) {
         res.status(400).json({ error: "receiverId and listingId are required" });
         return;
@@ -950,6 +959,20 @@ router.post(
           res.status(403).json({ error: "Not authorized for this conversation" });
           return;
         }
+      }
+
+      const mimeType = req.file.mimetype || "video/mp4";
+      let videoUrl: string;
+      try {
+        const { objectId } = await objectStorageService.uploadBuffer({
+          buffer: req.file.buffer,
+          contentType: mimeType,
+        });
+        videoUrl = buildChatVideoUrl(objectId);
+      } catch (err) {
+        console.error("Send video: object storage upload failed:", err);
+        res.status(500).json({ error: "Failed to upload video" });
+        return;
       }
 
       if (!convId) {
