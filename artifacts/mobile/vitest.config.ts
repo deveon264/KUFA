@@ -32,6 +32,26 @@ export default defineConfig({
         __dirname,
         "__tests__/__mocks__/expo-constants.ts",
       ),
+      "expo-router": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/expo-router.ts",
+      ),
+      "expo-linear-gradient": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/expo-linear-gradient.tsx",
+      ),
+      "@expo/vector-icons": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/expo-vector-icons.tsx",
+      ),
+      "react-native-gesture-handler": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/react-native-gesture-handler.tsx",
+      ),
+      "react-native-safe-area-context": path.resolve(
+        __dirname,
+        "__tests__/__mocks__/react-native-safe-area-context.tsx",
+      ),
       "@workspace/api-client-react": path.resolve(
         __dirname,
         "__tests__/__mocks__/api-client-react.ts",
