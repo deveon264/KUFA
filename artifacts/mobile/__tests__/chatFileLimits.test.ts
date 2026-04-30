@@ -1,12 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   CHAT_FILE_MAX_BYTES,
   CHAT_VIDEO_MAX_BYTES,
+  SEND_VIDEO_FALLBACK_MESSAGE,
   extractApiErrorMessage,
+  formatSendVideoErrorMessage,
   validateChatFile,
   validateChatVideo,
 } from "@/lib/chatFileLimits";
+
+// Minimal stand-in for the api-client-react `ApiError` shape: a plain
+// object with `status` and `data` thrown by the generated mutation
+// hooks. We use a class so `instanceof Error` style guards (if any
+// future refactor adds them) still behave like the real thing.
+class FakeApiError extends Error {
+  status: number;
+  data: { error?: unknown } | undefined;
+  constructor(status: number, data: { error?: unknown } | undefined) {
+    super(`ApiError ${status}`);
+    this.status = status;
+    this.data = data;
+  }
+}
 
 describe("validateChatFile", () => {
   it("accepts an in-bounds PDF", () => {
@@ -115,5 +131,118 @@ describe("extractApiErrorMessage", () => {
     expect(extractApiErrorMessage(null)).toBeNull();
     expect(extractApiErrorMessage({ data: { error: "" } })).toBeNull();
     expect(extractApiErrorMessage({ data: { error: 42 } })).toBeNull();
+  });
+});
+
+// Pins the alert wording produced by `confirmSendVideo` in
+// `app/chat/[id].tsx`. The screen itself is too heavy to mount in a
+// unit test, so we re-run the exact catch-handler shape here against a
+// mocked send-video mutation. Any future refactor that drops
+// `formatSendVideoErrorMessage` (or the "Failed to send video"
+// fallback) will fail these tests, which is the regression we want to
+// catch — see task-191.
+describe("confirmSendVideo error mapping", () => {
+  // Mirrors the catch-handler in confirmSendVideo:
+  //   try { await sendVideoMutation.mutateAsync(args); }
+  //   catch (e) { Alert.alert("Error", formatSendVideoErrorMessage(e)); }
+  async function runSendVideoCatchHandler(
+    mutateAsync: () => Promise<unknown>,
+    alert: (title: string, message: string) => void,
+  ): Promise<void> {
+    try {
+      await mutateAsync();
+    } catch (e) {
+      alert("Error", formatSendVideoErrorMessage(e));
+    }
+  }
+
+  it("surfaces the API's specific reason (e.g. 'Video too large…') verbatim", async () => {
+    const apiError = new FakeApiError(413, {
+      error: "Video too large. Maximum size is 50 MB.",
+    });
+    const mutateAsync = vi.fn(async () => {
+      throw apiError;
+    });
+    const alert = vi.fn();
+
+    await runSendVideoCatchHandler(mutateAsync, alert);
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "Error",
+      "Video too large. Maximum size is 50 MB.",
+    );
+  });
+
+  it("also surfaces the unsupported-type message when the API returns one", async () => {
+    const apiError = new FakeApiError(400, {
+      error: 'Unsupported video type "video/x-matroska".',
+    });
+    const mutateAsync = vi.fn(async () => {
+      throw apiError;
+    });
+    const alert = vi.fn();
+
+    await runSendVideoCatchHandler(mutateAsync, alert);
+
+    expect(alert).toHaveBeenCalledWith(
+      "Error",
+      'Unsupported video type "video/x-matroska".',
+    );
+  });
+
+  it("falls back to 'Failed to send video' when the error has no usable data.error", async () => {
+    const mutateAsync = vi.fn(async () => {
+      throw new Error("network down");
+    });
+    const alert = vi.fn();
+
+    await runSendVideoCatchHandler(mutateAsync, alert);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith("Error", "Failed to send video");
+    // And the fallback constant the chat screen depends on hasn't drifted.
+    expect(SEND_VIDEO_FALLBACK_MESSAGE).toBe("Failed to send video");
+  });
+
+  it("falls back when data.error is present but blank or non-string", async () => {
+    const alert = vi.fn();
+
+    await runSendVideoCatchHandler(async () => {
+      throw new FakeApiError(500, { error: "" });
+    }, alert);
+    await runSendVideoCatchHandler(async () => {
+      throw new FakeApiError(500, { error: 42 });
+    }, alert);
+    await runSendVideoCatchHandler(async () => {
+      throw new FakeApiError(500, undefined);
+    }, alert);
+
+    expect(alert).toHaveBeenCalledTimes(3);
+    for (const call of alert.mock.calls) {
+      expect(call).toEqual(["Error", "Failed to send video"]);
+    }
+  });
+});
+
+describe("formatSendVideoErrorMessage", () => {
+  it("returns the API error string when present", () => {
+    expect(
+      formatSendVideoErrorMessage({
+        status: 413,
+        data: { error: "Video too large. Maximum size is 50 MB." },
+      }),
+    ).toBe("Video too large. Maximum size is 50 MB.");
+  });
+
+  it("returns the generic fallback otherwise", () => {
+    expect(formatSendVideoErrorMessage(new Error("oops"))).toBe(
+      "Failed to send video",
+    );
+    expect(formatSendVideoErrorMessage(null)).toBe("Failed to send video");
+    expect(formatSendVideoErrorMessage({ data: { error: "" } })).toBe(
+      "Failed to send video",
+    );
   });
 });

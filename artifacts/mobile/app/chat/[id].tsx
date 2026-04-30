@@ -48,6 +48,7 @@ import * as Sharing from "expo-sharing";
 
 import {
   extractApiErrorMessage,
+  formatSendVideoErrorMessage,
   validateChatFile,
   validateChatVideo,
 } from "@/lib/chatFileLimits";
@@ -616,9 +617,9 @@ export default function ChatScreen() {
       // Mirror the file-attachment path: if the API surfaced a specific
       // reason (e.g. 413 "Video too large…", 400 "Unsupported video type…"),
       // show that to the user instead of the generic fallback so they know
-      // exactly why the send was rejected.
-      const serverMessage = extractApiErrorMessage(e);
-      Alert.alert("Error", serverMessage || "Failed to send video");
+      // exactly why the send was rejected. Pinned by
+      // `chatFileLimits.test.ts` → `formatSendVideoErrorMessage`.
+      Alert.alert("Error", formatSendVideoErrorMessage(e));
     } finally {
       setSending(false);
     }

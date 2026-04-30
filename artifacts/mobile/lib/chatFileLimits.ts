@@ -104,3 +104,19 @@ export function extractApiErrorMessage(err: unknown): string | null {
   }
   return null;
 }
+
+// Generic last-resort message shown when a chat video send fails and the
+// API didn't surface a specific reason. Kept as a named export so the
+// chat composer and its tests share the exact same string — see
+// `confirmSendVideo` in `app/chat/[id].tsx` and the matching tests in
+// `__tests__/chatFileLimits.test.ts`.
+export const SEND_VIDEO_FALLBACK_MESSAGE = "Failed to send video";
+
+// Maps a thrown send-video error to the alert body the chat screen
+// should show. When the server returned a usable `data.error` string
+// (e.g. 413 "Video too large…", 400 "Unsupported video type…") we
+// surface it verbatim so the sender knows exactly why the upload was
+// rejected. Otherwise we fall back to the generic message above.
+export function formatSendVideoErrorMessage(err: unknown): string {
+  return extractApiErrorMessage(err) ?? SEND_VIDEO_FALLBACK_MESSAGE;
+}
