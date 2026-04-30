@@ -30,12 +30,12 @@ args = "typecheck"
 name = "typecheck"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "pnpm --filter @workspace/mobile --filter @workspace/api-server -r typecheck"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm run typecheck:libs && pnpm --filter @workspace/mobile --filter @workspace/api-server -r typecheck"
 
 [agent]
 stack = "PNPM_WORKSPACE"
