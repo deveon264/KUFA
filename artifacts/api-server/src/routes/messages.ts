@@ -5,8 +5,8 @@ import { conversationsTable, messagesTable, usersTable, listingsTable, conversat
 import { eq, and, or, desc, lt, count, gt, sql } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
-import { getPushTokensForUser, sendExpoPush } from "../lib/push";
-import { isPushCategoryEnabled } from "../lib/push-preferences";
+import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
+import { filterTokensAllowingPush } from "../lib/notification-preferences";
 
 // Upsert the persisted last-read pointer for (conversation, user). Always
 // stores the maximum of the existing value and the new candidate so a stale
@@ -97,9 +97,18 @@ async function sendMessagePush(
   messageText: string | null,
 ) {
   try {
-    if (!(await isPushCategoryEnabled(receiverId, "chat"))) return;
-    const tokens = await getPushTokensForUser(receiverId);
-    if (tokens.length === 0) return;
+    // Honor each device's per-category preference for "messages"
+    // pushes. A device that has muted "messages" still gets the in-app
+    // conversation update via the websocket / unread count, just no
+    // OS-level push on that device.
+    const recipients = await getRecipientTokensForUser(receiverId);
+    if (recipients.length === 0) return;
+    const allowedRecipients = await filterTokensAllowingPush(
+      recipients,
+      "message:new",
+    );
+    if (allowedRecipients.length === 0) return;
+    const tokens = allowedRecipients.map((r) => r.token);
 
     const [sender] = await db
       .select({ name: usersTable.name })
@@ -395,130 +404,6 @@ router.delete("/messages/conversations/:id/soft-delete", authMiddleware, async (
     res.status(500).json({ error: "Failed to restore conversation" });
   }
 });
-
-// Lightweight read-pointer advance: lets the mobile client report read state
-// the moment a message scrolls into view, instead of waiting for the user to
-// re-enter the conversation. Mirrors the GET handler's bookkeeping: bumps
-// `messagesTable.isRead` for the affected rows, upserts the persisted
-// pointer, and re-broadcasts `message:read` so the sender's Seen tick
-// advances message-by-message.
-router.post(
-  "/messages/conversations/:id/read",
-  authMiddleware,
-  async (req: AuthRequest, res) => {
-    try {
-      const conversationId = parseInt(req.params.id as string);
-      if (isNaN(conversationId) || conversationId <= 0) {
-        res.status(400).json({ error: "Invalid conversation ID" });
-        return;
-      }
-
-      const rawLastReadId = (req.body ?? {}).lastReadMessageId;
-      // Accept either a JSON number or a clean integer string. We reject
-      // strings like "123abc" outright instead of letting parseInt silently
-      // strip the suffix — a malformed pointer should surface as a 400.
-      let lastReadMessageId = NaN;
-      if (typeof rawLastReadId === "number") {
-        lastReadMessageId = rawLastReadId;
-      } else if (typeof rawLastReadId === "string" && /^-?\d+$/.test(rawLastReadId)) {
-        lastReadMessageId = parseInt(rawLastReadId, 10);
-      }
-      if (
-        !Number.isInteger(lastReadMessageId) ||
-        lastReadMessageId <= 0
-      ) {
-        res.status(400).json({ error: "lastReadMessageId is required" });
-        return;
-      }
-
-      const [conv] = await db
-        .select()
-        .from(conversationsTable)
-        .where(eq(conversationsTable.id, conversationId))
-        .limit(1);
-      if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
-        res.status(404).json({ error: "Conversation not found" });
-        return;
-      }
-
-      const otherUserId =
-        conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
-
-      // Look up the existing pointer so we know whether anything actually
-      // changed and can return the post-upsert value to the caller.
-      const [existing] = await db
-        .select()
-        .from(conversationReadsTable)
-        .where(
-          and(
-            eq(conversationReadsTable.conversationId, conversationId),
-            eq(conversationReadsTable.userId, req.userId!),
-          ),
-        )
-        .limit(1);
-      const previousLastReadId = existing?.lastReadMessageId ?? 0;
-
-      // Clamp the supplied id to one that actually exists in this conversation
-      // and was sent by the OTHER party. This prevents a buggy or hostile
-      // client from advancing the pointer past messages the user has not
-      // received yet, or marking their own messages as "read by themselves".
-      const [maxOtherRow] = await db
-        .select({ value: sql<number>`COALESCE(MAX(${messagesTable.id}), 0)` })
-        .from(messagesTable)
-        .where(
-          and(
-            eq(messagesTable.conversationId, conversationId),
-            eq(messagesTable.senderId, otherUserId),
-          ),
-        );
-      const maxOtherMessageId = Number(maxOtherRow?.value ?? 0);
-      const clampedLastReadId = Math.min(lastReadMessageId, maxOtherMessageId);
-
-      if (clampedLastReadId <= previousLastReadId) {
-        // Nothing to do — pointer already at or past the requested id.
-        res.json({ success: true, lastReadMessageId: previousLastReadId });
-        return;
-      }
-
-      await upsertLastReadPointer(conversationId, req.userId!, clampedLastReadId);
-
-      // Flip the per-message isRead flag for newly-read rows so older clients
-      // (and the GET handler's response shape) stay consistent with the
-      // pointer. Bounded to messages from the other party, in this
-      // conversation, with id <= clampedLastReadId.
-      await db
-        .update(messagesTable)
-        .set({ isRead: true })
-        .where(
-          and(
-            eq(messagesTable.conversationId, conversationId),
-            eq(messagesTable.senderId, otherUserId),
-            eq(messagesTable.isRead, false),
-            sql`${messagesTable.id} <= ${clampedLastReadId}`,
-          ),
-        );
-
-      // Notify the sender so their Seen tick updates instantly.
-      publishToUser(otherUserId, {
-        type: "message:read",
-        conversationId,
-        readerId: req.userId!,
-        lastReadMessageId: clampedLastReadId,
-      });
-      // The receiver's own conversation list / unread badge also need to
-      // refresh so other open surfaces stay consistent.
-      publishToUser(req.userId!, {
-        type: "conversation:updated",
-        conversationId,
-      });
-
-      res.json({ success: true, lastReadMessageId: clampedLastReadId });
-    } catch (error) {
-      console.error("Mark conversation read error:", error);
-      res.status(500).json({ error: "Failed to mark conversation as read" });
-    }
-  },
-);
 
 router.get("/messages/unread-count", authMiddleware, async (req: AuthRequest, res) => {
   try {

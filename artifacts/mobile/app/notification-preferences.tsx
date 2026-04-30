@@ -1,0 +1,445 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { useQueryClient } from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import {
+  getGetNotificationPreferencesQueryKey,
+  useGetNotificationPreferences,
+  useUpdateNotificationPreference,
+  type NotificationPreferenceCategory,
+  type NotificationPreferencesResponse,
+} from "@workspace/api-client-react";
+
+import { useColors } from "@/context/ThemeContext";
+import { useNotificationPermission } from "@/context/NotificationPermissionContext";
+import { PUSH_TOKEN_STORAGE_KEY } from "@/lib/pushNotifications";
+import type { ColorPalette } from "@/constants/colors";
+
+export default function NotificationPreferencesScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  const {
+    status: notifStatus,
+    promptEnable,
+    busy: notifBusy,
+  } = useNotificationPermission();
+
+  // Per-device preferences: we read THIS device's push token from
+  // AsyncStorage and send it on every GET/PUT. The server uses it to
+  // scope preferences to (user, device), so muting "safety_tips" on
+  // this phone won't mute it on the user's tablet.
+  const [pushToken, setPushToken] = useState<string | null>(null);
+  const [tokenChecked, setTokenChecked] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const stored = await AsyncStorage.getItem(PUSH_TOKEN_STORAGE_KEY);
+        if (cancelled) return;
+        setPushToken(stored && stored.length > 0 ? stored : null);
+      } catch {
+        if (!cancelled) setPushToken(null);
+      } finally {
+        if (!cancelled) setTokenChecked(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Re-read whenever the OS permission flips, since granting permission
+    // is what triggers token registration in NotificationPermissionContext.
+  }, [notifStatus]);
+
+  const queryParams = pushToken ? { pushToken } : undefined;
+
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetNotificationPreferences(queryParams, {
+    query: { enabled: tokenChecked },
+  });
+
+  // Track which category toggles are currently in flight so we can show a
+  // spinner / disable the Switch and avoid double-fires.
+  const [pendingCategoryId, setPendingCategoryId] = useState<string | null>(null);
+
+  const updatePreference = useUpdateNotificationPreference({
+    mutation: {
+      onMutate: async ({ data: body }) => {
+        // Optimistically flip the toggle so the UI feels snappy. Snapshot
+        // the previous data for rollback if the request fails.
+        const queryKey = getGetNotificationPreferencesQueryKey(queryParams);
+        await queryClient.cancelQueries({ queryKey });
+        const previous =
+          queryClient.getQueryData<NotificationPreferencesResponse>(queryKey);
+        if (previous) {
+          queryClient.setQueryData<NotificationPreferencesResponse>(queryKey, {
+            ...previous,
+            categories: previous.categories.map((c) =>
+              c.id === body.category ? { ...c, enabled: body.enabled } : c,
+            ),
+          });
+        }
+        return { previous };
+      },
+      onError: (_err, _vars, context) => {
+        const queryKey = getGetNotificationPreferencesQueryKey(queryParams);
+        if (context?.previous) {
+          queryClient.setQueryData(queryKey, context.previous);
+        }
+        Alert.alert(
+          "Couldn't update preference",
+          "Something went wrong. Please try again.",
+        );
+      },
+      onSettled: () => {
+        const queryKey = getGetNotificationPreferencesQueryKey(queryParams);
+        void queryClient.invalidateQueries({ queryKey });
+        setPendingCategoryId(null);
+      },
+    },
+  });
+
+  // The server is the source of truth for whether this device is
+  // currently registered: a token may exist locally but be stale (e.g.
+  // it was unregistered server-side, or assigned to another user).
+  const deviceRegistered = data?.deviceRegistered ?? false;
+
+  const onToggle = (category: NotificationPreferenceCategory, next: boolean) => {
+    if (!category.mutable) return;
+    if (pendingCategoryId) return;
+    if (!pushToken || !deviceRegistered) {
+      Alert.alert(
+        "Notifications not enabled",
+        "Turn on notifications first so we know which device to apply this preference to.",
+      );
+      return;
+    }
+    setPendingCategoryId(category.id);
+    updatePreference.mutate({
+      data: { pushToken, category: category.id, enabled: next },
+    });
+  };
+
+  const osBlocked = notifStatus === "denied";
+  const osUndetermined = notifStatus === "undetermined";
+  const noDevice = tokenChecked && !isLoading && !deviceRegistered;
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient
+        colors={colors.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + webTopInset + 8 }]}
+      >
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={22} color={colors.white} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Notification preferences</Text>
+        <View style={{ width: 36 }} />
+      </LinearGradient>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={{
+          paddingBottom: insets.bottom + webBottomInset + 40,
+          paddingTop: 16,
+        }}
+      >
+        <Text style={styles.intro}>
+          These choices apply to this device. Your phone&apos;s system permission
+          still acts as the master switch.
+        </Text>
+
+        {osBlocked || osUndetermined ? (
+          <View style={styles.osBanner}>
+            <View style={styles.osBannerIcon}>
+              <Feather name="bell-off" size={18} color={colors.accent} />
+            </View>
+            <View style={styles.osBannerBody}>
+              <Text style={styles.osBannerTitle}>
+                {osBlocked
+                  ? "Notifications are blocked"
+                  : "Notifications are not enabled yet"}
+              </Text>
+              <Text style={styles.osBannerSubtitle}>
+                {osBlocked
+                  ? "Your choices below will be remembered, but you won't receive any pushes until you re-enable notifications for KUFA in your phone settings."
+                  : "Turn on notifications to start receiving the categories you select below."}
+              </Text>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.osBannerBtn,
+                  notifBusy && styles.btnDisabled,
+                  pressed && !notifBusy && { opacity: 0.85 },
+                ]}
+                onPress={() => {
+                  void promptEnable();
+                }}
+                disabled={notifBusy}
+              >
+                {notifBusy ? (
+                  <ActivityIndicator size="small" color={colors.white} />
+                ) : (
+                  <Text style={styles.osBannerBtnText}>
+                    {osBlocked ? "Open system settings" : "Enable notifications"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        ) : noDevice ? (
+          <View style={styles.osBanner}>
+            <View style={styles.osBannerIcon}>
+              <Feather name="smartphone" size={18} color={colors.accent} />
+            </View>
+            <View style={styles.osBannerBody}>
+              <Text style={styles.osBannerTitle}>This device isn&apos;t registered yet</Text>
+              <Text style={styles.osBannerSubtitle}>
+                We can&apos;t save per-category preferences on this device until
+                push notifications are set up. Toggles below are read-only
+                until then.
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {isLoading || !tokenChecked ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="large" color={colors.accent} />
+          </View>
+        ) : isError ? (
+          <View style={styles.errorWrap}>
+            <Text style={styles.errorText}>
+              Couldn&apos;t load your preferences.
+            </Text>
+            <Pressable style={styles.retryBtn} onPress={() => void refetch()}>
+              <Text style={styles.retryBtnText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {data?.categories.map((cat) => {
+              const isPending = pendingCategoryId === cat.id;
+              const switchDisabled =
+                !cat.mutable || isPending || !pushToken || !deviceRegistered;
+              return (
+                <View key={cat.id} style={styles.row}>
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowTitle}>{cat.label}</Text>
+                    <Text style={styles.rowSubtitle}>{cat.description}</Text>
+                    {!cat.mutable ? (
+                      <Text style={styles.rowLockedHint}>Always on</Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.rowControl}>
+                    {isPending ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={colors.accent}
+                        style={{ marginRight: 6 }}
+                      />
+                    ) : null}
+                    <Switch
+                      value={cat.enabled}
+                      onValueChange={(next) => onToggle(cat, next)}
+                      disabled={switchDisabled}
+                      trackColor={{
+                        false: colors.borderLight,
+                        true: colors.accent,
+                      }}
+                      thumbColor={
+                        Platform.OS === "android"
+                          ? cat.enabled
+                            ? colors.white
+                            : colors.surface
+                          : undefined
+                      }
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const createStyles = (c: ColorPalette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: c.background,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+    },
+    backButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontFamily: "Inter_600SemiBold",
+      color: c.white,
+      flex: 1,
+      textAlign: "center",
+      marginHorizontal: 8,
+    },
+    content: {
+      flex: 1,
+      paddingHorizontal: 20,
+    },
+    intro: {
+      fontSize: 13,
+      color: c.textSecondary,
+      lineHeight: 18,
+      marginBottom: 16,
+      fontFamily: "Inter_400Regular",
+    },
+    osBanner: {
+      flexDirection: "row",
+      gap: 12,
+      backgroundColor: c.accentMuted,
+      borderRadius: 14,
+      padding: 14,
+      marginBottom: 18,
+    },
+    osBannerIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: c.background,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    osBannerBody: {
+      flex: 1,
+    },
+    osBannerTitle: {
+      fontSize: 14,
+      fontFamily: "Inter_600SemiBold",
+      color: c.text,
+      marginBottom: 4,
+    },
+    osBannerSubtitle: {
+      fontSize: 12,
+      color: c.textSecondary,
+      lineHeight: 17,
+      marginBottom: 10,
+      fontFamily: "Inter_400Regular",
+    },
+    osBannerBtn: {
+      alignSelf: "flex-start",
+      backgroundColor: c.accent,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    osBannerBtnText: {
+      color: c.white,
+      fontSize: 13,
+      fontFamily: "Inter_600SemiBold",
+    },
+    btnDisabled: {
+      opacity: 0.6,
+    },
+    list: {
+      gap: 1,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: c.card,
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      marginBottom: 10,
+    },
+    rowText: {
+      flex: 1,
+      paddingRight: 12,
+    },
+    rowTitle: {
+      fontSize: 15,
+      fontFamily: "Inter_500Medium",
+      color: c.text,
+      marginBottom: 4,
+    },
+    rowSubtitle: {
+      fontSize: 12,
+      color: c.textMuted,
+      lineHeight: 17,
+      fontFamily: "Inter_400Regular",
+    },
+    rowLockedHint: {
+      fontSize: 11,
+      color: c.accent,
+      fontFamily: "Inter_500Medium",
+      marginTop: 4,
+    },
+    rowControl: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    loadingWrap: {
+      paddingVertical: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    errorWrap: {
+      paddingVertical: 30,
+      alignItems: "center",
+    },
+    errorText: {
+      color: c.textSecondary,
+      fontSize: 14,
+      marginBottom: 10,
+      fontFamily: "Inter_400Regular",
+    },
+    retryBtn: {
+      backgroundColor: c.accent,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    retryBtnText: {
+      color: c.white,
+      fontSize: 13,
+      fontFamily: "Inter_600SemiBold",
+    },
+  });

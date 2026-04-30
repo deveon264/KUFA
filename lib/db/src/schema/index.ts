@@ -9,4 +9,4 @@ export * from "./reviews";
 export * from "./notifications";
 export * from "./password-reset";
 export * from "./push-tokens";
-export * from "./push-preferences";
+export * from "./notification-preferences";

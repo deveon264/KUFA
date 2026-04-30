@@ -36,6 +36,7 @@ import type {
   ForgotPasswordResponse,
   GetConversationsParams,
   GetListingsParams,
+  GetNotificationPreferencesParams,
   HealthStatus,
   ImageUploadResponse,
   Listing,
@@ -45,6 +46,7 @@ import type {
   MarkListingSoldBody,
   Message,
   MessageResponse,
+  NotificationPreferencesResponse,
   NotificationsResponse,
   NotificationsUnreadCountResponse,
   PaginatedListings,
@@ -63,6 +65,8 @@ import type {
   UnregisterPushTokenRequest,
   UpdateEmailRequest,
   UpdateListingRequest,
+  UpdateNotificationPreferenceRequest,
+  UpdateNotificationPreferenceResponse,
   UpdatePasswordRequest,
   UpdateProfileRequest,
   UploadListingImageBody,
@@ -4893,6 +4897,300 @@ export const useMarkAllNotificationsRead = <
 > => {
   return useMutation(
     getMarkAllNotificationsReadMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * Preferences are stored per (user, device) pair. Pass the calling
+device's Expo push token via the `pushToken` query parameter to
+read that device's preferences. If `pushToken` is omitted or
+does not correspond to a registered device for this user, the
+defaults (all categories enabled) are returned and
+`deviceRegistered` is `false`.
+
+ * @summary Get the current device's notification category preferences
+ */
+export const getGetNotificationPreferencesUrl = (
+  params?: GetNotificationPreferencesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/notification-preferences?${stringifiedParams}`
+    : `/api/notification-preferences`;
+};
+
+export const getNotificationPreferences = async (
+  params?: GetNotificationPreferencesParams,
+  options?: RequestInit,
+): Promise<NotificationPreferencesResponse> => {
+  return customFetch<NotificationPreferencesResponse>(
+    getGetNotificationPreferencesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetNotificationPreferencesQueryKey = (
+  params?: GetNotificationPreferencesParams,
+) => {
+  return [
+    `/api/notification-preferences`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetNotificationPreferencesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getNotificationPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetNotificationPreferencesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPreferences>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetNotificationPreferencesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getNotificationPreferences>>
+  > = ({ signal }) =>
+    getNotificationPreferences(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getNotificationPreferences>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetNotificationPreferencesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getNotificationPreferences>>
+>;
+export type GetNotificationPreferencesQueryError = ErrorType<unknown>;
+
+export function useGetNotificationPreferences<
+  TData = Awaited<ReturnType<typeof getNotificationPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetNotificationPreferencesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPreferences>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPreferences>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetNotificationPreferences<
+  TData = Awaited<ReturnType<typeof getNotificationPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetNotificationPreferencesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPreferences>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNotificationPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getNotificationPreferences>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetNotificationPreferences<
+  TData = Awaited<ReturnType<typeof getNotificationPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetNotificationPreferencesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPreferences>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get the current device's notification category preferences
+ */
+
+export function useGetNotificationPreferences<
+  TData = Awaited<ReturnType<typeof getNotificationPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetNotificationPreferencesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getNotificationPreferences>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetNotificationPreferencesQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Enable or disable push delivery for a single notification category on one device
+ */
+export const getUpdateNotificationPreferenceUrl = () => {
+  return `/api/notification-preferences`;
+};
+
+export const updateNotificationPreference = async (
+  updateNotificationPreferenceRequest: UpdateNotificationPreferenceRequest,
+  options?: RequestInit,
+): Promise<UpdateNotificationPreferenceResponse> => {
+  return customFetch<UpdateNotificationPreferenceResponse>(
+    getUpdateNotificationPreferenceUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateNotificationPreferenceRequest),
+    },
+  );
+};
+
+export const getUpdateNotificationPreferenceMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateNotificationPreference>>,
+    TError,
+    { data: BodyType<UpdateNotificationPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateNotificationPreference>>,
+  TError,
+  { data: BodyType<UpdateNotificationPreferenceRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateNotificationPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateNotificationPreference>>,
+    { data: BodyType<UpdateNotificationPreferenceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateNotificationPreference(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateNotificationPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateNotificationPreference>>
+>;
+export type UpdateNotificationPreferenceMutationBody =
+  BodyType<UpdateNotificationPreferenceRequest>;
+export type UpdateNotificationPreferenceMutationError =
+  ErrorType<ErrorResponse>;
+
+/**
+ * @summary Enable or disable push delivery for a single notification category on one device
+ */
+export const useUpdateNotificationPreference = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateNotificationPreference>>,
+      TError,
+      { data: BodyType<UpdateNotificationPreferenceRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateNotificationPreference>>,
+  TError,
+  { data: BodyType<UpdateNotificationPreferenceRequest> },
+  TContext
+> => {
+  return useMutation(
+    getUpdateNotificationPreferenceMutationOptions(options),
     queryClient,
   );
 };

@@ -799,6 +799,69 @@ export const MarkAllNotificationsReadResponse = zod.object({
 });
 
 /**
+ * Preferences are stored per (user, device) pair. Pass the calling
+device's Expo push token via the `pushToken` query parameter to
+read that device's preferences. If `pushToken` is omitted or
+does not correspond to a registered device for this user, the
+defaults (all categories enabled) are returned and
+`deviceRegistered` is `false`.
+
+ * @summary Get the current device's notification category preferences
+ */
+export const GetNotificationPreferencesQueryParams = zod.object({
+  pushToken: zod.coerce
+    .string()
+    .optional()
+    .describe("The calling device's Expo push token."),
+});
+
+export const GetNotificationPreferencesResponse = zod.object({
+  categories: zod.array(
+    zod.object({
+      id: zod
+        .string()
+        .describe("Stable category identifier (e.g. `messages`, `ratings`)."),
+      label: zod.string().describe("User-facing label."),
+      description: zod
+        .string()
+        .describe("Short user-facing description of what this category sends."),
+      enabled: zod
+        .boolean()
+        .describe("Whether the user wants to receive pushes in this category."),
+      mutable: zod
+        .boolean()
+        .describe(
+          "Whether the user is allowed to toggle this category. Non-mutable\ncategories (e.g. account\/security) are always enabled.\n",
+        ),
+    }),
+  ),
+  deviceRegistered: zod
+    .boolean()
+    .describe(
+      "True when the supplied `pushToken` query parameter matched a\nregistered device for the current user, meaning the\nreturned `enabled` values reflect that device's stored\npreferences. False when no token was supplied or it was not\nrecognized; in that case the response shows defaults and\nthe client should disable mutation UI until a device is\nregistered.\n",
+    ),
+});
+
+/**
+ * @summary Enable or disable push delivery for a single notification category on one device
+ */
+export const UpdateNotificationPreferenceBody = zod.object({
+  pushToken: zod
+    .string()
+    .describe(
+      "The calling device's Expo push token. Must be registered for the current user.",
+    ),
+  category: zod.string(),
+  enabled: zod.boolean(),
+});
+
+export const UpdateNotificationPreferenceResponse = zod.object({
+  success: zod.boolean(),
+  category: zod.string(),
+  enabled: zod.boolean(),
+});
+
+/**
  * @summary Submit a review of a seller after a conversation
  */
 export const createReviewBodyRatingMax = 5;

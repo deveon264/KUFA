@@ -29,6 +29,8 @@ tags:
     description: Mobile push notification tokens
   - name: notifications
     description: In-app notifications
+  - name: notification-preferences
+    description: Per-user, per-category notification preferences
 
 paths:
   /healthz:
@@ -1103,6 +1105,60 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /notification-preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags: [notification-preferences]
+      summary: Get the current device's notification category preferences
+      description: |
+        Preferences are stored per (user, device) pair. Pass the calling
+        device's Expo push token via the `pushToken` query parameter to
+        read that device's preferences. If `pushToken` is omitted or
+        does not correspond to a registered device for this user, the
+        defaults (all categories enabled) are returned and
+        `deviceRegistered` is `false`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: pushToken
+          required: false
+          description: The calling device's Expo push token.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of notification categories with current enabled state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesResponse"
+    put:
+      operationId: updateNotificationPreference
+      tags: [notification-preferences]
+      summary: Enable or disable push delivery for a single notification category on one device
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNotificationPreferenceRequest"
+      responses:
+        "200":
+          description: Preference updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateNotificationPreferenceResponse"
+        "400":
+          description: Invalid category, value, or push token not registered for the user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /reviews:
     post:
       operationId: createReview
@@ -1260,6 +1316,83 @@ components:
           type: string
       required:
         - token
+
+    NotificationPreferenceCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Stable category identifier (e.g. `messages`, `ratings`).
+        label:
+          type: string
+          description: User-facing label.
+        description:
+          type: string
+          description: Short user-facing description of what this category sends.
+        enabled:
+          type: boolean
+          description: Whether the user wants to receive pushes in this category.
+        mutable:
+          type: boolean
+          description: |
+            Whether the user is allowed to toggle this category. Non-mutable
+            categories (e.g. account/security) are always enabled.
+      required:
+        - id
+        - label
+        - description
+        - enabled
+        - mutable
+
+    NotificationPreferencesResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationPreferenceCategory"
+        deviceRegistered:
+          type: boolean
+          description: |
+            True when the supplied `pushToken` query parameter matched a
+            registered device for the current user, meaning the
+            returned `enabled` values reflect that device's stored
+            preferences. False when no token was supplied or it was not
+            recognized; in that case the response shows defaults and
+            the client should disable mutation UI until a device is
+            registered.
+      required:
+        - categories
+        - deviceRegistered
+
+    UpdateNotificationPreferenceRequest:
+      type: object
+      properties:
+        pushToken:
+          type: string
+          description: The calling device's Expo push token. Must be registered for the current user.
+        category:
+          type: string
+        enabled:
+          type: boolean
+      required:
+        - pushToken
+        - category
+        - enabled
+
+    UpdateNotificationPreferenceResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        category:
+          type: string
+        enabled:
+          type: boolean
+      required:
+        - success
+        - category
+        - enabled
 
     RegisterRequest:
       type: object

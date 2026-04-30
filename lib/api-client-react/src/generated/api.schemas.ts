@@ -56,6 +56,47 @@ export interface UnregisterPushTokenRequest {
   token: string;
 }
 
+export interface NotificationPreferenceCategory {
+  /** Stable category identifier (e.g. `messages`, `ratings`). */
+  id: string;
+  /** User-facing label. */
+  label: string;
+  /** Short user-facing description of what this category sends. */
+  description: string;
+  /** Whether the user wants to receive pushes in this category. */
+  enabled: boolean;
+  /** Whether the user is allowed to toggle this category. Non-mutable
+categories (e.g. account/security) are always enabled.
+ */
+  mutable: boolean;
+}
+
+export interface NotificationPreferencesResponse {
+  categories: NotificationPreferenceCategory[];
+  /** True when the supplied `pushToken` query parameter matched a
+registered device for the current user, meaning the
+returned `enabled` values reflect that device's stored
+preferences. False when no token was supplied or it was not
+recognized; in that case the response shows defaults and
+the client should disable mutation UI until a device is
+registered.
+ */
+  deviceRegistered: boolean;
+}
+
+export interface UpdateNotificationPreferenceRequest {
+  /** The calling device's Expo push token. Must be registered for the current user. */
+  pushToken: string;
+  category: string;
+  enabled: boolean;
+}
+
+export interface UpdateNotificationPreferenceResponse {
+  success: boolean;
+  category: string;
+  enabled: boolean;
+}
+
 export interface RegisterRequest {
   name: string;
   email: string;
@@ -471,4 +512,11 @@ export type GetConversationsParams = {
    * When true, return soft-deleted conversations instead of active ones
    */
   deleted?: boolean;
+};
+
+export type GetNotificationPreferencesParams = {
+  /**
+   * The calling device's Expo push token.
+   */
+  pushToken?: string;
 };

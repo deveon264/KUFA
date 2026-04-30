@@ -5,16 +5,11 @@ import { eq, and, desc, count, inArray, isNull } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import {
   type ExpoPushMessage,
-  getPushTokensForUser,
-  getPushTokensForUsers,
+  getRecipientTokensForUser,
+  getRecipientTokensForUsers,
   sendExpoPush,
 } from "../lib/push";
-import {
-  type PushCategory,
-  filterUsersByPushCategory,
-  getCategoryForNotificationType,
-  isPushCategoryEnabled,
-} from "../lib/push-preferences";
+import { filterTokensAllowingPush } from "../lib/notification-preferences";
 
 const router: IRouter = Router();
 
@@ -51,10 +46,6 @@ function buildNotificationPushPayload(
 /**
  * Send a push for a single in-app notification. Failures are swallowed so
  * push delivery never breaks the originating request.
- *
- * Honours the recipient's per-category push preference: if the inferred
- * category (or `categoryOverride`) is muted, the in-app notification still
- * exists but no push is dispatched.
  */
 async function sendPushForNotification(
   userId: number,
@@ -62,17 +53,24 @@ async function sendPushForNotification(
   title: string,
   body: string,
   metadata?: Record<string, unknown> | null,
-  options: { categoryOverride?: PushCategory } = {},
 ): Promise<void> {
   try {
-    const category = options.categoryOverride ?? getCategoryForNotificationType(type);
-    if (category && !(await isPushCategoryEnabled(userId, category))) return;
-    const tokens = await getPushTokensForUser(userId);
-    if (tokens.length === 0) return;
+    // Per-device preferences: each registered device decides for itself
+    // whether to receive this category, so a user with two devices can
+    // mute one without losing pushes on the other. The in-app
+    // notification record has already been created by the caller; we
+    // only gate the OS-level push delivery here.
+    const recipients = await getRecipientTokensForUser(userId);
+    if (recipients.length === 0) return;
+    const allowed = await filterTokensAllowingPush(recipients, type);
+    if (allowed.length === 0) return;
     const payload = buildNotificationPushPayload(type, title, body, metadata, {
       recipientId: userId,
     });
-    await sendExpoPush(tokens, payload);
+    await sendExpoPush(
+      allowed.map((r) => r.token),
+      payload,
+    );
   } catch (err) {
     console.error("[notifications] push send failed:", err);
   }
@@ -226,19 +224,21 @@ router.post("/notifications/admin/send", authMiddleware, async (req: AuthRequest
       await db.insert(notificationsTable).values(values.slice(i, i + BATCH_SIZE));
     }
 
-    // Fire push to every recipient that has registered a device AND has not
-    // muted the "admin" push category. The same title/body goes to everyone,
-    // so we can fan out in a single call.
+    // Fire push to every recipient device that has not muted this
+    // notification category. The in-app notification was still inserted
+    // for everyone above so the audit trail is preserved even for
+    // users who have pushes muted on every device.
     try {
-      const pushableUserIds = await filterUsersByPushCategory(targetUserIds, "admin");
-      if (pushableUserIds.length > 0) {
-        const tokens = await getPushTokensForUsers(pushableUserIds);
-        if (tokens.length > 0) {
-          const normalizedMetadata: Record<string, unknown> | null =
-            metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : null;
-          const payload = buildNotificationPushPayload(type, title, body, normalizedMetadata);
-          await sendExpoPush(tokens, payload);
-        }
+      const recipients = await getRecipientTokensForUsers(targetUserIds);
+      const allowed = await filterTokensAllowingPush(recipients, type);
+      if (allowed.length > 0) {
+        const normalizedMetadata: Record<string, unknown> | null =
+          metadata && typeof metadata === "object" ? (metadata as Record<string, unknown>) : null;
+        const payload = buildNotificationPushPayload(type, title, body, normalizedMetadata);
+        await sendExpoPush(
+          allowed.map((r) => r.token),
+          payload,
+        );
       }
     } catch (err) {
       console.error("[notifications] admin broadcast push failed:", err);
@@ -287,6 +287,8 @@ export async function sendPushesForNotifications(
   notifications: PushableNotification[],
 ): Promise<void> {
   if (notifications.length === 0) return;
+  // sendPushForNotification consults the per-user preference for the given
+  // notification type, so muted users are skipped automatically here.
   await Promise.all(
     notifications.map((n) =>
       sendPushForNotification(n.userId, n.type, n.title, n.body, n.metadata ?? null),

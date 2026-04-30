@@ -205,25 +205,48 @@ export async function sendExpoPush(
 }
 
 /**
- * Lookup all stored Expo push tokens for the given user.
+ * One registered push device for a user. `pushTokenId` is the database id
+ * of the row in `push_tokens` and is what callers need to look up
+ * per-device notification preferences.
  */
-export async function getPushTokensForUser(userId: number): Promise<string[]> {
-  const rows = await db
-    .select({ token: pushTokensTable.token })
-    .from(pushTokensTable)
-    .where(eq(pushTokensTable.userId, userId));
-  return rows.map((r) => r.token);
+export interface RecipientPushToken {
+  pushTokenId: number;
+  userId: number;
+  token: string;
 }
 
 /**
- * Lookup all stored Expo push tokens for the given users in a single query.
- * Returns a flat list of tokens (de-duplicated by Expo when sending).
+ * Lookup all registered Expo push devices for the given user.
  */
-export async function getPushTokensForUsers(userIds: number[]): Promise<string[]> {
+export async function getRecipientTokensForUser(
+  userId: number,
+): Promise<RecipientPushToken[]> {
+  const rows = await db
+    .select({
+      pushTokenId: pushTokensTable.id,
+      userId: pushTokensTable.userId,
+      token: pushTokensTable.token,
+    })
+    .from(pushTokensTable)
+    .where(eq(pushTokensTable.userId, userId));
+  return rows;
+}
+
+/**
+ * Lookup all registered Expo push devices for the given users in a single
+ * query.
+ */
+export async function getRecipientTokensForUsers(
+  userIds: number[],
+): Promise<RecipientPushToken[]> {
   if (userIds.length === 0) return [];
   const rows = await db
-    .select({ token: pushTokensTable.token })
+    .select({
+      pushTokenId: pushTokensTable.id,
+      userId: pushTokensTable.userId,
+      token: pushTokensTable.token,
+    })
     .from(pushTokensTable)
     .where(inArray(pushTokensTable.userId, userIds));
-  return rows.map((r) => r.token);
+  return rows;
 }

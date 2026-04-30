@@ -1,6 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { pushTokensTable } from "@workspace/db/schema";
+import {
+  notificationPreferencesTable,
+  pushTokensTable,
+} from "@workspace/db/schema";
 import { and, eq } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
@@ -43,6 +46,15 @@ router.post("/push-tokens", authMiddleware, async (req: AuthRequest, res) => {
       .limit(1);
 
     if (existing) {
+      // If the device is being reassigned to a different user (same
+      // physical device, new sign-in), wipe any notification_preferences
+      // rows tied to this push_token row. Those rows belonged to the
+      // previous owner and must not affect the new owner's deliveries.
+      if (existing.userId !== userId) {
+        await db
+          .delete(notificationPreferencesTable)
+          .where(eq(notificationPreferencesTable.pushTokenId, existing.id));
+      }
       await db
         .update(pushTokensTable)
         .set({
