@@ -46,6 +46,10 @@ import * as Location from "expo-location";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 
+import {
+  extractApiErrorMessage,
+  validateChatFile,
+} from "@/lib/chatFileLimits";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
@@ -597,6 +601,19 @@ export default function ChatScreen() {
       });
       if (!result.canceled && result.assets[0]) {
         const file = result.assets[0];
+
+        // Pre-validate against the same size & mime allowlist the server
+        // enforces, so users see a clear message instantly without burning
+        // bandwidth on an upload the API would reject anyway.
+        const validation = validateChatFile({
+          size: file.size,
+          mimeType: file.mimeType,
+        });
+        if (!validation.ok) {
+          Alert.alert("Can't send this file", validation.message);
+          return;
+        }
+
         setSending(true);
         try {
           const currentConvId = convId;
@@ -628,7 +645,15 @@ export default function ChatScreen() {
           void triggerContextualPrompt("firstMessage");
         } catch (e) {
           console.error("Send file error:", e);
-          Alert.alert("Error", "Failed to send file");
+          // The API returns a friendly `error` string for 413 (too large)
+          // and 400 (unsupported type) responses — surface it so the sender
+          // understands exactly why the upload was rejected instead of
+          // seeing a generic "Failed to send file" toast.
+          const serverMessage = extractApiErrorMessage(e);
+          Alert.alert(
+            serverMessage ? "Can't send this file" : "Error",
+            serverMessage ?? "Failed to send file",
+          );
         } finally {
           setSending(false);
         }

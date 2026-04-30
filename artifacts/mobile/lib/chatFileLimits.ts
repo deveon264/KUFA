@@ -1,0 +1,66 @@
+export const CHAT_FILE_MAX_BYTES = 25 * 1024 * 1024;
+
+export const CHAT_FILE_MAX_MB = Math.round(
+  CHAT_FILE_MAX_BYTES / (1024 * 1024),
+);
+
+export const CHAT_FILE_ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.oasis.opendocument.presentation",
+  "application/rtf",
+  "text/plain",
+  "text/csv",
+]);
+
+export const CHAT_FILE_ALLOWED_TYPES_LABEL =
+  "PDF, Word, Excel, PowerPoint, OpenDocument, RTF, plain text, and CSV";
+
+export type ChatFileValidation =
+  | { ok: true }
+  | { ok: false; message: string };
+
+export interface ChatFileLike {
+  size?: number | null;
+  mimeType?: string | null;
+}
+
+export function validateChatFile(file: ChatFileLike): ChatFileValidation {
+  const size = typeof file.size === "number" ? file.size : null;
+  if (size !== null && size > CHAT_FILE_MAX_BYTES) {
+    return {
+      ok: false,
+      message: `File too large. Maximum size is ${CHAT_FILE_MAX_MB} MB.`,
+    };
+  }
+
+  const mimeType = (file.mimeType || "").toLowerCase();
+  if (!mimeType || !CHAT_FILE_ALLOWED_MIME_TYPES.has(mimeType)) {
+    const shown = mimeType || "application/octet-stream";
+    return {
+      ok: false,
+      message: `Unsupported file type "${shown}". Allowed types: ${CHAT_FILE_ALLOWED_TYPES_LABEL}.`,
+    };
+  }
+
+  return { ok: true };
+}
+
+export function extractApiErrorMessage(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const data = (err as { data?: unknown }).data;
+  if (data && typeof data === "object" && "error" in data) {
+    const message = (data as { error?: unknown }).error;
+    if (typeof message === "string" && message.trim().length > 0) {
+      return message;
+    }
+  }
+  return null;
+}
