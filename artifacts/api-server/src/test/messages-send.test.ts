@@ -1,0 +1,406 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import request from "supertest";
+
+// Mock realtime / push BEFORE importing the app so the route handler picks up
+// our spies. `hasActiveSocket` defaults to true so the broadcast path skips
+// the (test-mocked) push pipeline unless a specific test flips it to false.
+const realtimeMock = vi.hoisted(() => ({
+  publishToUser: vi.fn(),
+  publishToUsers: vi.fn(),
+  hasActiveSocket: vi.fn(() => true),
+}));
+
+const pushMock = vi.hoisted(() => ({
+  getRecipientTokensForUser: vi.fn(async (_userId: number) =>
+    [] as Array<{ pushTokenId: number; userId: number; token: string }>,
+  ),
+  sendExpoPush: vi.fn(async () => undefined),
+}));
+
+const prefsMock = vi.hoisted(() => ({
+  filterTokensAllowingPush: vi.fn(
+    async (
+      tokens: Array<{ pushTokenId: number; userId: number; token: string }>,
+    ) => tokens,
+  ),
+}));
+
+vi.mock("../lib/realtime", () => realtimeMock);
+vi.mock("../lib/push", () => pushMock);
+vi.mock("../lib/notification-preferences", () => prefsMock);
+
+const { default: app } = await import("../app");
+const helpers = await import("./helpers");
+
+const {
+  resetMessagingTables,
+  createUser,
+  createListing,
+  createConversation,
+  insertMessage,
+} = helpers;
+
+beforeAll(() => {
+  if (!process.env.DATABASE_URL?.includes("kufa_messages_test")) {
+    throw new Error(
+      `Test suite refused to start because DATABASE_URL is not the test database: ${process.env.DATABASE_URL}`,
+    );
+  }
+});
+
+beforeEach(async () => {
+  // The send routes fire `void broadcastNewMessage(...)` AFTER the response,
+  // so a broadcast triggered by one test can land mid-way through the next
+  // one. Drain pending microtasks/timers before clearing spies so leftover
+  // calls don't pollute the next test's assertions.
+  await new Promise((r) => setTimeout(r, 100));
+  realtimeMock.publishToUser.mockClear();
+  realtimeMock.publishToUsers.mockClear();
+  realtimeMock.hasActiveSocket.mockClear();
+  realtimeMock.hasActiveSocket.mockImplementation(() => true);
+  pushMock.getRecipientTokensForUser.mockClear();
+  pushMock.getRecipientTokensForUser.mockImplementation(async () => []);
+  pushMock.sendExpoPush.mockClear();
+  prefsMock.filterTokensAllowingPush.mockClear();
+  prefsMock.filterTokensAllowingPush.mockImplementation(
+    async (tokens) => tokens,
+  );
+  await resetMessagingTables();
+});
+
+// `broadcastNewMessage` is fire-and-forget (`void broadcastNewMessage(...)`),
+// so the response returns before the realtime fan-out has run. Poll the spy
+// until it has been touched, then return.
+async function waitForBroadcast() {
+  await expect
+    .poll(() => realtimeMock.publishToUsers.mock.calls.length, {
+      timeout: 2000,
+      interval: 10,
+    })
+    .toBeGreaterThan(0);
+}
+
+describe("POST /api/messages/send", () => {
+  it("creates a new conversation when none exists between the two users for that listing, then returns the created message", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({ receiverId: seller.id, listingId, text: "first ping" });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      senderId: buyer.id,
+      text: "first ping",
+      replyToId: null,
+      replyTo: null,
+    });
+    expect(typeof res.body.id).toBe("number");
+    expect(typeof res.body.conversationId).toBe("number");
+    expect(typeof res.body.createdAt).toBe("string");
+  });
+
+  it("reuses the existing conversation between the same buyer/seller for the same listing instead of creating a duplicate", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const existingConvId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({ receiverId: seller.id, listingId, text: "second" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.conversationId).toBe(existingConvId);
+  });
+
+  it("uses the explicit conversationId when supplied and the caller is a participant", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${seller.token}`)
+      .send({
+        conversationId: convId,
+        receiverId: buyer.id,
+        listingId,
+        text: "from seller",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.conversationId).toBe(convId);
+    expect(res.body.senderId).toBe(seller.id);
+  });
+
+  it("returns 400 when receiverId, listingId, or text is missing", async () => {
+    const user = await createUser("User");
+
+    await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({ listingId: 1, text: "hi" })
+      .expect(400);
+
+    await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({ receiverId: 2, text: "hi" })
+      .expect(400);
+
+    await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({ receiverId: 2, listingId: 1 })
+      .expect(400);
+  });
+
+  it("returns 403 when caller passes a conversationId they are not a participant of", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const stranger = await createUser("Stranger");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .send({
+        conversationId: convId,
+        receiverId: buyer.id,
+        listingId,
+        text: "sneaky",
+      });
+
+    expect(res.status).toBe(403);
+  });
+
+  it("broadcasts message:new to the receiver with receiverUnreadCount and conversation:updated to both participants", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // Pre-existing unread message from seller -> buyer (conversation will be
+    // reused). Receiver = seller in our send below, so we want to assert that
+    // the seller's receiverUnreadCount stays 0 (no messages from buyer yet
+    // before our send). After our send it'll be 1.
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        conversationId: convId,
+        receiverId: seller.id,
+        listingId,
+        text: "hello",
+      });
+    expect(res.status).toBe(201);
+    const messageId = res.body.id;
+
+    await waitForBroadcast();
+
+    // The receiver gets a `message:new` carrying their freshly-computed
+    // unread total so the OS-level badge can stay in sync from the realtime
+    // stream alone.
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(seller.id, {
+      type: "message:new",
+      conversationId: convId,
+      senderId: buyer.id,
+      receiverId: seller.id,
+      messageId,
+      receiverUnreadCount: 1,
+    });
+    // Both participants get a `conversation:updated` so any open conversation
+    // list refetches its row (last message preview, ordering, unread badge).
+    expect(realtimeMock.publishToUsers).toHaveBeenCalledWith(
+      [buyer.id, seller.id],
+      { type: "conversation:updated", conversationId: convId },
+    );
+  });
+
+  it("skips Expo push entirely when the receiver has an active websocket (in-app realtime is enough)", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    // Even with push tokens registered, an active socket should keep us out
+    // of the OS push pipeline.
+    pushMock.getRecipientTokensForUser.mockImplementation(async () => [
+      { pushTokenId: 1, userId: seller.id, token: "ExponentPushToken[ABC]" },
+    ]);
+    realtimeMock.hasActiveSocket.mockImplementation(() => true);
+
+    await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({ receiverId: seller.id, listingId, text: "online" })
+      .expect(201);
+
+    await waitForBroadcast();
+
+    expect(realtimeMock.hasActiveSocket).toHaveBeenCalledWith(seller.id);
+    expect(pushMock.getRecipientTokensForUser).not.toHaveBeenCalled();
+    expect(pushMock.sendExpoPush).not.toHaveBeenCalled();
+  });
+
+  it("fires Expo push to the receiver's tokens when no active websocket exists", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    pushMock.getRecipientTokensForUser.mockImplementation(async () => [
+      { pushTokenId: 1, userId: seller.id, token: "ExponentPushToken[ABC]" },
+    ]);
+    realtimeMock.hasActiveSocket.mockImplementation(() => false);
+
+    await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({ receiverId: seller.id, listingId, text: "wake up" })
+      .expect(201);
+
+    // Push send is also fire-and-forget — wait until sendExpoPush has been
+    // invoked before asserting.
+    await expect
+      .poll(() => pushMock.sendExpoPush.mock.calls.length, {
+        timeout: 2000,
+        interval: 10,
+      })
+      .toBeGreaterThan(0);
+
+    expect(pushMock.getRecipientTokensForUser).toHaveBeenCalledWith(seller.id);
+    const firstCall = pushMock.sendExpoPush.mock.calls[0] as unknown as [
+      string[],
+      Record<string, unknown>,
+    ];
+    const [tokens, payload] = firstCall;
+    expect(tokens).toEqual(["ExponentPushToken[ABC]"]);
+    expect(payload).toMatchObject({
+      title: "Buyer",
+      body: "wake up",
+      channelId: "messages",
+      badge: 1,
+      data: expect.objectContaining({
+        type: "message:new",
+        senderId: buyer.id,
+        receiverId: seller.id,
+      }),
+    });
+  });
+
+  it("plumbs replyToId through when the original message lives in the same conversation", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convId = await createConversation(buyer.id, seller.id, listingId);
+
+    const originalId = await insertMessage(convId, seller.id, "original");
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        conversationId: convId,
+        receiverId: seller.id,
+        listingId,
+        text: "responding",
+        replyToId: originalId,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.replyToId).toBe(originalId);
+    expect(res.body.replyTo).toEqual({
+      id: originalId,
+      senderId: seller.id,
+      text: "original",
+    });
+  });
+
+  it("ignores replyToId when the referenced message belongs to a different conversation (silent strip, not a 4xx)", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+    const convA = await createConversation(buyer.id, seller.id, listingId);
+
+    const otherListingId = await createListing(seller.id);
+    const convB = await createConversation(buyer.id, seller.id, otherListingId);
+    const foreignReplyId = await insertMessage(convB, seller.id, "elsewhere");
+
+    const res = await request(app)
+      .post("/api/messages/send")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({
+        conversationId: convA,
+        receiverId: seller.id,
+        listingId,
+        text: "replying across",
+        replyToId: foreignReplyId,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.replyToId).toBeNull();
+    expect(res.body.replyTo).toBeNull();
+  });
+});
+
+describe("POST /api/messages/send-video", () => {
+  it("creates a video message, broadcasts message:new + conversation:updated, and returns the persisted row", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    const res = await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .attach("video", Buffer.from("fake-mp4-bytes"), {
+        filename: "clip.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      senderId: buyer.id,
+      text: "🎥 Video",
+    });
+    expect(typeof res.body.imageUrl).toBe("string");
+    expect(res.body.imageUrl.startsWith("data:video/mp4;base64,")).toBe(true);
+    const convId = res.body.conversationId;
+
+    await waitForBroadcast();
+
+    expect(realtimeMock.publishToUser).toHaveBeenCalledWith(seller.id, {
+      type: "message:new",
+      conversationId: convId,
+      senderId: buyer.id,
+      receiverId: seller.id,
+      messageId: res.body.id,
+      receiverUnreadCount: 1,
+    });
+    expect(realtimeMock.publishToUsers).toHaveBeenCalledWith(
+      [buyer.id, seller.id],
+      { type: "conversation:updated", conversationId: convId },
+    );
+  });
+
+  it("returns 400 when no video file is attached", async () => {
+    const buyer = await createUser("Buyer");
+    const seller = await createUser("Seller");
+    const listingId = await createListing(seller.id);
+
+    await request(app)
+      .post("/api/messages/send-video")
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .field("receiverId", String(seller.id))
+      .field("listingId", String(listingId))
+      .expect(400);
+  });
+});
