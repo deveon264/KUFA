@@ -1,10 +1,26 @@
 import React from "react";
 
+interface SwipeableProps {
+  children?: React.ReactNode;
+  renderRightActions?: () => React.ReactNode;
+  renderLeftActions?: () => React.ReactNode;
+  friction?: number;
+  rightThreshold?: number;
+  overshootRight?: boolean;
+  enableTrackpadTwoFingerGesture?: boolean;
+}
+
+export interface SwipeableHandle {
+  close(): void;
+  openLeft(): void;
+  openRight(): void;
+}
+
 // Minimal Swipeable mock: renders the right-side actions in a separate
 // container so tests can interact with them as if the user had already
 // swiped the row open. Exposes a `close()` ref method to satisfy callers
 // that programmatically close the row after pressing the action.
-export const Swipeable = React.forwardRef<{ close: () => void }, any>(
+export const Swipeable = React.forwardRef<SwipeableHandle, SwipeableProps>(
   function Swipeable(props, ref) {
     React.useImperativeHandle(ref, () => ({
       close: () => {},
@@ -32,13 +48,13 @@ export const Swipeable = React.forwardRef<{ close: () => void }, any>(
   },
 );
 
-export const GestureHandlerRootView = ({ children }: any) =>
+export const GestureHandlerRootView = ({ children }: { children?: React.ReactNode }) =>
   React.createElement("div", { "data-testid": "gesture-root" }, children);
 
-export const PanGestureHandler = ({ children }: any) =>
+export const PanGestureHandler = ({ children }: { children?: React.ReactNode }) =>
   React.createElement("div", null, children);
 
-export const TapGestureHandler = ({ children }: any) =>
+export const TapGestureHandler = ({ children }: { children?: React.ReactNode }) =>
   React.createElement("div", null, children);
 
 export const State = {

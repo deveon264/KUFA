@@ -1,10 +1,9 @@
 import React from "react";
 
 interface IconProps {
-  name?: string;
+  name: string;
   size?: number;
   color?: string;
-  [key: string]: unknown;
 }
 
 function makeIcon(family: string) {
@@ -13,6 +12,7 @@ function makeIcon(family: string) {
       "data-testid": `icon-${family}-${name}`,
       "data-icon-family": family,
       "data-icon-name": name,
+      "data-icon": name,
       ...rest,
     });
   C.displayName = `${family}Icon`;
@@ -28,6 +28,7 @@ export const FontAwesome5 = makeIcon("FontAwesome5");
 export const AntDesign = makeIcon("AntDesign");
 export const Entypo = makeIcon("Entypo");
 export const EvilIcons = makeIcon("EvilIcons");
+export const Fontisto = makeIcon("Fontisto");
 export const Foundation = makeIcon("Foundation");
 export const Octicons = makeIcon("Octicons");
 export const SimpleLineIcons = makeIcon("SimpleLineIcons");
@@ -43,6 +44,7 @@ export default {
   AntDesign,
   Entypo,
   EvilIcons,
+  Fontisto,
   Foundation,
   Octicons,
   SimpleLineIcons,

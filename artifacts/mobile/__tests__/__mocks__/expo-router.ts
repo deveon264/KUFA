@@ -8,18 +8,24 @@ export const router = {
   setParams: vi.fn((_params: unknown) => {}),
 };
 
+// Alias kept for tests that imported it under the explicit `__routerMock` name.
+export const __routerMock = router;
+
 export const useRouter = () => router;
 export const useLocalSearchParams = vi.fn(() => ({}));
 export const useSegments = vi.fn(() => [] as string[]);
 export const usePathname = vi.fn(() => "/");
 
 export function __resetExpoRouter(): void {
-  router.push.mockClear();
-  router.replace.mockClear();
-  router.back.mockClear();
-  router.navigate.mockClear();
-  router.setParams.mockClear();
+  router.push.mockReset();
+  router.replace.mockReset();
+  router.back.mockReset();
+  router.navigate.mockReset();
+  router.setParams.mockReset();
 }
+
+// Alias for the older helper name some tests imported.
+export const __resetRouter = __resetExpoRouter;
 
 export default {
   router,

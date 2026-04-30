@@ -25,13 +25,16 @@ export const AppState = {
 
 export const Linking = {
   openSettings: async () => {},
-  openURL: async () => {},
+  openURL: async (_url?: string) => {},
 };
 
-// ---- React primitives used by tested components ------------------------
-
+// ---------------------------------------------------------------------------
+// React primitives used by tested components
+//
 // Strip RN-specific props that React DOM doesn't recognize so the tests
 // don't get noisy warnings, and pass through useful ARIA/data attributes.
+// ---------------------------------------------------------------------------
+
 function rnPropsToDom(props: Record<string, any>): Record<string, any> {
   const {
     style: _style,
@@ -39,7 +42,7 @@ function rnPropsToDom(props: Record<string, any>): Record<string, any> {
     accessibilityLabel,
     accessibilityHint,
     accessibilityLiveRegion,
-    accessibilityState,
+    accessibilityState: _accessibilityState,
     onLongPress: _onLongPress,
     onPress: _onPress,
     onPressIn: _onPressIn,
@@ -60,6 +63,7 @@ function rnPropsToDom(props: Record<string, any>): Record<string, any> {
     keyExtractor: _keyExtractor,
     renderItem: _renderItem,
     data: _data,
+    testID,
     ...rest
   } = props;
 
@@ -68,6 +72,7 @@ function rnPropsToDom(props: Record<string, any>): Record<string, any> {
   if (accessibilityLabel) out["aria-label"] = accessibilityLabel;
   if (accessibilityHint) out["aria-description"] = accessibilityHint;
   if (accessibilityLiveRegion) out["aria-live"] = accessibilityLiveRegion;
+  if (testID) out["data-testid"] = testID;
   return out;
 }
 
@@ -82,7 +87,11 @@ export function Text(props: any) {
 export const ActivityIndicator = (props: any) =>
   React.createElement(
     "div",
-    { ...rnPropsToDom(props), role: props.accessibilityRole ?? "progressbar" },
+    {
+      ...rnPropsToDom(props),
+      role: props.accessibilityRole ?? "progressbar",
+      "data-testid": props.testID ?? "ActivityIndicator",
+    },
     null,
   );
 
@@ -176,8 +185,17 @@ export const StyleSheet = {
     return style ?? {};
   },
   hairlineWidth: 1,
-  absoluteFillObject: {},
+  absoluteFill: {} as Record<string, unknown>,
+  absoluteFillObject: {} as Record<string, unknown>,
 };
+
+// ---------------------------------------------------------------------------
+// Alert instrumentation — `notifications.test.tsx` drives the confirm /
+// failure dialogs by inspecting recorded calls and pressing labelled
+// buttons. We back `Alert.alert` with a real recorder so both
+// `Alert.alert.mock.calls` and the friendlier `__getAlertCalls()` /
+// `__pressAlertButton()` helpers stay in sync.
+// ---------------------------------------------------------------------------
 
 export type AlertButton = {
   text: string;
@@ -199,12 +217,15 @@ export const Alert = {
 export function __pressAlertButton(buttonText: string): boolean {
   const calls = (Alert.alert as any).mock.calls as Array<any[]>;
   if (calls.length === 0) return false;
-  const lastCall = calls[calls.length - 1];
-  const buttons: Array<{ text: string; onPress?: () => void }> = lastCall?.[2] ?? [];
-  const button = buttons.find((b) => b.text === buttonText);
-  if (!button) return false;
-  button.onPress?.();
-  return true;
+  for (let i = calls.length - 1; i >= 0; i--) {
+    const buttons: Array<{ text: string; onPress?: () => void }> = calls[i]?.[2] ?? [];
+    const button = buttons.find((b) => b.text === buttonText);
+    if (button) {
+      button.onPress?.();
+      return true;
+    }
+  }
+  return false;
 }
 
 export function __getLastAlert(): {

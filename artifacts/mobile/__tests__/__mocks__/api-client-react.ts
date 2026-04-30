@@ -18,7 +18,15 @@ export const recordNotificationPermissionEvent = vi.fn(async () => {});
 export const registerPushToken = vi.fn(async () => {});
 export const unregisterPushToken = vi.fn(async () => {});
 
-// ---- AppNotification & list query --------------------------------------
+// ---------------------------------------------------------------------------
+// AppNotification & list query
+// ---------------------------------------------------------------------------
+//
+// `notifications.test.tsx` drives the Notifications screen by seeding the
+// list via `__setNotifications` and overriding the update-preference
+// mutation with `__setUpdatePreferenceImpl`. This file owns the shared
+// mock state for both flows so each test can configure them without
+// re-mocking the module per-file.
 
 export interface AppNotification {
   id: number;
@@ -73,24 +81,41 @@ export const useGetNotifications = vi.fn(
   }),
 );
 
-export const getGetNotificationsQueryKey = () =>
-  ["/api/notifications"] as const;
-export const getGetNotificationsUnreadCountQueryKey = () =>
-  ["/api/notifications/unread-count"] as const;
+export const getGetNotificationsQueryKey = (): readonly unknown[] => [
+  "/api/notifications",
+];
+export const getGetNotificationsUnreadCountQueryKey = (): readonly unknown[] => [
+  "/api/notifications/unread-count",
+];
 export const getGetNotificationPreferencesQueryKey = (params?: {
   pushToken?: string;
-}) => ["/api/notification-preferences", params] as const;
+}): readonly unknown[] => ["/api/notification-preferences", params];
 
-// ---- Mark-read mutations -----------------------------------------------
+// ---------------------------------------------------------------------------
+// Mark-read mutations
+// ---------------------------------------------------------------------------
+
+interface MutationResultLike<TArgs> {
+  mutateAsync: (args: TArgs) => Promise<unknown>;
+  isPending: boolean;
+}
+
+interface MarkReadArgs {
+  id: number;
+}
 
 export const markNotificationReadMutateAsync = vi.fn(
-  async (_args: { id: number }) => ({ success: true }),
+  async (_args: MarkReadArgs) => ({ success: true }),
 );
-// Alias kept for tests that imported the shorter name.
+// Aliases kept for tests that imported the shorter name.
 export const markNotificationReadMutate = markNotificationReadMutateAsync;
+export const markReadMutateAsync = markNotificationReadMutateAsync;
 
-export function useMarkNotificationRead() {
-  return { mutateAsync: markNotificationReadMutateAsync, isPending: false };
+export function useMarkNotificationRead(): MutationResultLike<MarkReadArgs> {
+  return {
+    mutateAsync: markNotificationReadMutateAsync,
+    isPending: false,
+  };
 }
 
 // Mirrors the server contract: returns the ids that were transitioned
@@ -107,17 +132,21 @@ export const markAllNotificationsReadMutateAsync = vi.fn(async () => ({
 }));
 // Alias kept for tests that imported the shorter name.
 export const markAllNotificationsReadMutate = markAllNotificationsReadMutateAsync;
+export const markAllReadMutateAsync = markAllNotificationsReadMutateAsync;
 
-export function useMarkAllNotificationsRead() {
+export function useMarkAllNotificationsRead(): MutationResultLike<void> {
   return {
     mutateAsync: markAllNotificationsReadMutateAsync,
     isPending: false,
   };
 }
 
+// ---------------------------------------------------------------------------
 // "Undo Mark all read" — the screen calls this with the affectedIds
 // returned by the previous read-all. Tests can override the impl to
 // simulate a server failure via __setMarkUnreadImpl.
+// ---------------------------------------------------------------------------
+
 interface MarkUnreadArgs {
   data: { ids: number[] };
 }
@@ -132,40 +161,45 @@ export function __setMarkUnreadImpl(
 export const markNotificationsUnreadMutateAsync = vi.fn(
   async (args: MarkUnreadArgs) => markUnreadImpl(args),
 );
-export function useMarkNotificationsUnread() {
+export function useMarkNotificationsUnread(): MutationResultLike<MarkUnreadArgs> {
   return {
     mutateAsync: markNotificationsUnreadMutateAsync,
     isPending: false,
   };
 }
 
-// ---- Update-preference mutation ----------------------------------------
+// ---------------------------------------------------------------------------
+// Update-preference mutation
+// ---------------------------------------------------------------------------
 
-interface UpdatePrefArgs {
+interface UpdatePreferenceArgs {
   data: { pushToken: string; category: string; enabled: boolean };
 }
 
-let updatePreferenceImpl: (args: UpdatePrefArgs) => Promise<unknown> = async () => ({
-  success: true,
-});
+type UpdatePreferenceImpl = (args: UpdatePreferenceArgs) => Promise<unknown>;
 
-export function __setUpdatePreferenceImpl(
-  fn: (args: UpdatePrefArgs) => Promise<unknown>,
-): void {
-  updatePreferenceImpl = fn;
+let updatePreferenceImpl: UpdatePreferenceImpl = async () => ({});
+
+export function __setUpdatePreferenceImpl(impl: UpdatePreferenceImpl): void {
+  updatePreferenceImpl = impl;
 }
 
-export const updatePreferenceMutateAsync = vi.fn(async (args: UpdatePrefArgs) => {
-  return updatePreferenceImpl(args);
-});
+export const updatePreferenceMutateAsync = vi.fn(
+  async (args: UpdatePreferenceArgs) => updatePreferenceImpl(args),
+);
 // Alias kept for tests that imported the more specific name.
 export const updateNotificationPreferenceMutate = updatePreferenceMutateAsync;
 
-export function useUpdateNotificationPreference() {
-  return { mutateAsync: updatePreferenceMutateAsync, isPending: false };
+export function useUpdateNotificationPreference(): MutationResultLike<UpdatePreferenceArgs> {
+  return {
+    mutateAsync: updatePreferenceMutateAsync,
+    isPending: false,
+  };
 }
 
-// ---- Reset --------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Reset
+// ---------------------------------------------------------------------------
 
 export function __resetApiClientReactMock(): void {
   notificationsQueryState = {
@@ -173,6 +207,7 @@ export function __resetApiClientReactMock(): void {
     isLoading: false,
     isRefetching: false,
   };
+  updatePreferenceImpl = async () => ({});
   recordNotificationPermissionEvent.mockClear();
   registerPushToken.mockClear();
   unregisterPushToken.mockClear();
@@ -184,5 +219,4 @@ export function __resetApiClientReactMock(): void {
   markAllAffectedIds = [];
   markUnreadImpl = async () => ({ success: true });
   updatePreferenceMutateAsync.mockClear();
-  updatePreferenceImpl = async () => ({ success: true });
 }
