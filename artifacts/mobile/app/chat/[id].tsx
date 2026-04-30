@@ -1009,17 +1009,21 @@ export default function ChatScreen() {
       flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
 
-    if (isTextOnly) {
+    // Hoisted out of the setPendingUploads lambda below so the same
+    // controller's `signal` can be passed to `runUploadWithAutoRetry`
+    // (task-222). The chat composer doesn't expose a cancel affordance
+    // for text sends today, so the signal will essentially never fire
+    // — but keeping the wiring uniform with the media flows means a
+    // future "tap to cancel a pending text send" feature drops in
+    // without re-plumbing the auto-retry helper.
+    const textSendController = isTextOnly ? new AbortController() : null;
+    if (isTextOnly && textSendController) {
       setPendingUploads((prev) => ({
         ...prev,
         [tempId]: {
           kind: "text",
           progress: 0,
-          // Text sends don't actually need an AbortController — the JSON
-          // POST is small and uncancellable today — but the
-          // PendingUpload shape requires one and it costs nothing to keep
-          // the type uniform across kinds.
-          controller: new AbortController(),
+          controller: textSendController,
           status: "uploading",
         },
       }));
@@ -1048,7 +1052,25 @@ export default function ChatScreen() {
       if (overrides?.locationName) body.locationName = overrides.locationName;
       if (replyId) body.replyToId = replyId;
 
-      const data = await sendMessageMutation.mutateAsync({ data: body });
+      // Plain text sends quietly retry once on flaky-network /
+      // transient-server failures before the catch-block flips the
+      // optimistic bubble into the failed state (task-222). This mirrors
+      // the media flow added in task-211 — one transparent second
+      // attempt for transient errors (network drop, 5xx, 408/425/429),
+      // and an immediate failure for non-transient ones (4xx
+      // validation, auth, blocked) so the user-causable rejections
+      // still surface the red bubble straight away.
+      //
+      // Override-driven sends (location share, imageUrl passthrough)
+      // intentionally skip the wrapper to keep their old behavior
+      // (silent temp removal on failure) — extending the failed-bubble
+      // UX to those kinds is tracked separately.
+      const data = isTextOnly
+        ? await runUploadWithAutoRetry(
+            () => sendMessageMutation.mutateAsync({ data: body }),
+            { signal: textSendController?.signal },
+          )
+        : await sendMessageMutation.mutateAsync({ data: body });
       const msg = data as ChatMessage;
       if (!currentConvId && msg.conversationId) {
         setConvId(msg.conversationId);

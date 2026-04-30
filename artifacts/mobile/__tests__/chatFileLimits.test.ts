@@ -982,13 +982,13 @@ describe("upload auto-retry + manual fallback alert composition (task-211)", () 
   });
 });
 
-// Static guarantee that the chat screen still wraps each of its three
-// upload paths in `runUploadWithAutoRetry`. If a future refactor drops
+// Static guarantee that the chat screen still wraps each of its four
+// send paths in `runUploadWithAutoRetry`. If a future refactor drops
 // the wrapper (or stops importing the helper), the count drops to zero
 // and this assertion fails — flagging the behavioural drift before it
 // ships.
-describe("runUploadWithAutoRetry chat-screen wiring (task-211)", () => {
-  it("is wired into the photo, video, and file send paths", () => {
+describe("runUploadWithAutoRetry chat-screen wiring (task-211, task-222)", () => {
+  it("is wired into the photo, video, file, and plain-text send paths", () => {
     const fs = require("node:fs") as typeof import("node:fs");
     const path = require("node:path") as typeof import("node:path");
     const screen = fs.readFileSync(
@@ -997,7 +997,8 @@ describe("runUploadWithAutoRetry chat-screen wiring (task-211)", () => {
     );
     expect(screen).toContain("runUploadWithAutoRetry");
     const callCount = (screen.match(/runUploadWithAutoRetry\(/g) ?? []).length;
-    // 3 call sites: image, video, file send paths.
-    expect(callCount).toBe(3);
+    // 4 call sites: image (task-211), video (task-211), file
+    // (task-211), and plain-text sendMessage (task-222).
+    expect(callCount).toBe(4);
   });
 });
