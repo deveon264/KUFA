@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
-import { conversationsTable, messagesTable, usersTable, listingsTable, conversationArchivesTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable } from "@workspace/db/schema";
+import { conversationsTable, messagesTable, usersTable, listingsTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable } from "@workspace/db/schema";
 import { eq, and, or, desc, lt, count, gt, sql } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
@@ -309,61 +309,6 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
   } catch (error) {
     console.error("Get conversations error:", error);
     res.status(500).json({ error: "Failed to get conversations" });
-  }
-});
-
-router.post("/messages/conversations/:id/archive", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const convId = parseInt(req.params.id as string);
-    if (isNaN(convId) || convId <= 0) {
-      res.status(400).json({ error: "Invalid conversation ID" });
-      return;
-    }
-    const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
-    if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
-      res.status(404).json({ error: "Conversation not found" });
-      return;
-    }
-
-    const [existing] = await db.select().from(conversationArchivesTable)
-      .where(and(eq(conversationArchivesTable.conversationId, convId), eq(conversationArchivesTable.userId, req.userId!)))
-      .limit(1);
-
-    if (!existing) {
-      await db.insert(conversationArchivesTable).values({
-        conversationId: convId,
-        userId: req.userId!,
-      });
-    }
-
-    res.json({ success: true });
-  } catch (error) {
-    console.error("Archive conversation error:", error);
-    res.status(500).json({ error: "Failed to archive conversation" });
-  }
-});
-
-router.delete("/messages/conversations/:id/archive", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const convId = parseInt(req.params.id as string);
-    if (isNaN(convId) || convId <= 0) {
-      res.status(400).json({ error: "Invalid conversation ID" });
-      return;
-    }
-
-    const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
-    if (!conv || (conv.buyerId !== req.userId && conv.sellerId !== req.userId)) {
-      res.status(404).json({ error: "Conversation not found" });
-      return;
-    }
-
-    await db.delete(conversationArchivesTable)
-      .where(and(eq(conversationArchivesTable.conversationId, convId), eq(conversationArchivesTable.userId, req.userId!)));
-
-    res.json({ success: true });
-  } catch (error) {
-    console.error("Unarchive conversation error:", error);
-    res.status(500).json({ error: "Failed to unarchive conversation" });
   }
 });
 

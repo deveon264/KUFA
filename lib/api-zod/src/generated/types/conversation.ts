@@ -17,15 +17,9 @@ export interface Conversation {
   lastMessage?: string | null;
   lastMessageAt?: Date | null;
   unreadCount: number;
-  /**
-   * Highest message id this user has read in the conversation. Persisted
-   * server-side so the unread badge survives app restarts.
-   */
+  /** Highest message id this user has read in the conversation. Persisted server-side so the unread badge survives app restarts. */
   lastReadMessageId: number;
-  /**
-   * Highest message id the OTHER participant has read. Used by the client
-   * to render the 'Seen' tick on outgoing messages on cold start.
-   */
+  /** Highest message id the OTHER participant has read. Used by the client to render the 'Seen' tick on outgoing messages on cold start. */
   otherLastReadMessageId: number;
   isPinned?: boolean;
   isDeleted?: boolean;

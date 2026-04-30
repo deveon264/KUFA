@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { reportsTable, userReportsTable, blockedUsersTable, conversationsTable, messagesTable, conversationArchivesTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
+import { reportsTable, userReportsTable, blockedUsersTable, conversationsTable, messagesTable, conversationSoftDeletesTable, reviewsTable } from "@workspace/db/schema";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { eq, and, or } from "drizzle-orm";
 

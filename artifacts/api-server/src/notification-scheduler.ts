@@ -8,7 +8,6 @@ import {
   conversationSoftDeletesTable,
   conversationsTable,
   messagesTable,
-  conversationArchivesTable,
   conversationPinsTable,
   reviewsTable,
 } from "@workspace/db/schema";
@@ -275,7 +274,6 @@ async function runScheduledTasks() {
           .where(eq(reviewsTable.conversationId, del.conversationId));
 
         await db.delete(messagesTable).where(eq(messagesTable.conversationId, del.conversationId));
-        await db.delete(conversationArchivesTable).where(eq(conversationArchivesTable.conversationId, del.conversationId));
         await db.delete(conversationPinsTable).where(eq(conversationPinsTable.conversationId, del.conversationId));
         await db.delete(conversationSoftDeletesTable).where(eq(conversationSoftDeletesTable.conversationId, del.conversationId));
         await db.delete(reviewsTable).where(eq(reviewsTable.conversationId, del.conversationId));

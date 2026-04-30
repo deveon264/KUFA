@@ -451,8 +451,16 @@ export const GetConversationsResponseItem = zod.object({
   lastMessage: zod.string().nullish(),
   lastMessageAt: zod.date().nullish(),
   unreadCount: zod.number(),
-  lastReadMessageId: zod.number(),
-  otherLastReadMessageId: zod.number(),
+  lastReadMessageId: zod
+    .number()
+    .describe(
+      "Highest message id this user has read in the conversation. Persisted server-side so the unread badge survives app restarts.",
+    ),
+  otherLastReadMessageId: zod
+    .number()
+    .describe(
+      "Highest message id the OTHER participant has read. Used by the client to render the 'Seen' tick on outgoing messages on cold start.",
+    ),
   isPinned: zod.boolean().optional(),
   isDeleted: zod.boolean().optional(),
   deletedAt: zod.date().nullish(),
