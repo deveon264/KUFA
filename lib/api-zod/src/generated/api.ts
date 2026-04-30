@@ -815,6 +815,12 @@ export const GetNotificationPreferencesQueryParams = zod.object({
     .describe("The calling device's Expo push token."),
 });
 
+export const getNotificationPreferencesResponseQuietHoursStartMinuteMin = 0;
+export const getNotificationPreferencesResponseQuietHoursStartMinuteMax = 1439;
+
+export const getNotificationPreferencesResponseQuietHoursEndMinuteMin = 0;
+export const getNotificationPreferencesResponseQuietHoursEndMinuteMax = 1439;
+
 export const GetNotificationPreferencesResponse = zod.object({
   categories: zod.array(
     zod.object({
@@ -840,6 +846,28 @@ export const GetNotificationPreferencesResponse = zod.object({
     .describe(
       "True when the supplied `pushToken` query parameter matched a\nregistered device for the current user, meaning the\nreturned `enabled` values reflect that device's stored\npreferences. False when no token was supplied or it was not\nrecognized; in that case the response shows defaults and\nthe client should disable mutation UI until a device is\nregistered.\n",
     ),
+  quietHours: zod
+    .object({
+      enabled: zod.boolean().describe("Whether quiet hours are active."),
+      startMinute: zod
+        .number()
+        .min(getNotificationPreferencesResponseQuietHoursStartMinuteMin)
+        .max(getNotificationPreferencesResponseQuietHoursStartMinuteMax)
+        .describe("Minute-of-day the window begins (0..1439, local time)."),
+      endMinute: zod
+        .number()
+        .min(getNotificationPreferencesResponseQuietHoursEndMinuteMin)
+        .max(getNotificationPreferencesResponseQuietHoursEndMinuteMax)
+        .describe("Minute-of-day the window ends (0..1439, local time)."),
+      timezone: zod
+        .string()
+        .describe(
+          "IANA timezone (e.g. `Africa\/Windhoek`) used to evaluate the window.",
+        ),
+    })
+    .describe(
+      "User-level quiet-hours window. When `enabled` and the current\nlocal time in `timezone` falls inside [startMinute, endMinute),\npush delivery for every mutable category is suppressed for this\nuser across all of their devices. The window may wrap past\nmidnight (start > end). In-app notification records are still\ncreated during quiet hours; only OS-level pushes are silenced.\n",
+    ),
 });
 
 /**
@@ -859,6 +887,70 @@ export const UpdateNotificationPreferenceResponse = zod.object({
   success: zod.boolean(),
   category: zod.string(),
   enabled: zod.boolean(),
+});
+
+/**
+ * Upsert the authenticated user's per-user quiet-hours window. The
+window is stored as two minute-of-day values (0..1439) in the
+user's local IANA timezone, and may wrap past midnight (e.g.
+startMinute=22*60, endMinute=7*60). When `enabled` is true and
+the current local time falls inside the window, push delivery
+for every mutable category is suppressed. In-app notification
+rows are still created so badges and lists stay accurate.
+
+ * @summary Set the user's quiet-hours window
+ */
+export const updateQuietHoursBodyStartMinuteMin = 0;
+export const updateQuietHoursBodyStartMinuteMax = 1439;
+
+export const updateQuietHoursBodyEndMinuteMin = 0;
+export const updateQuietHoursBodyEndMinuteMax = 1439;
+
+export const UpdateQuietHoursBody = zod.object({
+  enabled: zod.boolean(),
+  startMinute: zod
+    .number()
+    .min(updateQuietHoursBodyStartMinuteMin)
+    .max(updateQuietHoursBodyStartMinuteMax),
+  endMinute: zod
+    .number()
+    .min(updateQuietHoursBodyEndMinuteMin)
+    .max(updateQuietHoursBodyEndMinuteMax),
+  timezone: zod
+    .string()
+    .describe("IANA timezone string (e.g. `Africa\/Windhoek`)."),
+});
+
+export const updateQuietHoursResponseQuietHoursStartMinuteMin = 0;
+export const updateQuietHoursResponseQuietHoursStartMinuteMax = 1439;
+
+export const updateQuietHoursResponseQuietHoursEndMinuteMin = 0;
+export const updateQuietHoursResponseQuietHoursEndMinuteMax = 1439;
+
+export const UpdateQuietHoursResponse = zod.object({
+  success: zod.boolean(),
+  quietHours: zod
+    .object({
+      enabled: zod.boolean().describe("Whether quiet hours are active."),
+      startMinute: zod
+        .number()
+        .min(updateQuietHoursResponseQuietHoursStartMinuteMin)
+        .max(updateQuietHoursResponseQuietHoursStartMinuteMax)
+        .describe("Minute-of-day the window begins (0..1439, local time)."),
+      endMinute: zod
+        .number()
+        .min(updateQuietHoursResponseQuietHoursEndMinuteMin)
+        .max(updateQuietHoursResponseQuietHoursEndMinuteMax)
+        .describe("Minute-of-day the window ends (0..1439, local time)."),
+      timezone: zod
+        .string()
+        .describe(
+          "IANA timezone (e.g. `Africa\/Windhoek`) used to evaluate the window.",
+        ),
+    })
+    .describe(
+      "User-level quiet-hours window. When `enabled` and the current\nlocal time in `timezone` falls inside [startMinute, endMinute),\npush delivery for every mutable category is suppressed for this\nuser across all of their devices. The window may wrap past\nmidnight (start > end). In-app notification records are still\ncreated during quiet hours; only OS-level pushes are silenced.\n",
+    ),
 });
 
 /**

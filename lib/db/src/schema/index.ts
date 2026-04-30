@@ -11,3 +11,4 @@ export * from "./password-reset";
 export * from "./push-tokens";
 export * from "./notification-preferences";
 export * from "./notification-permission-events";
+export * from "./notification-quiet-hours";

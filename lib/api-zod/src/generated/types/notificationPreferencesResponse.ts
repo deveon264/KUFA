@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NotificationPreferenceCategory } from "./notificationPreferenceCategory";
+import type { QuietHoursConfig } from "./quietHoursConfig";
 
 export interface NotificationPreferencesResponse {
   categories: NotificationPreferenceCategory[];
@@ -18,4 +19,5 @@ the client should disable mutation UI until a device is
 registered.
  */
   deviceRegistered: boolean;
+  quietHours: QuietHoursConfig;
 }

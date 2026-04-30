@@ -21,14 +21,34 @@ import {
   getGetNotificationPreferencesQueryKey,
   useGetNotificationPreferences,
   useUpdateNotificationPreference,
+  useUpdateQuietHours,
   type NotificationPreferenceCategory,
   type NotificationPreferencesResponse,
+  type QuietHoursConfig,
 } from "@workspace/api-client-react";
 
 import { useColors } from "@/context/ThemeContext";
 import { useNotificationPermission } from "@/context/NotificationPermissionContext";
 import { PUSH_TOKEN_STORAGE_KEY } from "@/lib/pushNotifications";
+import { TimePickerModal } from "@/components/TimePickerModal";
 import type { ColorPalette } from "@/constants/colors";
+
+function getDeviceTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (typeof tz === "string" && tz.length > 0) return tz;
+  } catch {
+    // fall through
+  }
+  return "UTC";
+}
+
+function formatMinuteOfDay(minute: number): string {
+  const safe = ((Math.floor(minute) % 1440) + 1440) % 1440;
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
+}
 
 export default function NotificationPreferencesScreen() {
   const colors = useColors();
@@ -84,6 +104,73 @@ export default function NotificationPreferencesScreen() {
   // Track which category toggles are currently in flight so we can show a
   // spinner / disable the Switch and avoid double-fires.
   const [pendingCategoryId, setPendingCategoryId] = useState<string | null>(null);
+
+  // Quiet hours: a per-user "do not disturb" window applied to every
+  // mutable category across every device. We mirror the server value
+  // into local state so the user can edit times before pressing save
+  // (and so the toggle can be optimistically flipped).
+  const serverQuietHours = data?.quietHours;
+  const [quietDraft, setQuietDraft] = useState<QuietHoursConfig | null>(null);
+  useEffect(() => {
+    if (serverQuietHours) setQuietDraft(serverQuietHours);
+  }, [serverQuietHours]);
+  const [pickerTarget, setPickerTarget] = useState<"start" | "end" | null>(null);
+  const [quietPending, setQuietPending] = useState(false);
+
+  const updateQuietHours = useUpdateQuietHours({
+    mutation: {
+      onError: () => {
+        // Roll back the draft to whatever the server last returned.
+        if (serverQuietHours) setQuietDraft(serverQuietHours);
+        Alert.alert(
+          "Couldn't update quiet hours",
+          "Something went wrong. Please try again.",
+        );
+      },
+      onSettled: () => {
+        const queryKey = getGetNotificationPreferencesQueryKey(queryParams);
+        void queryClient.invalidateQueries({ queryKey });
+        setQuietPending(false);
+      },
+    },
+  });
+
+  const persistQuietHours = (next: QuietHoursConfig) => {
+    setQuietDraft(next);
+    setQuietPending(true);
+    updateQuietHours.mutate({
+      data: {
+        enabled: next.enabled,
+        startMinute: next.startMinute,
+        endMinute: next.endMinute,
+        timezone: next.timezone,
+      },
+    });
+  };
+
+  const onToggleQuietHours = (next: boolean) => {
+    if (!quietDraft) return;
+    persistQuietHours({
+      ...quietDraft,
+      enabled: next,
+      // Refresh the timezone whenever the user enables it so the window
+      // is evaluated against the device's *current* zone (people travel).
+      timezone: next ? getDeviceTimezone() : quietDraft.timezone,
+    });
+  };
+
+  const onPickTime = (minute: number) => {
+    if (!quietDraft || !pickerTarget) return;
+    const next: QuietHoursConfig = {
+      ...quietDraft,
+      ...(pickerTarget === "start"
+        ? { startMinute: minute }
+        : { endMinute: minute }),
+      timezone: getDeviceTimezone(),
+    };
+    setPickerTarget(null);
+    persistQuietHours(next);
+  };
 
   const updatePreference = useUpdateNotificationPreference({
     mutation: {
@@ -241,51 +328,160 @@ export default function NotificationPreferencesScreen() {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.list}>
-            {data?.categories.map((cat) => {
-              const isPending = pendingCategoryId === cat.id;
-              const switchDisabled =
-                !cat.mutable || isPending || !pushToken || !deviceRegistered;
-              return (
-                <View key={cat.id} style={styles.row}>
-                  <View style={styles.rowText}>
-                    <Text style={styles.rowTitle}>{cat.label}</Text>
-                    <Text style={styles.rowSubtitle}>{cat.description}</Text>
-                    {!cat.mutable ? (
-                      <Text style={styles.rowLockedHint}>Always on</Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.rowControl}>
-                    {isPending ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={colors.accent}
-                        style={{ marginRight: 6 }}
+          <>
+            <View style={styles.list}>
+              {data?.categories.map((cat) => {
+                const isPending = pendingCategoryId === cat.id;
+                const switchDisabled =
+                  !cat.mutable || isPending || !pushToken || !deviceRegistered;
+                return (
+                  <View key={cat.id} style={styles.row}>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowTitle}>{cat.label}</Text>
+                      <Text style={styles.rowSubtitle}>{cat.description}</Text>
+                      {!cat.mutable ? (
+                        <Text style={styles.rowLockedHint}>Always on</Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.rowControl}>
+                      {isPending ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={colors.accent}
+                          style={{ marginRight: 6 }}
+                        />
+                      ) : null}
+                      <Switch
+                        value={cat.enabled}
+                        onValueChange={(next) => onToggle(cat, next)}
+                        disabled={switchDisabled}
+                        trackColor={{
+                          false: colors.borderLight,
+                          true: colors.accent,
+                        }}
+                        thumbColor={
+                          Platform.OS === "android"
+                            ? cat.enabled
+                              ? colors.white
+                              : colors.surface
+                            : undefined
+                        }
                       />
-                    ) : null}
-                    <Switch
-                      value={cat.enabled}
-                      onValueChange={(next) => onToggle(cat, next)}
-                      disabled={switchDisabled}
-                      trackColor={{
-                        false: colors.borderLight,
-                        true: colors.accent,
-                      }}
-                      thumbColor={
-                        Platform.OS === "android"
-                          ? cat.enabled
-                            ? colors.white
-                            : colors.surface
-                          : undefined
-                      }
-                    />
+                    </View>
                   </View>
-                </View>
-              );
-            })}
-          </View>
+                );
+              })}
+            </View>
+
+            <Text style={styles.sectionHeader}>Quiet hours</Text>
+            <Text style={styles.sectionSubheader}>
+              Pause push notifications during a window each day. You&apos;ll
+              still see new messages and updates inside the app — your phone
+              just won&apos;t buzz.
+            </Text>
+
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>Enable quiet hours</Text>
+                <Text style={styles.rowSubtitle}>
+                  {quietDraft?.enabled
+                    ? `Silenced from ${formatMinuteOfDay(
+                        quietDraft.startMinute,
+                      )} to ${formatMinuteOfDay(quietDraft.endMinute)} (${
+                        quietDraft.timezone
+                      })`
+                    : "Off — pushes can arrive at any hour"}
+                </Text>
+              </View>
+              <View style={styles.rowControl}>
+                {quietPending ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={colors.accent}
+                    style={{ marginRight: 6 }}
+                  />
+                ) : null}
+                <Switch
+                  value={quietDraft?.enabled ?? false}
+                  onValueChange={onToggleQuietHours}
+                  disabled={!quietDraft || quietPending}
+                  trackColor={{
+                    false: colors.borderLight,
+                    true: colors.accent,
+                  }}
+                  thumbColor={
+                    Platform.OS === "android"
+                      ? quietDraft?.enabled
+                        ? colors.white
+                        : colors.surface
+                      : undefined
+                  }
+                />
+              </View>
+            </View>
+
+            <View style={styles.timeRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.timeBtn,
+                  (!quietDraft?.enabled || quietPending) && styles.timeBtnDisabled,
+                  pressed && quietDraft?.enabled && !quietPending && {
+                    opacity: 0.85,
+                  },
+                ]}
+                disabled={!quietDraft?.enabled || quietPending}
+                onPress={() => setPickerTarget("start")}
+              >
+                <Text style={styles.timeBtnLabel}>Start</Text>
+                <Text style={styles.timeBtnValue}>
+                  {formatMinuteOfDay(quietDraft?.startMinute ?? 22 * 60)}
+                </Text>
+              </Pressable>
+              <View style={styles.timeArrow}>
+                <Feather
+                  name="arrow-right"
+                  size={16}
+                  color={
+                    quietDraft?.enabled ? colors.textSecondary : colors.textMuted
+                  }
+                />
+              </View>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.timeBtn,
+                  (!quietDraft?.enabled || quietPending) && styles.timeBtnDisabled,
+                  pressed && quietDraft?.enabled && !quietPending && {
+                    opacity: 0.85,
+                  },
+                ]}
+                disabled={!quietDraft?.enabled || quietPending}
+                onPress={() => setPickerTarget("end")}
+              >
+                <Text style={styles.timeBtnLabel}>End</Text>
+                <Text style={styles.timeBtnValue}>
+                  {formatMinuteOfDay(quietDraft?.endMinute ?? 7 * 60)}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.tzHint}>
+              Times use your device&apos;s timezone ({getDeviceTimezone()}).
+              Account &amp; security alerts always go through.
+            </Text>
+          </>
         )}
       </ScrollView>
+
+      <TimePickerModal
+        visible={pickerTarget !== null}
+        title={pickerTarget === "start" ? "Quiet hours start" : "Quiet hours end"}
+        initialMinute={
+          pickerTarget === "start"
+            ? quietDraft?.startMinute ?? 22 * 60
+            : quietDraft?.endMinute ?? 7 * 60
+        }
+        onCancel={() => setPickerTarget(null)}
+        onConfirm={onPickTime}
+      />
     </View>
   );
 }
@@ -411,6 +607,62 @@ const createStyles = (c: ColorPalette) =>
       color: c.accent,
       fontFamily: "Inter_500Medium",
       marginTop: 4,
+    },
+    sectionHeader: {
+      fontSize: 14,
+      fontFamily: "Inter_600SemiBold",
+      color: c.text,
+      marginTop: 18,
+      marginBottom: 4,
+    },
+    sectionSubheader: {
+      fontSize: 12,
+      color: c.textSecondary,
+      lineHeight: 17,
+      marginBottom: 12,
+      fontFamily: "Inter_400Regular",
+    },
+    timeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 8,
+    },
+    timeBtn: {
+      flex: 1,
+      backgroundColor: c.card,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      alignItems: "flex-start",
+    },
+    timeBtnDisabled: {
+      opacity: 0.5,
+    },
+    timeBtnLabel: {
+      fontSize: 11,
+      color: c.textMuted,
+      fontFamily: "Inter_500Medium",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 4,
+    },
+    timeBtnValue: {
+      fontSize: 20,
+      color: c.text,
+      fontFamily: "Inter_600SemiBold",
+    },
+    timeArrow: {
+      width: 24,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tzHint: {
+      fontSize: 11,
+      color: c.textMuted,
+      fontFamily: "Inter_400Regular",
+      marginTop: 4,
+      lineHeight: 16,
     },
     rowControl: {
       flexDirection: "row",

@@ -1,6 +1,7 @@
 import { db } from "@workspace/db";
 import {
   notificationPreferencesTable,
+  notificationQuietHoursTable,
   pushTokensTable,
 } from "@workspace/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
@@ -244,10 +245,18 @@ function recipientKey(userId: number, pushTokenId: number): string {
  * device signs in as a new user, see `POST /push-tokens`), so a row
  * left over from a previous owner must never be allowed to suppress
  * the new owner's pushes.
+ *
+ * On top of the per-device category check, we also drop recipients
+ * whose owning user is currently inside their personal quiet-hours
+ * window. Quiet hours are user-level (not device-level), and apply to
+ * EVERY mutable category — security/system pushes are not gated by
+ * quiet hours since `categoryForNotificationType("system")` returns
+ * the non-mutable `account` category and we early-out above.
  */
 export async function filterTokensAllowingPush(
   recipients: RecipientToken[],
   type: string,
+  now: Date = new Date(),
 ): Promise<RecipientToken[]> {
   if (recipients.length === 0) return [];
   const category = categoryForNotificationType(type);
@@ -256,25 +265,40 @@ export async function filterTokensAllowingPush(
   const userIds = Array.from(new Set(recipients.map((r) => r.userId)));
   const tokenIds = Array.from(new Set(recipients.map((r) => r.pushTokenId)));
 
-  const candidateMuted = await db
-    .select({
-      userId: notificationPreferencesTable.userId,
-      pushTokenId: notificationPreferencesTable.pushTokenId,
-    })
-    .from(notificationPreferencesTable)
-    .where(
-      and(
-        inArray(notificationPreferencesTable.userId, userIds),
-        inArray(notificationPreferencesTable.pushTokenId, tokenIds),
-        eq(notificationPreferencesTable.category, category),
-        eq(notificationPreferencesTable.enabled, false),
+  const [candidateMuted, quietConfigs] = await Promise.all([
+    db
+      .select({
+        userId: notificationPreferencesTable.userId,
+        pushTokenId: notificationPreferencesTable.pushTokenId,
+      })
+      .from(notificationPreferencesTable)
+      .where(
+        and(
+          inArray(notificationPreferencesTable.userId, userIds),
+          inArray(notificationPreferencesTable.pushTokenId, tokenIds),
+          eq(notificationPreferencesTable.category, category),
+          eq(notificationPreferencesTable.enabled, false),
+        ),
       ),
-    );
+    db
+      .select({
+        userId: notificationQuietHoursTable.userId,
+        enabled: notificationQuietHoursTable.enabled,
+        startMinute: notificationQuietHoursTable.startMinute,
+        endMinute: notificationQuietHoursTable.endMinute,
+        timezone: notificationQuietHoursTable.timezone,
+      })
+      .from(notificationQuietHoursTable)
+      .where(
+        and(
+          inArray(notificationQuietHoursTable.userId, userIds),
+          eq(notificationQuietHoursTable.enabled, true),
+        ),
+      ),
+  ]);
 
-  if (candidateMuted.length === 0) return recipients;
-
-  // Final pair-based check: only treat a row as muting THIS recipient
-  // when its (userId, pushTokenId) exactly matches the recipient's pair.
+  // Pair-based check: only treat a row as muting THIS recipient when
+  // its (userId, pushTokenId) exactly matches the recipient's pair.
   const recipientPairs = new Set(
     recipients.map((r) => recipientKey(r.userId, r.pushTokenId)),
   );
@@ -284,8 +308,218 @@ export async function filterTokensAllowingPush(
     if (recipientPairs.has(key)) mutedSet.add(key);
   }
 
-  if (mutedSet.size === 0) return recipients;
+  // User-level quiet-hours: collect the userIds for which the current
+  // moment lies inside the configured window.
+  const quietUsers = new Set<number>();
+  for (const cfg of quietConfigs) {
+    if (
+      isInQuietHoursWindow(now, {
+        startMinute: cfg.startMinute,
+        endMinute: cfg.endMinute,
+        timezone: cfg.timezone,
+      })
+    ) {
+      quietUsers.add(cfg.userId);
+    }
+  }
+
+  if (mutedSet.size === 0 && quietUsers.size === 0) return recipients;
   return recipients.filter(
-    (r) => !mutedSet.has(recipientKey(r.userId, r.pushTokenId)),
+    (r) =>
+      !mutedSet.has(recipientKey(r.userId, r.pushTokenId)) &&
+      !quietUsers.has(r.userId),
   );
+}
+
+/**
+ * Quiet-hours window stored per user. `startMinute`/`endMinute` are
+ * minute-of-day values in `timezone`. The window may wrap around
+ * midnight (e.g. 22:00 -> 07:00). When start === end the window is
+ * treated as empty so we don't accidentally silence the user 24/7.
+ */
+export interface QuietHoursWindow {
+  startMinute: number;
+  endMinute: number;
+  timezone: string;
+}
+
+/**
+ * Compute minute-of-day (0..1439) for the given instant in the given
+ * IANA timezone. Falls back to UTC if the timezone is unknown — better
+ * to send a push at the wrong second than to crash the push pipeline
+ * because the user typed in something weird.
+ */
+function minuteOfDayInTimezone(now: Date, timezone: string): number {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).formatToParts(now);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "UTC",
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).formatToParts(now);
+  }
+  let hour = 0;
+  let minute = 0;
+  for (const part of parts) {
+    if (part.type === "hour") hour = parseInt(part.value, 10) || 0;
+    else if (part.type === "minute") minute = parseInt(part.value, 10) || 0;
+  }
+  // Intl returns "24" for midnight in some locales; normalise back to 0.
+  if (hour === 24) hour = 0;
+  return hour * 60 + minute;
+}
+
+export function isInQuietHoursWindow(
+  now: Date,
+  window: QuietHoursWindow,
+): boolean {
+  const { startMinute, endMinute, timezone } = window;
+  if (startMinute === endMinute) return false;
+  const clamp = (m: number) => {
+    if (!Number.isFinite(m)) return 0;
+    if (m < 0) return 0;
+    if (m > 1439) return 1439;
+    return Math.floor(m);
+  };
+  const start = clamp(startMinute);
+  const end = clamp(endMinute);
+  const current = minuteOfDayInTimezone(now, timezone);
+  if (start < end) {
+    // Same-day window, e.g. 13:00 -> 15:00.
+    return current >= start && current < end;
+  }
+  // Wraps past midnight, e.g. 22:00 -> 07:00.
+  return current >= start || current < end;
+}
+
+/**
+ * Default quiet-hours configuration used when the user has never
+ * touched the setting. Mirrors the column defaults of
+ * `notificationQuietHoursTable`. Exported so the API can return a
+ * predictable shape even before the row is created.
+ */
+export const DEFAULT_QUIET_HOURS = {
+  enabled: false,
+  startMinute: 22 * 60,
+  endMinute: 7 * 60,
+  timezone: "UTC",
+};
+
+export interface QuietHoursConfig {
+  enabled: boolean;
+  startMinute: number;
+  endMinute: number;
+  timezone: string;
+}
+
+export async function getQuietHoursForUser(
+  userId: number,
+): Promise<QuietHoursConfig> {
+  const [row] = await db
+    .select({
+      enabled: notificationQuietHoursTable.enabled,
+      startMinute: notificationQuietHoursTable.startMinute,
+      endMinute: notificationQuietHoursTable.endMinute,
+      timezone: notificationQuietHoursTable.timezone,
+    })
+    .from(notificationQuietHoursTable)
+    .where(eq(notificationQuietHoursTable.userId, userId))
+    .limit(1);
+  if (!row) return { ...DEFAULT_QUIET_HOURS };
+  return {
+    enabled: row.enabled,
+    startMinute: row.startMinute,
+    endMinute: row.endMinute,
+    timezone: row.timezone,
+  };
+}
+
+/**
+ * Validate a quiet-hours payload before writing it. Returns a normalised
+ * config or throws with a user-actionable message.
+ */
+export function normaliseQuietHoursInput(input: {
+  enabled: unknown;
+  startMinute: unknown;
+  endMinute: unknown;
+  timezone: unknown;
+}): QuietHoursConfig {
+  if (typeof input.enabled !== "boolean") {
+    throw new Error("`enabled` must be a boolean");
+  }
+  const startMinute = Number(input.startMinute);
+  const endMinute = Number(input.endMinute);
+  if (
+    !Number.isInteger(startMinute) ||
+    startMinute < 0 ||
+    startMinute > 1439
+  ) {
+    throw new Error("`startMinute` must be an integer in [0, 1439]");
+  }
+  if (!Number.isInteger(endMinute) || endMinute < 0 || endMinute > 1439) {
+    throw new Error("`endMinute` must be an integer in [0, 1439]");
+  }
+  if (typeof input.timezone !== "string" || input.timezone.length === 0) {
+    throw new Error("`timezone` is required");
+  }
+  if (input.timezone.length > 64) {
+    throw new Error("`timezone` is too long");
+  }
+  // Validate the timezone is one Intl recognises. Anything else would
+  // silently fall back to UTC at evaluation time, which is confusing.
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: input.timezone });
+  } catch {
+    throw new Error(`Unknown IANA timezone: ${input.timezone}`);
+  }
+  return {
+    enabled: input.enabled,
+    startMinute,
+    endMinute,
+    timezone: input.timezone,
+  };
+}
+
+export async function setQuietHoursForUser(
+  userId: number,
+  config: QuietHoursConfig,
+): Promise<QuietHoursConfig> {
+  const [existing] = await db
+    .select({ id: notificationQuietHoursTable.id })
+    .from(notificationQuietHoursTable)
+    .where(eq(notificationQuietHoursTable.userId, userId))
+    .limit(1);
+
+  const now = new Date();
+  if (existing) {
+    await db
+      .update(notificationQuietHoursTable)
+      .set({
+        enabled: config.enabled,
+        startMinute: config.startMinute,
+        endMinute: config.endMinute,
+        timezone: config.timezone,
+        updatedAt: now,
+      })
+      .where(eq(notificationQuietHoursTable.id, existing.id));
+  } else {
+    await db.insert(notificationQuietHoursTable).values({
+      userId,
+      enabled: config.enabled,
+      startMinute: config.startMinute,
+      endMinute: config.endMinute,
+      timezone: config.timezone,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  return config;
 }

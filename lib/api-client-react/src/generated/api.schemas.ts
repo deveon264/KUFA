@@ -71,6 +71,34 @@ categories (e.g. account/security) are always enabled.
   mutable: boolean;
 }
 
+/**
+ * User-level quiet-hours window. When `enabled` and the current
+local time in `timezone` falls inside [startMinute, endMinute),
+push delivery for every mutable category is suppressed for this
+user across all of their devices. The window may wrap past
+midnight (start > end). In-app notification records are still
+created during quiet hours; only OS-level pushes are silenced.
+
+ */
+export interface QuietHoursConfig {
+  /** Whether quiet hours are active. */
+  enabled: boolean;
+  /**
+   * Minute-of-day the window begins (0..1439, local time).
+   * @minimum 0
+   * @maximum 1439
+   */
+  startMinute: number;
+  /**
+   * Minute-of-day the window ends (0..1439, local time).
+   * @minimum 0
+   * @maximum 1439
+   */
+  endMinute: number;
+  /** IANA timezone (e.g. `Africa/Windhoek`) used to evaluate the window. */
+  timezone: string;
+}
+
 export interface NotificationPreferencesResponse {
   categories: NotificationPreferenceCategory[];
   /** True when the supplied `pushToken` query parameter matched a
@@ -82,6 +110,28 @@ the client should disable mutation UI until a device is
 registered.
  */
   deviceRegistered: boolean;
+  quietHours: QuietHoursConfig;
+}
+
+export interface UpdateQuietHoursRequest {
+  enabled: boolean;
+  /**
+   * @minimum 0
+   * @maximum 1439
+   */
+  startMinute: number;
+  /**
+   * @minimum 0
+   * @maximum 1439
+   */
+  endMinute: number;
+  /** IANA timezone string (e.g. `Africa/Windhoek`). */
+  timezone: string;
+}
+
+export interface UpdateQuietHoursResponse {
+  success: boolean;
+  quietHours: QuietHoursConfig;
 }
 
 export interface UpdateNotificationPreferenceRequest {

@@ -1161,6 +1161,41 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /notification-preferences/quiet-hours:
+    put:
+      operationId: updateQuietHours
+      tags: [notification-preferences]
+      summary: Set the user's quiet-hours window
+      description: |
+        Upsert the authenticated user's per-user quiet-hours window. The
+        window is stored as two minute-of-day values (0..1439) in the
+        user's local IANA timezone, and may wrap past midnight (e.g.
+        startMinute=22*60, endMinute=7*60). When `enabled` is true and
+        the current local time falls inside the window, push delivery
+        for every mutable category is suppressed. In-app notification
+        rows are still created so badges and lists stay accurate.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuietHoursRequest"
+      responses:
+        "200":
+          description: Quiet hours updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateQuietHoursResponse"
+        "400":
+          description: Invalid quiet-hours payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /reviews:
     post:
       operationId: createReview
@@ -1417,9 +1452,77 @@ components:
             recognized; in that case the response shows defaults and
             the client should disable mutation UI until a device is
             registered.
+        quietHours:
+          $ref: "#/components/schemas/QuietHoursConfig"
       required:
         - categories
         - deviceRegistered
+        - quietHours
+
+    QuietHoursConfig:
+      type: object
+      description: |
+        User-level quiet-hours window. When `enabled` and the current
+        local time in `timezone` falls inside [startMinute, endMinute),
+        push delivery for every mutable category is suppressed for this
+        user across all of their devices. The window may wrap past
+        midnight (start > end). In-app notification records are still
+        created during quiet hours; only OS-level pushes are silenced.
+      properties:
+        enabled:
+          type: boolean
+          description: Whether quiet hours are active.
+        startMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          description: Minute-of-day the window begins (0..1439, local time).
+        endMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          description: Minute-of-day the window ends (0..1439, local time).
+        timezone:
+          type: string
+          description: IANA timezone (e.g. `Africa/Windhoek`) used to evaluate the window.
+      required:
+        - enabled
+        - startMinute
+        - endMinute
+        - timezone
+
+    UpdateQuietHoursRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        startMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+        endMinute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+        timezone:
+          type: string
+          description: IANA timezone string (e.g. `Africa/Windhoek`).
+      required:
+        - enabled
+        - startMinute
+        - endMinute
+        - timezone
+
+    UpdateQuietHoursResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        quietHours:
+          $ref: "#/components/schemas/QuietHoursConfig"
+      required:
+        - success
+        - quietHours
 
     UpdateNotificationPreferenceRequest:
       type: object

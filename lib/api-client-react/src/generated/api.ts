@@ -72,6 +72,8 @@ import type {
   UpdateNotificationPreferenceResponse,
   UpdatePasswordRequest,
   UpdateProfileRequest,
+  UpdateQuietHoursRequest,
+  UpdateQuietHoursResponse,
   UploadListingImageBody,
   User,
 } from "./api.schemas";
@@ -5196,6 +5198,103 @@ export const useUpdateNotificationPreference = <
     getUpdateNotificationPreferenceMutationOptions(options),
     queryClient,
   );
+};
+
+/**
+ * Upsert the authenticated user's per-user quiet-hours window. The
+window is stored as two minute-of-day values (0..1439) in the
+user's local IANA timezone, and may wrap past midnight (e.g.
+startMinute=22*60, endMinute=7*60). When `enabled` is true and
+the current local time falls inside the window, push delivery
+for every mutable category is suppressed. In-app notification
+rows are still created so badges and lists stay accurate.
+
+ * @summary Set the user's quiet-hours window
+ */
+export const getUpdateQuietHoursUrl = () => {
+  return `/api/notification-preferences/quiet-hours`;
+};
+
+export const updateQuietHours = async (
+  updateQuietHoursRequest: UpdateQuietHoursRequest,
+  options?: RequestInit,
+): Promise<UpdateQuietHoursResponse> => {
+  return customFetch<UpdateQuietHoursResponse>(getUpdateQuietHoursUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateQuietHoursRequest),
+  });
+};
+
+export const getUpdateQuietHoursMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateQuietHours>>,
+    TError,
+    { data: BodyType<UpdateQuietHoursRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateQuietHours>>,
+  TError,
+  { data: BodyType<UpdateQuietHoursRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateQuietHours"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateQuietHours>>,
+    { data: BodyType<UpdateQuietHoursRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateQuietHours(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateQuietHoursMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateQuietHours>>
+>;
+export type UpdateQuietHoursMutationBody = BodyType<UpdateQuietHoursRequest>;
+export type UpdateQuietHoursMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Set the user's quiet-hours window
+ */
+export const useUpdateQuietHours = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateQuietHours>>,
+      TError,
+      { data: BodyType<UpdateQuietHoursRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateQuietHours>>,
+  TError,
+  { data: BodyType<UpdateQuietHoursRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateQuietHoursMutationOptions(options), queryClient);
 };
 
 /**

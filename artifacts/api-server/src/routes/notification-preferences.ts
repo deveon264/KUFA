@@ -2,10 +2,13 @@ import { Router, type IRouter } from "express";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import {
   getPreferencesForDevice,
+  getQuietHoursForUser,
   isKnownCategory,
   isMutableCategory,
+  normaliseQuietHoursInput,
   resolvePushTokenId,
   setPreferenceForDevice,
+  setQuietHoursForUser,
 } from "../lib/notification-preferences";
 
 const router: IRouter = Router();
@@ -19,6 +22,10 @@ const router: IRouter = Router();
  * device for this user, the response returns the defaults (all
  * categories enabled). Toggle UI on the client should disable the
  * mutable rows when no token is registered.
+ *
+ * The response also carries the user-level `quietHours` window so the
+ * mobile screen can render and edit it in the same place. Quiet hours
+ * are NOT scoped to a device — they apply to every device the user has.
  */
 router.get(
   "/notification-preferences",
@@ -32,8 +39,15 @@ router.get(
       const pushTokenId = pushToken
         ? await resolvePushTokenId(userId, pushToken)
         : null;
-      const categories = await getPreferencesForDevice(userId, pushTokenId);
-      res.json({ categories, deviceRegistered: pushTokenId !== null });
+      const [categories, quietHours] = await Promise.all([
+        getPreferencesForDevice(userId, pushTokenId),
+        getQuietHoursForUser(userId),
+      ]);
+      res.json({
+        categories,
+        deviceRegistered: pushTokenId !== null,
+        quietHours,
+      });
     } catch (error) {
       console.error("Get notification preferences error:", error);
       res.status(500).json({ error: "Failed to fetch notification preferences" });
@@ -91,6 +105,41 @@ router.put(
     } catch (error) {
       console.error("Update notification preference error:", error);
       res.status(500).json({ error: "Failed to update notification preference" });
+    }
+  },
+);
+
+/**
+ * PUT /api/notification-preferences/quiet-hours
+ *
+ * Body: { enabled, startMinute, endMinute, timezone }
+ *
+ * Upsert the authenticated user's quiet-hours window. Stored per-user
+ * (not per-device); applies to every device's push delivery. In-app
+ * notification rows continue to be created during quiet hours so
+ * unread counts and notification lists stay accurate — only the
+ * OS-level push is suppressed.
+ */
+router.put(
+  "/notification-preferences/quiet-hours",
+  authMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const userId = req.userId!;
+      let normalised;
+      try {
+        normalised = normaliseQuietHoursInput(req.body ?? {});
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Invalid quiet hours payload";
+        res.status(400).json({ error: message });
+        return;
+      }
+      const saved = await setQuietHoursForUser(userId, normalised);
+      res.json({ success: true, quietHours: saved });
+    } catch (error) {
+      console.error("Update quiet hours error:", error);
+      res.status(500).json({ error: "Failed to update quiet hours" });
     }
   },
 );
