@@ -15,6 +15,7 @@ export interface User {
   profilePhoto?: string | null;
   isVerified: boolean;
   rating?: number | null;
+  reviewCount: number;
   listingsCount: number;
   createdAt: Date;
 }

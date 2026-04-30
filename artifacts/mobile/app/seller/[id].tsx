@@ -124,6 +124,18 @@ export default function SellerScreen() {
   const listings = listingsData?.listings ?? [];
   const loading = sellerLoading || listingsLoading;
 
+  const apiReviewCount = seller?.reviewCount ?? 0;
+  const effectiveReviewCount = Math.max(apiReviewCount, reviews.length);
+  const computedAverage =
+    reviews.length > 0
+      ? reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / reviews.length
+      : null;
+  const effectiveRating: number | null =
+    typeof seller?.rating === "number" && seller.rating > 0
+      ? seller.rating
+      : computedAverage;
+  const hasTrustworthyRating = effectiveRating !== null && effectiveRating > 0;
+
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
@@ -186,13 +198,13 @@ export default function SellerScreen() {
         </View>
         <View style={styles.statDivider} />
         <View style={styles.stat}>
-          {seller.rating ? (
+          {effectiveReviewCount > 0 ? (
             <>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <Text style={styles.statValue}>{seller.rating.toFixed(1)}</Text>
+                <Text style={styles.statValue}>{hasTrustworthyRating ? effectiveRating!.toFixed(1) : "—"}</Text>
                 <Ionicons name="star" size={16} color="#F5A623" />
               </View>
-              <Text style={styles.statLabel}>{reviews.length} review{reviews.length !== 1 ? "s" : ""}</Text>
+              <Text style={styles.statLabel}>{effectiveReviewCount} review{effectiveReviewCount !== 1 ? "s" : ""}</Text>
             </>
           ) : (
             <>

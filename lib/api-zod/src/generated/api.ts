@@ -46,6 +46,7 @@ export const LoginResponse = zod.object({
     profilePhoto: zod.string().nullish(),
     isVerified: zod.boolean(),
     rating: zod.number().nullish(),
+    reviewCount: zod.number(),
     listingsCount: zod.number(),
     createdAt: zod.date(),
   }),
@@ -81,6 +82,7 @@ export const GetMyProfileResponse = zod.object({
   profilePhoto: zod.string().nullish(),
   isVerified: zod.boolean(),
   rating: zod.number().nullish(),
+  reviewCount: zod.number(),
   listingsCount: zod.number(),
   createdAt: zod.date(),
 });
@@ -104,6 +106,7 @@ export const UpdateMyProfileResponse = zod.object({
   profilePhoto: zod.string().nullish(),
   isVerified: zod.boolean(),
   rating: zod.number().nullish(),
+  reviewCount: zod.number(),
   listingsCount: zod.number(),
   createdAt: zod.date(),
 });
@@ -124,6 +127,7 @@ export const GetUserByIdResponse = zod
     profilePhoto: zod.string().nullish(),
     isVerified: zod.boolean(),
     rating: zod.number().nullish(),
+    reviewCount: zod.number(),
     listingsCount: zod.number(),
     createdAt: zod.date(),
   })

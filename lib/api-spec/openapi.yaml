@@ -657,6 +657,8 @@ components:
         rating:
           type: number
           nullable: true
+        reviewCount:
+          type: integer
         listingsCount:
           type: integer
         createdAt:
@@ -669,6 +671,7 @@ components:
         - phone
         - isVerified
         - listingsCount
+        - reviewCount
         - createdAt
 
     PublicUser:
@@ -689,6 +692,8 @@ components:
         rating:
           type: number
           nullable: true
+        reviewCount:
+          type: integer
         listingsCount:
           type: integer
         createdAt:
@@ -699,6 +704,7 @@ components:
         - name
         - isVerified
         - listingsCount
+        - reviewCount
         - createdAt
 
     UpdateProfileRequest:

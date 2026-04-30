@@ -153,8 +153,16 @@ export default function ProfileScreen() {
       <View style={styles.statsContainer}>
         <View style={styles.statsRow}>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{typeof user.rating === "number" ? user.rating.toFixed(1) : "N/A"}</Text>
-            <Text style={styles.statLabel}>Rating</Text>
+            <Text style={styles.statValue}>
+              {(user.reviewCount ?? 0) > 0 && typeof user.rating === "number"
+                ? user.rating.toFixed(1)
+                : "N/A"}
+            </Text>
+            <Text style={styles.statLabel}>
+              {(user.reviewCount ?? 0) > 0
+                ? `${user.reviewCount} review${user.reviewCount === 1 ? "" : "s"}`
+                : "Rating"}
+            </Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>

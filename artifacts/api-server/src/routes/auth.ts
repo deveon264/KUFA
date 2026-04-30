@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, listingsTable, savedListingsTable, passwordResetCodesTable } from "@workspace/db/schema";
+import { usersTable, listingsTable, savedListingsTable, passwordResetCodesTable, reviewsTable } from "@workspace/db/schema";
 import { eq, count, and, gt } from "drizzle-orm";
 import { generateToken, authMiddleware, type AuthRequest } from "../middlewares/auth";
 
@@ -70,6 +70,7 @@ router.post("/auth/register", async (req, res) => {
         profilePhoto: user.profilePhoto,
         isVerified: user.isVerified,
         rating: user.rating,
+        reviewCount: 0,
         listingsCount: 0,
         savedCount: 0,
         createdAt: user.createdAt.toISOString(),
@@ -123,6 +124,10 @@ router.post("/auth/login", async (req, res) => {
       .select({ value: count() })
       .from(savedListingsTable)
       .where(eq(savedListingsTable.userId, user.id));
+    const [reviewCountResult] = await db
+      .select({ value: count() })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.sellerId, user.id));
 
     res.json({
       token,
@@ -135,6 +140,7 @@ router.post("/auth/login", async (req, res) => {
         profilePhoto: user.profilePhoto,
         isVerified: user.isVerified,
         rating: user.rating,
+        reviewCount: reviewCountResult.value,
         listingsCount: listingsCountResult.value,
         savedCount: savedCountResult.value,
         createdAt: user.createdAt.toISOString(),

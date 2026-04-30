@@ -44,6 +44,7 @@ export interface User {
   profilePhoto?: string | null;
   isVerified: boolean;
   rating?: number | null;
+  reviewCount: number;
   listingsCount: number;
   createdAt: string;
 }
@@ -63,6 +64,7 @@ export interface PublicUser {
   profilePhoto?: string | null;
   isVerified: boolean;
   rating?: number | null;
+  reviewCount: number;
   listingsCount: number;
   createdAt: string;
 }

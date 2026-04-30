@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { createNotification } from "./notifications";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, listingsTable, savedListingsTable } from "@workspace/db/schema";
+import { usersTable, listingsTable, savedListingsTable, reviewsTable } from "@workspace/db/schema";
 import { eq, and, count } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 
@@ -22,6 +22,7 @@ router.get("/users/me", authMiddleware, async (req: AuthRequest, res) => {
 
     const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
     const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
+    const [reviewCountResult] = await db.select({ value: count() }).from(reviewsTable).where(eq(reviewsTable.sellerId, user.id));
 
     res.json({
       id: user.id,
@@ -32,6 +33,7 @@ router.get("/users/me", authMiddleware, async (req: AuthRequest, res) => {
       profilePhoto: user.profilePhoto,
       isVerified: user.isVerified,
       rating: user.rating,
+      reviewCount: reviewCountResult.value,
       listingsCount: countResult.value,
       savedCount: savedCountResult.value,
       createdAt: user.createdAt.toISOString(),
@@ -55,6 +57,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
     const [user] = await db.update(usersTable).set(updateData).where(eq(usersTable.id, req.userId!)).returning();
     const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
     const [savedCountResult] = await db.select({ value: count() }).from(savedListingsTable).where(eq(savedListingsTable.userId, user.id));
+    const [reviewCountResult] = await db.select({ value: count() }).from(reviewsTable).where(eq(reviewsTable.sellerId, user.id));
 
     res.json({
       id: user.id,
@@ -65,6 +68,7 @@ router.put("/users/me", authMiddleware, async (req: AuthRequest, res) => {
       profilePhoto: user.profilePhoto,
       isVerified: user.isVerified,
       rating: user.rating,
+      reviewCount: reviewCountResult.value,
       listingsCount: countResult.value,
       savedCount: savedCountResult.value,
       createdAt: user.createdAt.toISOString(),
@@ -85,6 +89,7 @@ router.get("/users/:id", async (req, res) => {
     }
 
     const [countResult] = await db.select({ value: count() }).from(listingsTable).where(and(eq(listingsTable.userId, user.id), eq(listingsTable.isActive, true)));
+    const [reviewCountResult] = await db.select({ value: count() }).from(reviewsTable).where(eq(reviewsTable.sellerId, user.id));
 
     res.json({
       id: user.id,
@@ -93,6 +98,7 @@ router.get("/users/:id", async (req, res) => {
       profilePhoto: user.profilePhoto,
       isVerified: user.isVerified,
       rating: user.rating,
+      reviewCount: reviewCountResult.value,
       listingsCount: countResult.value,
       createdAt: user.createdAt.toISOString(),
     });

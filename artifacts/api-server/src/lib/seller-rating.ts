@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
 import { reviewsTable, usersTable } from "@workspace/db/schema";
-import { eq, avg } from "drizzle-orm";
+import { eq, avg, sql } from "drizzle-orm";
 
 export async function recomputeSellerRating(sellerId: number): Promise<void> {
   const [agg] = await db
@@ -17,4 +17,19 @@ export async function recomputeSellerRating(sellerId: number): Promise<void> {
     .update(usersTable)
     .set({ rating: newRating })
     .where(eq(usersTable.id, sellerId));
+}
+
+export async function backfillAllSellerRatings(): Promise<number> {
+  const result = await db.execute(sql`
+    UPDATE users AS u
+    SET rating = sub.avg_rating
+    FROM (
+      SELECT seller_id, ROUND(AVG(rating)::numeric, 2)::real AS avg_rating
+      FROM reviews
+      GROUP BY seller_id
+    ) AS sub
+    WHERE u.id = sub.seller_id
+      AND u.rating IS DISTINCT FROM sub.avg_rating
+  `);
+  return (result as unknown as { rowCount?: number }).rowCount ?? 0;
 }
