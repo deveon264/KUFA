@@ -318,7 +318,6 @@ export interface Message {
   locationName?: string | null;
   replyToId?: number | null;
   replyTo?: MessageReplyTo;
-  isRead?: boolean;
   createdAt: string;
 }
 

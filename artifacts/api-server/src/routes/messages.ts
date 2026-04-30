@@ -552,35 +552,32 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
     // party in this conversation. Persist that pointer so the unread count
     // is durable across restarts and consistent with the in-memory state.
     let highestOtherMessageId = 0;
-    const newlyReadIds: number[] = [];
     for (const m of messages) {
-      if (m.senderId === otherUserId) {
-        if (m.id > highestOtherMessageId) highestOtherMessageId = m.id;
-        if (!m.isRead) newlyReadIds.push(m.id);
+      if (m.senderId === otherUserId && m.id > highestOtherMessageId) {
+        highestOtherMessageId = m.id;
       }
     }
+
+    // Look up the previous pointer so we only broadcast a `message:read`
+    // event when the pointer actually advances. This avoids spamming the
+    // sender every time the receiver reopens an already-read conversation.
+    const [existingRead] = await db
+      .select()
+      .from(conversationReadsTable)
+      .where(
+        and(
+          eq(conversationReadsTable.conversationId, conversationId),
+          eq(conversationReadsTable.userId, req.userId!),
+        ),
+      )
+      .limit(1);
+    const previousLastReadId = existingRead?.lastReadMessageId ?? 0;
 
     if (highestOtherMessageId > 0) {
       await upsertLastReadPointer(conversationId, req.userId!, highestOtherMessageId);
     }
 
-    if (newlyReadIds.length > 0) {
-      await db
-        .update(messagesTable)
-        .set({ isRead: true })
-        .where(
-          and(
-            eq(messagesTable.conversationId, conversationId),
-            eq(messagesTable.isRead, false),
-            eq(messagesTable.senderId, otherUserId),
-          ),
-        );
-      // Mark the in-memory snapshot so the response reflects the new state.
-      for (const m of messages) {
-        if (m.senderId === otherUserId && !m.isRead) {
-          m.isRead = true;
-        }
-      }
+    if (highestOtherMessageId > previousLastReadId) {
       // Tell the original sender that their messages have been read.
       publishToUser(otherUserId, {
         type: "message:read",
@@ -608,7 +605,6 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
           replyTo: replyTo
             ? { id: replyTo.id, senderId: replyTo.senderId, text: replyTo.text }
             : null,
-          isRead: m.isRead,
           createdAt: m.createdAt.toISOString(),
         };
       })

@@ -668,7 +668,6 @@ export const GetMessagesResponseItem = zod.object({
       text: zod.string().optional(),
     })
     .nullish(),
-  isRead: zod.boolean().optional(),
   createdAt: zod.date(),
 });
 export const GetMessagesResponse = zod.array(GetMessagesResponseItem);

@@ -7,7 +7,7 @@ import {
   getGetUnreadCountQueryKey,
   useGetConversations,
 } from "@workspace/api-client-react";
-import type { Conversation, Message } from "@workspace/api-client-react";
+import type { Conversation } from "@workspace/api-client-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { buildWsUrl } from "@/lib/wsUrl";
@@ -288,29 +288,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
               if (lastReadId <= current) return prev;
               return { ...prev, [convId]: lastReadId };
             });
-            // Optimistically flip isRead=true on cached messages we sent
-            // so the seen tick updates instantly without a refetch.
-            const readerId = typeof msg.readerId === "number" ? msg.readerId : null;
-            queryClient.setQueryData<Message[]>(
-              getGetMessagesQueryKey(convId),
-              (old) => {
-                if (!Array.isArray(old)) return old;
-                let mutated = false;
-                const next = old.map((m) => {
-                  if (
-                    m.id <= lastReadId &&
-                    m.isRead !== true &&
-                    readerId !== null &&
-                    m.senderId !== readerId
-                  ) {
-                    mutated = true;
-                    return { ...m, isRead: true };
-                  }
-                  return m;
-                });
-                return mutated ? next : old;
-              },
-            );
           }
         }
       };

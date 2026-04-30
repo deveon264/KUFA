@@ -1774,8 +1774,6 @@ components:
               type: integer
             text:
               type: string
-        isRead:
-          type: boolean
         createdAt:
           type: string
           format: date-time

@@ -110,7 +110,6 @@ interface ChatMessage {
   locationName?: string | null;
   replyToId?: number | null;
   replyTo?: { id: number; senderId: number; text: string } | null;
-  isRead?: boolean;
   createdAt: string;
 }
 
@@ -842,14 +841,13 @@ export default function ChatScreen() {
   }, [messages, user?.id]);
 
   // True if the other user has read at least up to lastSentMessageId.
-  // Uses the live event stream first, then falls back to the persisted
-  // isRead flag from the messages payload.
+  // The pointer comes from the live `message:read` event stream, seeded
+  // on cold start from `otherLastReadMessageId` on the conversations
+  // payload (see RealtimeContext).
   const lastSentMessageRead = useMemo(() => {
     if (lastSentMessageId == null) return false;
-    if (lastReadIdFromEvents >= lastSentMessageId) return true;
-    const lastSent = messages.find((m) => m.id === lastSentMessageId);
-    return lastSent?.isRead === true;
-  }, [lastSentMessageId, lastReadIdFromEvents, messages]);
+    return lastReadIdFromEvents >= lastSentMessageId;
+  }, [lastSentMessageId, lastReadIdFromEvents]);
 
   const handleBlockUser = () => {
     setShowChatMenu(false);
