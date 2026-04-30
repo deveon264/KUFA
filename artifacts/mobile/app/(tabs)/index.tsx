@@ -412,7 +412,7 @@ export default function HomeScreen() {
           colors={colors.gradient as unknown as string[]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
+          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset }]}
         >
           <View style={styles.topBar}>
             <View style={styles.logoRow}>
@@ -427,7 +427,7 @@ export default function HomeScreen() {
               <Feather name="bell" size={22} color={colors.white} />
             </Pressable>
           </View>
-          <View style={{ marginTop: 12, paddingBottom: 16 }}>
+          <View style={{ marginTop: 6, paddingBottom: 8 }}>
             <SearchBar
               value=""
               onChangeText={() => {}}
@@ -462,7 +462,7 @@ export default function HomeScreen() {
           colors={colors.gradient as unknown as string[]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset + 2 }]}
+          style={[styles.stickyHeader, { paddingTop: insets.top + webTopInset }]}
         >
           <Animated.View style={[styles.topBar, { opacity: topBarOpacity }]}>
             <View style={styles.logoRow}>
@@ -485,7 +485,7 @@ export default function HomeScreen() {
             </Pressable>
           </Animated.View>
 
-          <View style={{ paddingBottom: 16 }}>
+          <View style={{ paddingBottom: 8 }}>
             <SearchBar
               value={search}
               onChangeText={setSearch}
@@ -568,7 +568,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    height: 46,
+    height: 40,
   },
   logoRow: {
     flexDirection: "row",
