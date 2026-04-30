@@ -28,6 +28,7 @@ import type {
   CreateListingRequest,
   CreateReportRequest,
   CreateReviewRequest,
+  CreateShopProductRequest,
   CreatedReview,
   DeleteAccountRequest,
   DeleteAccountResponse,
@@ -38,6 +39,8 @@ import type {
   GetListingsParams,
   GetNotificationPermissionStatsParams,
   GetNotificationPreferencesParams,
+  GetShopProductsParams,
+  GetShopsParams,
   HealthStatus,
   ImageUploadResponse,
   Listing,
@@ -54,6 +57,8 @@ import type {
   NotificationsResponse,
   NotificationsUnreadCountResponse,
   PaginatedListings,
+  PaginatedShopProducts,
+  PaginatedShops,
   PublicUser,
   RecordNotificationPermissionEventRequest,
   RegisterPushTokenRequest,
@@ -66,6 +71,8 @@ import type {
   SendImageMessageBody,
   SendMessageRequest,
   SendVideoMessageBody,
+  Shop,
+  ShopProduct,
   SuccessResponse,
   UnreadCountResponse,
   UnregisterPushTokenRequest,
@@ -6245,3 +6252,902 @@ export const useCreateReport = <
 > => {
   return useMutation(getCreateReportMutationOptions(options), queryClient);
 };
+
+/**
+ * Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
+ * @summary List shops
+ */
+export const getGetShopsUrl = (params?: GetShopsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shops?${stringifiedParams}`
+    : `/api/shops`;
+};
+
+export const getShops = async (
+  params?: GetShopsParams,
+  options?: RequestInit,
+): Promise<PaginatedShops> => {
+  return customFetch<PaginatedShops>(getGetShopsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetShopsQueryKey = (params?: GetShopsParams) => {
+  return [`/api/shops`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetShopsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShops>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetShopsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShops>>> = ({
+    signal,
+  }) => getShops(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShops>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShopsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShops>>
+>;
+export type GetShopsQueryError = ErrorType<unknown>;
+
+export function useGetShops<
+  TData = Awaited<ReturnType<typeof getShops>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetShopsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShops>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShops>>,
+          TError,
+          Awaited<ReturnType<typeof getShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShops<
+  TData = Awaited<ReturnType<typeof getShops>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShops>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShops>>,
+          TError,
+          Awaited<ReturnType<typeof getShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShops<
+  TData = Awaited<ReturnType<typeof getShops>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List shops
+ */
+
+export function useGetShops<
+  TData = Awaited<ReturnType<typeof getShops>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShopsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Phase 1 stub — always returns 501 until onboarding ships in Phase 2.
+ * @summary Get the current user's shop
+ */
+export const getGetMyShopUrl = () => {
+  return `/api/shops/me`;
+};
+
+export const getMyShop = async (options?: RequestInit): Promise<Shop> => {
+  return customFetch<Shop>(getGetMyShopUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyShopQueryKey = () => {
+  return [`/api/shops/me`] as const;
+};
+
+export const getGetMyShopQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyShop>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyShopQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyShop>>> = ({
+    signal,
+  }) => getMyShop({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyShop>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyShopQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyShop>>
+>;
+export type GetMyShopQueryError = ErrorType<ErrorResponse>;
+
+export function useGetMyShop<
+  TData = Awaited<ReturnType<typeof getMyShop>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyShop>>,
+          TError,
+          Awaited<ReturnType<typeof getMyShop>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyShop<
+  TData = Awaited<ReturnType<typeof getMyShop>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyShop>>,
+          TError,
+          Awaited<ReturnType<typeof getMyShop>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyShop<
+  TData = Awaited<ReturnType<typeof getMyShop>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get the current user's shop
+ */
+
+export function useGetMyShop<
+  TData = Awaited<ReturnType<typeof getMyShop>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyShopQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Phase 1 stub — always returns 501 until shop pages ship in a later phase.
+ * @summary Get a shop by ID
+ */
+export const getGetShopByIdUrl = (id: number) => {
+  return `/api/shops/${id}`;
+};
+
+export const getShopById = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getGetShopByIdUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetShopByIdQueryKey = (id: number) => {
+  return [`/api/shops/${id}`] as const;
+};
+
+export const getGetShopByIdQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShopById>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetShopByIdQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopById>>> = ({
+    signal,
+  }) => getShopById(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShopById>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShopByIdQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShopById>>
+>;
+export type GetShopByIdQueryError = ErrorType<ErrorResponse>;
+
+export function useGetShopById<
+  TData = Awaited<ReturnType<typeof getShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShopById>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopById>>,
+          TError,
+          Awaited<ReturnType<typeof getShopById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopById<
+  TData = Awaited<ReturnType<typeof getShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShopById>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopById>>,
+          TError,
+          Awaited<ReturnType<typeof getShopById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopById<
+  TData = Awaited<ReturnType<typeof getShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShopById>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get a shop by ID
+ */
+
+export function useGetShopById<
+  TData = Awaited<ReturnType<typeof getShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShopById>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShopByIdQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Phase 1 stub — returns an empty page.
+ * @summary List a shop's products
+ */
+export const getGetShopProductsUrl = (
+  shopId: number,
+  params?: GetShopProductsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shops/${shopId}/products?${stringifiedParams}`
+    : `/api/shops/${shopId}/products`;
+};
+
+export const getShopProducts = async (
+  shopId: number,
+  params?: GetShopProductsParams,
+  options?: RequestInit,
+): Promise<PaginatedShopProducts> => {
+  return customFetch<PaginatedShopProducts>(
+    getGetShopProductsUrl(shopId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetShopProductsQueryKey = (
+  shopId: number,
+  params?: GetShopProductsParams,
+) => {
+  return [
+    `/api/shops/${shopId}/products`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetShopProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  shopId: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetShopProductsQueryKey(shopId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopProducts>>> = ({
+    signal,
+  }) => getShopProducts(shopId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!shopId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShopProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShopProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShopProducts>>
+>;
+export type GetShopProductsQueryError = ErrorType<unknown>;
+
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  shopId: number,
+  params: undefined | GetShopProductsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  shopId: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  shopId: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List a shop's products
+ */
+
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  shopId: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShopProductsQueryOptions(shopId, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Phase 1 stub — always returns 501.
+ * @summary Create a product on a shop
+ */
+export const getCreateShopProductUrl = (shopId: number) => {
+  return `/api/shops/${shopId}/products`;
+};
+
+export const createShopProduct = async (
+  shopId: number,
+  createShopProductRequest: CreateShopProductRequest,
+  options?: RequestInit,
+): Promise<ShopProduct> => {
+  return customFetch<ShopProduct>(getCreateShopProductUrl(shopId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createShopProductRequest),
+  });
+};
+
+export const getCreateShopProductMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createShopProduct>>,
+    TError,
+    { shopId: number; data: BodyType<CreateShopProductRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createShopProduct>>,
+  TError,
+  { shopId: number; data: BodyType<CreateShopProductRequest> },
+  TContext
+> => {
+  const mutationKey = ["createShopProduct"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createShopProduct>>,
+    { shopId: number; data: BodyType<CreateShopProductRequest> }
+  > = (props) => {
+    const { shopId, data } = props ?? {};
+
+    return createShopProduct(shopId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateShopProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createShopProduct>>
+>;
+export type CreateShopProductMutationBody = BodyType<CreateShopProductRequest>;
+export type CreateShopProductMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create a product on a shop
+ */
+export const useCreateShopProduct = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createShopProduct>>,
+      TError,
+      { shopId: number; data: BodyType<CreateShopProductRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createShopProduct>>,
+  TError,
+  { shopId: number; data: BodyType<CreateShopProductRequest> },
+  TContext
+> => {
+  return useMutation(getCreateShopProductMutationOptions(options), queryClient);
+};
+
+/**
+ * Phase 1 stub — always returns 501.
+ * @summary Get a shop product by ID
+ */
+export const getGetShopProductByIdUrl = (id: number) => {
+  return `/api/shop-products/${id}`;
+};
+
+export const getShopProductById = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ShopProduct> => {
+  return customFetch<ShopProduct>(getGetShopProductByIdUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetShopProductByIdQueryKey = (id: number) => {
+  return [`/api/shop-products/${id}`] as const;
+};
+
+export const getGetShopProductByIdQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShopProductById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProductById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetShopProductByIdQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getShopProductById>>
+  > = ({ signal }) => getShopProductById(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShopProductById>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShopProductByIdQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShopProductById>>
+>;
+export type GetShopProductByIdQueryError = ErrorType<ErrorResponse>;
+
+export function useGetShopProductById<
+  TData = Awaited<ReturnType<typeof getShopProductById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProductById>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProductById>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProductById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProductById<
+  TData = Awaited<ReturnType<typeof getShopProductById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProductById>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProductById>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProductById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProductById<
+  TData = Awaited<ReturnType<typeof getShopProductById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProductById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get a shop product by ID
+ */
+
+export function useGetShopProductById<
+  TData = Awaited<ReturnType<typeof getShopProductById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProductById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShopProductByIdQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

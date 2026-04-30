@@ -1129,3 +1129,189 @@ export const CreateReportBody = zod.object({
   listingId: zod.number(),
   reason: zod.string(),
 });
+
+/**
+ * Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
+ * @summary List shops
+ */
+export const getShopsQueryPageDefault = 1;
+export const getShopsQueryLimitDefault = 20;
+
+export const GetShopsQueryParams = zod.object({
+  page: zod.coerce.number().default(getShopsQueryPageDefault),
+  limit: zod.coerce.number().default(getShopsQueryLimitDefault),
+});
+
+export const GetShopsResponse = zod.object({
+  shops: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        name: zod.string(),
+        slug: zod.string(),
+        logoUrl: zod.string().nullish(),
+        bannerUrl: zod.string().nullish(),
+        city: zod.string().nullish(),
+        status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+      })
+      .describe(
+        "Lightweight shop projection used in lists, cards, and product responses.",
+      ),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  totalPages: zod.number(),
+});
+
+/**
+ * Phase 1 stub — always returns 501 until onboarding ships in Phase 2.
+ * @summary Get the current user's shop
+ */
+export const GetMyShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Phase 1 stub — always returns 501 until shop pages ship in a later phase.
+ * @summary Get a shop by ID
+ */
+export const GetShopByIdParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetShopByIdResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Phase 1 stub — returns an empty page.
+ * @summary List a shop's products
+ */
+export const GetShopProductsParams = zod.object({
+  shopId: zod.coerce.number(),
+});
+
+export const getShopProductsQueryPageDefault = 1;
+export const getShopProductsQueryLimitDefault = 20;
+
+export const GetShopProductsQueryParams = zod.object({
+  page: zod.coerce.number().default(getShopProductsQueryPageDefault),
+  limit: zod.coerce.number().default(getShopProductsQueryLimitDefault),
+});
+
+export const GetShopProductsResponse = zod.object({
+  products: zod.array(
+    zod.object({
+      id: zod.number(),
+      shopId: zod.number(),
+      title: zod.string(),
+      description: zod.string(),
+      price: zod.number(),
+      categoryId: zod.number(),
+      condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+      city: zod.string(),
+      lat: zod.number().nullish(),
+      lng: zod.number().nullish(),
+      images: zod.array(zod.string()),
+      priceType: zod.string().nullish(),
+      contactPhone: zod.string(),
+      status: zod.enum(["draft", "active", "paused", "sold_out"]),
+      createdAt: zod.date(),
+      updatedAt: zod.date(),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  totalPages: zod.number(),
+});
+
+/**
+ * Phase 1 stub — always returns 501.
+ * @summary Create a product on a shop
+ */
+export const CreateShopProductParams = zod.object({
+  shopId: zod.coerce.number(),
+});
+
+export const CreateShopProductBody = zod.object({
+  title: zod.string(),
+  description: zod.string(),
+  price: zod.number(),
+  categoryId: zod.number(),
+  condition: zod.enum(["new", "good", "used", "fair", "poor"]).optional(),
+  city: zod.string(),
+  lat: zod.number().optional(),
+  lng: zod.number().optional(),
+  images: zod.array(zod.string()),
+  priceType: zod.string().optional(),
+  contactPhone: zod.string(),
+});
+
+/**
+ * Phase 1 stub — always returns 501.
+ * @summary Get a shop product by ID
+ */
+export const GetShopProductByIdParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetShopProductByIdResponse = zod.object({
+  id: zod.number(),
+  shopId: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  price: zod.number(),
+  categoryId: zod.number(),
+  condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+  city: zod.string(),
+  lat: zod.number().nullish(),
+  lng: zod.number().nullish(),
+  images: zod.array(zod.string()),
+  priceType: zod.string().nullish(),
+  contactPhone: zod.string(),
+  status: zod.enum(["draft", "active", "paused", "sold_out"]),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});

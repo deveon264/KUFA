@@ -33,6 +33,10 @@ tags:
     description: Per-user, per-category notification preferences
   - name: notification-permission-events
     description: Analytics events for the notification permission flow
+  - name: shops
+    description: Shops (sellers operating as a registered business)
+  - name: shop-products
+    description: Products listed by shops
 
 paths:
   /healthz:
@@ -1416,6 +1420,167 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
 
+  /shops:
+    get:
+      operationId: getShops
+      tags: [shops]
+      summary: List shops
+      description: Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated shops
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedShops"
+
+  /shops/me:
+    get:
+      operationId: getMyShop
+      tags: [shops]
+      summary: Get the current user's shop
+      description: Phase 1 stub — always returns 501 until onboarding ships in Phase 2.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The current user's shop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "501":
+          description: Not implemented yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shops/{id}:
+    get:
+      operationId: getShopById
+      tags: [shops]
+      summary: Get a shop by ID
+      description: Phase 1 stub — always returns 501 until shop pages ship in a later phase.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Shop details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "501":
+          description: Not implemented yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shops/{shopId}/products:
+    get:
+      operationId: getShopProducts
+      tags: [shop-products]
+      summary: List a shop's products
+      description: Phase 1 stub — returns an empty page.
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated shop products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedShopProducts"
+    post:
+      operationId: createShopProduct
+      tags: [shop-products]
+      summary: Create a product on a shop
+      description: Phase 1 stub — always returns 501.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShopProductRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProduct"
+        "501":
+          description: Not implemented yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shop-products/{id}:
+    get:
+      operationId: getShopProductById
+      tags: [shop-products]
+      summary: Get a shop product by ID
+      description: Phase 1 stub — always returns 501.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Shop product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProduct"
+        "501":
+          description: Not implemented yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2596,3 +2761,372 @@ components:
         - uniqueUsers
         - rates
         - daily
+
+    Shop:
+      type: object
+      properties:
+        id:
+          type: integer
+        ownerId:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        bannerUrl:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, rejected, suspended]
+        rejectionReason:
+          type: string
+          nullable: true
+        subscriptionStatus:
+          type: string
+          enum: [none, launch_free, active, past_due, expired]
+        subscriptionStartsAt:
+          type: string
+          format: date-time
+          nullable: true
+        subscriptionEndsAt:
+          type: string
+          format: date-time
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - ownerId
+        - name
+        - slug
+        - status
+        - subscriptionStatus
+        - createdAt
+        - updatedAt
+
+    ShopSummary:
+      type: object
+      description: Lightweight shop projection used in lists, cards, and product responses.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: string
+          nullable: true
+        bannerUrl:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, approved, rejected, suspended]
+      required:
+        - id
+        - name
+        - slug
+        - status
+
+    InsertShop:
+      type: object
+      description: Insert payload for the shops table; not yet wired to a real route in Phase 1.
+      properties:
+        ownerId:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        bannerUrl:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+      required:
+        - ownerId
+        - name
+        - slug
+
+    PaginatedShops:
+      type: object
+      properties:
+        shops:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopSummary"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - shops
+        - total
+        - page
+        - totalPages
+
+    ShopProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        shopId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+        condition:
+          type: string
+          enum: [new, good, used, fair, poor]
+          nullable: true
+        city:
+          type: string
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        priceType:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+        status:
+          type: string
+          enum: [draft, active, paused, sold_out]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - shopId
+        - title
+        - description
+        - price
+        - categoryId
+        - city
+        - images
+        - contactPhone
+        - status
+        - createdAt
+        - updatedAt
+
+    InsertShopProduct:
+      type: object
+      properties:
+        shopId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+        condition:
+          type: string
+          enum: [new, good, used, fair, poor]
+          nullable: true
+        city:
+          type: string
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        priceType:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+      required:
+        - shopId
+        - title
+        - description
+        - price
+        - categoryId
+        - city
+        - images
+        - contactPhone
+
+    CreateShopProductRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+        condition:
+          type: string
+          enum: [new, good, used, fair, poor]
+        city:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        images:
+          type: array
+          items:
+            type: string
+        priceType:
+          type: string
+        contactPhone:
+          type: string
+      required:
+        - title
+        - description
+        - price
+        - categoryId
+        - city
+        - images
+        - contactPhone
+
+    PaginatedShopProducts:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopProduct"
+        total:
+          type: integer
+        page:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - products
+        - total
+        - page
+        - totalPages
+
+    ShopBoost:
+      type: object
+      properties:
+        id:
+          type: integer
+        shopId:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - shopId
+        - startsAt
+        - endsAt
+        - createdAt
+
+    InsertShopBoost:
+      type: object
+      properties:
+        shopId:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+        - shopId
+        - endsAt
+
+    ShopProductBoost:
+      type: object
+      properties:
+        id:
+          type: integer
+        shopProductId:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - shopProductId
+        - startsAt
+        - endsAt
+        - createdAt
+
+    InsertShopProductBoost:
+      type: object
+      properties:
+        shopProductId:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+        - shopProductId
+        - endsAt

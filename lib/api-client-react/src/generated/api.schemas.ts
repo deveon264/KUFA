@@ -621,6 +621,216 @@ export interface NotificationPermissionStatsResponse {
   daily: NotificationPermissionStatsDay[];
 }
 
+export type ShopStatus = (typeof ShopStatus)[keyof typeof ShopStatus];
+
+export const ShopStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+  suspended: "suspended",
+} as const;
+
+export type ShopSubscriptionStatus =
+  (typeof ShopSubscriptionStatus)[keyof typeof ShopSubscriptionStatus];
+
+export const ShopSubscriptionStatus = {
+  none: "none",
+  launch_free: "launch_free",
+  active: "active",
+  past_due: "past_due",
+  expired: "expired",
+} as const;
+
+export interface Shop {
+  id: number;
+  ownerId: number;
+  name: string;
+  slug: string;
+  bio?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  city?: string | null;
+  status: ShopStatus;
+  rejectionReason?: string | null;
+  subscriptionStatus: ShopSubscriptionStatus;
+  subscriptionStartsAt?: string | null;
+  subscriptionEndsAt?: string | null;
+  approvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ShopSummaryStatus =
+  (typeof ShopSummaryStatus)[keyof typeof ShopSummaryStatus];
+
+export const ShopSummaryStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+  suspended: "suspended",
+} as const;
+
+/**
+ * Lightweight shop projection used in lists, cards, and product responses.
+ */
+export interface ShopSummary {
+  id: number;
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  city?: string | null;
+  status: ShopSummaryStatus;
+}
+
+/**
+ * Insert payload for the shops table; not yet wired to a real route in Phase 1.
+ */
+export interface InsertShop {
+  ownerId: number;
+  name: string;
+  slug: string;
+  bio?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  city?: string | null;
+}
+
+export interface PaginatedShops {
+  shops: ShopSummary[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+export type ShopProductCondition =
+  | (typeof ShopProductCondition)[keyof typeof ShopProductCondition]
+  | null;
+
+export const ShopProductCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+} as const;
+
+export type ShopProductStatus =
+  (typeof ShopProductStatus)[keyof typeof ShopProductStatus];
+
+export const ShopProductStatus = {
+  draft: "draft",
+  active: "active",
+  paused: "paused",
+  sold_out: "sold_out",
+} as const;
+
+export interface ShopProduct {
+  id: number;
+  shopId: number;
+  title: string;
+  description: string;
+  price: number;
+  categoryId: number;
+  condition?: ShopProductCondition;
+  city: string;
+  lat?: number | null;
+  lng?: number | null;
+  images: string[];
+  priceType?: string | null;
+  contactPhone: string;
+  status: ShopProductStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type InsertShopProductCondition =
+  | (typeof InsertShopProductCondition)[keyof typeof InsertShopProductCondition]
+  | null;
+
+export const InsertShopProductCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+} as const;
+
+export interface InsertShopProduct {
+  shopId: number;
+  title: string;
+  description: string;
+  price: number;
+  categoryId: number;
+  condition?: InsertShopProductCondition;
+  city: string;
+  lat?: number | null;
+  lng?: number | null;
+  images: string[];
+  priceType?: string | null;
+  contactPhone: string;
+}
+
+export type CreateShopProductRequestCondition =
+  (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition];
+
+export const CreateShopProductRequestCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+} as const;
+
+export interface CreateShopProductRequest {
+  title: string;
+  description: string;
+  price: number;
+  categoryId: number;
+  condition?: CreateShopProductRequestCondition;
+  city: string;
+  lat?: number;
+  lng?: number;
+  images: string[];
+  priceType?: string;
+  contactPhone: string;
+}
+
+export interface PaginatedShopProducts {
+  products: ShopProduct[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+export interface ShopBoost {
+  id: number;
+  shopId: number;
+  startsAt: string;
+  endsAt: string;
+  createdAt: string;
+}
+
+export interface InsertShopBoost {
+  shopId: number;
+  startsAt?: string;
+  endsAt: string;
+}
+
+export interface ShopProductBoost {
+  id: number;
+  shopProductId: number;
+  startsAt: string;
+  endsAt: string;
+  createdAt: string;
+}
+
+export interface InsertShopProductBoost {
+  shopProductId: number;
+  startsAt?: string;
+  endsAt: string;
+}
+
 export type GetListingsParams = {
   search?: string;
   categoryId?: number;
@@ -675,4 +885,14 @@ export type GetNotificationPermissionStatsParams = {
    * @maximum 365
    */
   days?: number;
+};
+
+export type GetShopsParams = {
+  page?: number;
+  limit?: number;
+};
+
+export type GetShopProductsParams = {
+  page?: number;
+  limit?: number;
 };
