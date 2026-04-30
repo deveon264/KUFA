@@ -1,9 +1,10 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { reviewsTable, usersTable, conversationsTable } from "@workspace/db/schema";
-import { eq, and, avg } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { createNotification } from "./notifications";
+import { recomputeSellerRating } from "../lib/seller-rating";
 
 const router: IRouter = Router();
 
@@ -63,17 +64,7 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
       comment: comment || null,
     }).returning();
 
-    const [agg] = await db
-      .select({ avg: avg(reviewsTable.rating) })
-      .from(reviewsTable)
-      .where(eq(reviewsTable.sellerId, conversation.sellerId));
-
-    if (agg?.avg !== null && agg?.avg !== undefined) {
-      await db
-        .update(usersTable)
-        .set({ rating: parseFloat(parseFloat(agg.avg as unknown as string).toFixed(2)) })
-        .where(eq(usersTable.id, conversation.sellerId));
-    }
+    await recomputeSellerRating(conversation.sellerId);
 
     const stars = "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
     const ratingBody = comment
