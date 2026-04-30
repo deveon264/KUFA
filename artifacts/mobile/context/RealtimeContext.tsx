@@ -95,6 +95,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           ws.close();
           return;
         }
+        const wasReconnect = reconnectAttemptsRef.current > 0;
         reconnectAttemptsRef.current = 0;
         setStatus("open");
         clearPing();
@@ -107,6 +108,21 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
             }
           }
         }, PING_INTERVAL_MS);
+
+        if (wasReconnect) {
+          // After a drop, invalidate active queries so any events that fired
+          // while disconnected are pulled in immediately. This covers any
+          // open chat screen (messages), the conversations list, and the
+          // unread badge.
+          queryClient.invalidateQueries({
+            predicate: (query) => {
+              const key = query.queryKey[0];
+              return typeof key === "string" && key.startsWith("/api/messages/");
+            },
+          });
+          queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
+        }
       };
 
       ws.onmessage = (ev) => {

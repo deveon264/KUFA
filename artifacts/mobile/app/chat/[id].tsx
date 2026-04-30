@@ -12,6 +12,8 @@ import {
   Linking,
   Modal,
   ScrollView,
+  AppState,
+  type AppStateStatus,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
@@ -173,13 +175,16 @@ export default function ChatScreen() {
       .catch(() => {});
   }, [convId, token]);
 
-  const { data: fetchedMessages = [], isLoading: loading, isSuccess: messagesLoaded } = useGetMessages(convId ?? 0, {
+  const { data: fetchedMessages = [], isLoading: loading, isSuccess: messagesLoaded, refetch: refetchMessages } = useGetMessages(convId ?? 0, {
     query: {
       enabled: !!convId && !!token,
       // Realtime updates arrive via the WebSocket channel in
-      // `RealtimeContext`. This long interval is just a safety-net so the
-      // chat eventually self-heals if the socket is missed entirely.
-      refetchInterval: 60000,
+      // `RealtimeContext`, which invalidates this query on `message:new`.
+      // The screen also refetches on focus and when the app returns to the
+      // foreground (see effects below) so it self-heals if the socket is
+      // disconnected.
+      refetchOnWindowFocus: true,
+      staleTime: 0,
     },
   });
 
@@ -199,13 +204,30 @@ export default function ChatScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Refetch on focus so missed realtime events are caught when returning
+      // to this chat (e.g. coming back from another screen).
+      if (token && convId) {
+        void refetchMessages();
+      }
       return () => {
         if (!token) return;
         queryClient.invalidateQueries({ queryKey: getGetUnreadCountQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
       };
-    }, [token, queryClient])
+    }, [token, convId, refetchMessages, queryClient])
   );
+
+  useEffect(() => {
+    if (!token || !convId) return;
+    const sub = AppState.addEventListener("change", (state: AppStateStatus) => {
+      if (state === "active") {
+        // App came back to the foreground — pull a fresh message list in case
+        // the realtime socket missed events while we were backgrounded.
+        void refetchMessages();
+      }
+    });
+    return () => sub.remove();
+  }, [token, convId, refetchMessages]);
 
   const sendMessageMutation = useSendMessage();
 
