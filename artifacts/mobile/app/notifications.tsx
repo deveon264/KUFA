@@ -80,6 +80,41 @@ function getCategoryForNotificationType(type: string): CategoryResult {
   }
 }
 
+// Like `getCategoryForNotificationType`, but returns the navigable category id
+// even for non-mutable types so a "Manage in Settings" deep-link can scroll the
+// preferences screen to the right card. `system` notifications map to the
+// always-on `account` row; unknown types return null and the link will land
+// on the top of the preferences screen instead.
+function getNavigateCategoryForNotificationType(type: string): string | null {
+  switch (type) {
+    case "message:new":
+      return "messages";
+    case "rating":
+      return "ratings";
+    case "recommendation":
+      return "recommendations";
+    case "safety":
+      return "safety_tips";
+    case "admin":
+      return "admin";
+    case "system":
+      return "account";
+    default:
+      return null;
+  }
+}
+
+function openNotificationPreferences(category: string | null) {
+  if (category) {
+    router.push({
+      pathname: "/notification-preferences",
+      params: { category },
+    });
+  } else {
+    router.push("/notification-preferences");
+  }
+}
+
 const CATEGORY_LABEL: Record<string, string> = {
   messages: "Messages",
   ratings: "Ratings & reviews",
@@ -105,11 +140,13 @@ function NotificationRow({
   expanded,
   onPress,
   onLongPress,
+  onManageInSettings,
 }: {
   item: AppNotification;
   expanded: boolean;
   onPress: (id: number) => void;
   onLongPress: (item: AppNotification) => void;
+  onManageInSettings: (item: AppNotification) => void;
 }) {
   const colors = useColors();
   const { isDark } = useTheme();
@@ -142,7 +179,27 @@ function NotificationRow({
           {item.body}
         </Text>
         {expanded && (
-          <Text style={styles.tapHint}>Tap to collapse · Long-press to mute</Text>
+          <View style={styles.expandedActions}>
+            <Pressable
+              onPress={(e) => {
+                // Stop the press from bubbling to the row Pressable, which
+                // would toggle the row collapsed and cancel the navigation.
+                e.stopPropagation?.();
+                onManageInSettings(item);
+              }}
+              hitSlop={6}
+              accessibilityRole="link"
+              accessibilityLabel="Manage notifications in Settings"
+              style={({ pressed }) => [
+                styles.manageLinkBtn,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Feather name="settings" size={13} color={colors.accent} />
+              <Text style={styles.manageLinkText}>Manage in Settings</Text>
+            </Pressable>
+            <Text style={styles.tapHint}>Long-press to mute</Text>
+          </View>
         )}
       </View>
 
@@ -162,12 +219,12 @@ export default function NotificationsScreen() {
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [snackbar, setSnackbar] = useState<
-    | { categoryLabel: string }
+    | { categoryLabel: string; category: string }
     | null
   >(null);
   const snackbarTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showSnackbar = (next: { categoryLabel: string }) => {
+  const showSnackbar = (next: { categoryLabel: string; category: string }) => {
     if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
     setSnackbar(next);
     snackbarTimer.current = setTimeout(() => {
@@ -277,7 +334,10 @@ export default function NotificationsScreen() {
       queryClient.invalidateQueries({
         queryKey: getGetNotificationPreferencesQueryKey({ pushToken }),
       });
-      showSnackbar({ categoryLabel: CATEGORY_LABEL[category] ?? category });
+      showSnackbar({
+        categoryLabel: CATEGORY_LABEL[category] ?? category,
+        category,
+      });
     } catch {
       Alert.alert(
         "Couldn't mute",
@@ -313,6 +373,11 @@ export default function NotificationsScreen() {
         { cancelable: true, onDismiss: () => resolve(false) },
       );
     });
+  };
+
+  const handleManageInSettings = (item: AppNotification) => {
+    const category = getNavigateCategoryForNotificationType(item.type);
+    openNotificationPreferences(category);
   };
 
   const handleLongPress = async (item: AppNotification) => {
@@ -399,6 +464,7 @@ export default function NotificationsScreen() {
               expanded={expandedId === item.id}
               onPress={handlePress}
               onLongPress={handleLongPress}
+              onManageInSettings={handleManageInSettings}
             />
           )}
           contentContainerStyle={[
@@ -443,9 +509,10 @@ export default function NotificationsScreen() {
           </Text>
           <Pressable
             onPress={() => {
+              const category = snackbar.category;
               if (snackbarTimer.current) clearTimeout(snackbarTimer.current);
               setSnackbar(null);
-              router.push("/notification-preferences");
+              openNotificationPreferences(category);
             }}
             hitSlop={10}
             style={styles.snackbarLinkBtn}
@@ -571,7 +638,27 @@ const createStyles = (c: ColorPalette, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_400Regular",
     color: c.textMuted,
-    marginTop: 4,
+  },
+  expandedActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 8,
+  },
+  manageLinkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: c.accentMuted,
+  },
+  manageLinkText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: c.accent,
   },
   unreadDot: {
     width: 8,

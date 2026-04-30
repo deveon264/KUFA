@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useQueryClient } from "@tanstack/react-query";
@@ -57,6 +57,35 @@ export default function NotificationPreferencesScreen() {
   const queryClient = useQueryClient();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
+
+  // Optional `?category=<id>` deep-link target. When present (typically from
+  // the in-app Notifications screen's "Manage in Settings" link), we scroll
+  // to that category card and briefly highlight it so the user can find the
+  // toggle they were sent here to manage.
+  const params = useLocalSearchParams<{ category?: string | string[] }>();
+  const targetCategory = useMemo<string | null>(() => {
+    const raw = params.category;
+    if (Array.isArray(raw)) return raw[0] ?? null;
+    return typeof raw === "string" && raw.length > 0 ? raw : null;
+  }, [params.category]);
+
+  const scrollRef = useRef<ScrollView | null>(null);
+  // Y position of each row inside the `list` container, plus the y position
+  // of the `list` container inside the ScrollView's content. We add the two
+  // when scrolling so the row lands near the top of the viewport regardless
+  // of how much padding/intro/banner sits above the list.
+  const rowYsRef = useRef<Record<string, number>>({});
+  const listYRef = useRef(0);
+  const [highlightedCategory, setHighlightedCategory] = useState<string | null>(
+    null,
+  );
+  // Don't re-scroll on every render — only the first time we receive a fresh
+  // deep-link target while the data is loaded. The flag resets when the
+  // target changes so the user can navigate back to a different category.
+  const handledTargetRef = useRef<string | null>(null);
+  useEffect(() => {
+    handledTargetRef.current = null;
+  }, [targetCategory]);
 
   const {
     status: notifStatus,
@@ -234,6 +263,39 @@ export default function NotificationPreferencesScreen() {
   const osUndetermined = notifStatus === "undetermined";
   const noDevice = tokenChecked && !isLoading && !deviceRegistered;
 
+  // When a deep-link target arrives and the data has finished loading, give
+  // layout one frame to settle (so onLayout has populated `rowYsRef`), then
+  // scroll the matching row into view and highlight it briefly. The 2-second
+  // highlight is long enough to draw the eye but short enough to fade before
+  // the user starts interacting.
+  useEffect(() => {
+    if (!targetCategory || !data) return;
+    if (handledTargetRef.current === targetCategory) return;
+    const knownIds = new Set(data.categories.map((c) => c.id));
+    if (!knownIds.has(targetCategory)) return;
+    handledTargetRef.current = targetCategory;
+
+    const scrollTimer = setTimeout(() => {
+      const rowY = rowYsRef.current[targetCategory];
+      if (typeof rowY === "number") {
+        const target = Math.max(0, listYRef.current + rowY - 12);
+        scrollRef.current?.scrollTo({ y: target, animated: true });
+      }
+      setHighlightedCategory(targetCategory);
+    }, 120);
+
+    const clearHighlightTimer = setTimeout(() => {
+      setHighlightedCategory((prev) =>
+        prev === targetCategory ? null : prev,
+      );
+    }, 2200);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearHighlightTimer);
+    };
+  }, [targetCategory, data]);
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -250,6 +312,7 @@ export default function NotificationPreferencesScreen() {
       </LinearGradient>
 
       <ScrollView
+        ref={scrollRef}
         style={styles.content}
         contentContainerStyle={{
           paddingBottom: insets.bottom + webBottomInset + 40,
@@ -329,13 +392,28 @@ export default function NotificationPreferencesScreen() {
           </View>
         ) : (
           <>
-            <View style={styles.list}>
+            <View
+              style={styles.list}
+              onLayout={(e) => {
+                listYRef.current = e.nativeEvent.layout.y;
+              }}
+            >
               {data?.categories.map((cat) => {
                 const isPending = pendingCategoryId === cat.id;
                 const switchDisabled =
                   !cat.mutable || isPending || !pushToken || !deviceRegistered;
+                const isHighlighted = highlightedCategory === cat.id;
                 return (
-                  <View key={cat.id} style={styles.row}>
+                  <View
+                    key={cat.id}
+                    style={[
+                      styles.row,
+                      isHighlighted && styles.rowHighlighted,
+                    ]}
+                    onLayout={(e) => {
+                      rowYsRef.current[cat.id] = e.nativeEvent.layout.y;
+                    }}
+                  >
                     <View style={styles.rowText}>
                       <Text style={styles.rowTitle}>{cat.label}</Text>
                       <Text style={styles.rowSubtitle}>{cat.description}</Text>
@@ -585,6 +663,12 @@ const createStyles = (c: ColorPalette) =>
       paddingHorizontal: 16,
       paddingVertical: 14,
       marginBottom: 10,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    rowHighlighted: {
+      borderColor: c.accent,
+      backgroundColor: c.accentMuted,
     },
     rowText: {
       flex: 1,
