@@ -175,7 +175,7 @@ export default function AuthScreen() {
       >
         <View style={styles.logoSection}>
           <Image
-            source={require("@/assets/images/icon.png")}
+            source={require("@/assets/images/header-logo.png")}
             style={styles.logo}
             contentFit="contain"
           />

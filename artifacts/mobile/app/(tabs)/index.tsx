@@ -430,7 +430,7 @@ export default function HomeScreen() {
           <View style={styles.topBar}>
             <View style={styles.logoRow}>
               <Image
-                source={require("@/assets/images/icon.png")}
+                source={require("@/assets/images/header-logo.png")}
                 style={styles.logo}
                 contentFit="contain"
               />
@@ -480,7 +480,7 @@ export default function HomeScreen() {
           <Animated.View style={[styles.topBar, { opacity: topBarOpacity }]}>
             <View style={styles.logoRow}>
               <Image
-                source={require("@/assets/images/icon.png")}
+                source={require("@/assets/images/header-logo.png")}
                 style={styles.logo}
                 contentFit="contain"
               />
