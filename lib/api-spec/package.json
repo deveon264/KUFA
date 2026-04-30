@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "codegen": "orval --config ./orval.config.ts && tsc -b ../api-client-react --force"
+    "codegen": "orval --config ./orval.config.ts && tsc -b ../api-client-react ../api-zod --force"
   },
   "devDependencies": {
     "@types/node": "catalog:",
