@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { conversationsTable, messagesTable, usersTable, listingsTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable } from "@workspace/db/schema";
-import { eq, and, or, desc, lt, count, gt, sql } from "drizzle-orm";
+import { eq, and, or, desc, lt, count, gt, ne, sql } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
 import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
@@ -49,44 +49,40 @@ function buildMessagePreview(text: string | null | undefined): string {
  * in-app.
  */
 async function computeUnreadMessageCount(userId: number): Promise<number> {
-  const conversations = await db
-    .select()
-    .from(conversationsTable)
+  // Single grouped query: join messages -> conversations the user takes part
+  // in, left-join the user's read pointer, and count messages from the other
+  // participant whose id is past the pointer (defaulting to 0 when no
+  // pointer row exists yet). This avoids the previous N+1 fan-out where we
+  // ran one COUNT per conversation, which made push send latency scale with
+  // the recipient's conversation count.
+  const [row] = await db
+    .select({ value: count() })
+    .from(messagesTable)
+    .innerJoin(
+      conversationsTable,
+      eq(messagesTable.conversationId, conversationsTable.id),
+    )
+    .leftJoin(
+      conversationReadsTable,
+      and(
+        eq(conversationReadsTable.conversationId, conversationsTable.id),
+        eq(conversationReadsTable.userId, userId),
+      ),
+    )
     .where(
-      or(
-        eq(conversationsTable.buyerId, userId),
-        eq(conversationsTable.sellerId, userId),
+      and(
+        or(
+          eq(conversationsTable.buyerId, userId),
+          eq(conversationsTable.sellerId, userId),
+        ),
+        ne(messagesTable.senderId, userId),
+        gt(
+          messagesTable.id,
+          sql<number>`COALESCE(${conversationReadsTable.lastReadMessageId}, 0)`,
+        ),
       ),
     );
-
-  if (conversations.length === 0) return 0;
-
-  const myReadRows = await db
-    .select()
-    .from(conversationReadsTable)
-    .where(eq(conversationReadsTable.userId, userId));
-  const myReadByConv = new Map<number, number>();
-  for (const r of myReadRows) {
-    myReadByConv.set(r.conversationId, r.lastReadMessageId);
-  }
-
-  let total = 0;
-  for (const conv of conversations) {
-    const otherUserId = conv.buyerId === userId ? conv.sellerId : conv.buyerId;
-    const myLastReadId = myReadByConv.get(conv.id) ?? 0;
-    const [unreadRow] = await db
-      .select({ value: count() })
-      .from(messagesTable)
-      .where(
-        and(
-          eq(messagesTable.conversationId, conv.id),
-          eq(messagesTable.senderId, otherUserId),
-          gt(messagesTable.id, myLastReadId),
-        ),
-      );
-    total += Number(unreadRow?.value ?? 0);
-  }
-  return total;
+  return Number(row?.value ?? 0);
 }
 
 async function sendMessagePush(
