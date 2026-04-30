@@ -203,12 +203,24 @@ export default function ProfileScreen() {
         </Pressable>
 
         {/* Verify Account */}
-        <Pressable style={styles.menuItem} onPress={() => Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")}>
+        <Pressable
+          style={styles.menuItem}
+          onPress={() =>
+            user.isVerified
+              ? Alert.alert("Account Verified", "Your account is already verified. Buyers and sellers can see your verified badge.")
+              : Alert.alert("Verify Account", "Complete identity verification to build trust with buyers and sellers.")
+          }
+        >
           <View style={styles.menuLeft}>
             <Feather name="shield" size={20} color={colors.accent} />
             <Text style={styles.menuText}>Verify Account</Text>
           </View>
-          {!user.isVerified && (
+          {user.isVerified ? (
+            <View style={styles.verifiedBadge}>
+              <Feather name="check-circle" size={12} color={colors.accent} />
+              <Text style={styles.verifiedBadgeText}>Verified</Text>
+            </View>
+          ) : (
             <View style={styles.notVerifiedBadge}>
               <Text style={styles.notVerifiedText}>Not verified</Text>
             </View>
@@ -494,6 +506,20 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: c.error,
+  },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: c.accentMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  verifiedBadgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: c.accent,
   },
   logoutButton: {
     flexDirection: "row",
