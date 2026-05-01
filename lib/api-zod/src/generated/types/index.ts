@@ -6,6 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminListShopsParams";
+export * from "./adminListShopsStatus";
+export * from "./adminPaginatedShops";
+export * from "./applyForShopRequest";
 export * from "./appNotification";
 export * from "./appNotificationMetadata";
 export * from "./authResponse";
@@ -49,6 +53,7 @@ export * from "./markNotificationsUnreadRequest";
 export * from "./message";
 export * from "./messageReplyTo";
 export * from "./messageResponse";
+export * from "./myShopResponse";
 export * from "./notificationPermissionStatsDay";
 export * from "./notificationPermissionStatsRates";
 export * from "./notificationPermissionStatsResponse";
@@ -68,6 +73,7 @@ export * from "./recordNotificationPermissionEventRequestPlatform";
 export * from "./registerPushTokenRequest";
 export * from "./registerPushTokenRequestPlatform";
 export * from "./registerRequest";
+export * from "./rejectShopRequest";
 export * from "./reportUserRequest";
 export * from "./resetPasswordRequest";
 export * from "./reviewEligibilityResponse";
@@ -95,6 +101,7 @@ export * from "./unregisterPushTokenRequest";
 export * from "./updateEmailRequest";
 export * from "./updateListingRequest";
 export * from "./updateListingRequestCondition";
+export * from "./updateMyShopRequest";
 export * from "./updateNotificationPreferenceRequest";
 export * from "./updateNotificationPreferenceResponse";
 export * from "./updatePasswordRequest";

@@ -1,15 +1,18 @@
 import type { Shop } from "@workspace/db/schema";
+import {
+  LAUNCH_FREE_SHOP_LIMIT,
+  LAUNCH_FREE_DURATION_DAYS,
+} from "@workspace/api-zod";
 
 /**
  * Phase 1 launch promotion: the first N approved shops automatically receive a
  * free intro subscription window when they get approved. After that quota is
  * filled, newly approved shops have to pay (Phase 5+).
  *
- * Exported as constants so admin tooling and the (future) approval endpoint can
- * read the same values without hard-coding magic numbers in multiple places.
+ * Constants live in `@workspace/api-zod` so backend, admin tooling, and the
+ * mobile onboarding copy all read from the same single source of truth.
  */
-export const LAUNCH_FREE_SHOP_LIMIT = 6;
-export const LAUNCH_FREE_DURATION_DAYS = 90;
+export { LAUNCH_FREE_SHOP_LIMIT, LAUNCH_FREE_DURATION_DAYS };
 
 /**
  * Returns true when the shop being approved should get a free launch window.

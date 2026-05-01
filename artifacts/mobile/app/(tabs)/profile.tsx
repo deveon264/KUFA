@@ -18,6 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
+import { useShop } from "@/context/ShopContext";
 import { resolveImageUri } from "@/lib/imageUrl";
 
 export default function ProfileScreen() {
@@ -26,6 +27,7 @@ export default function ProfileScreen() {
   const styles = createStyles(colors, isDark);
   const insets = useSafeAreaInsets();
   const { user, token, logout, refreshProfile } = useAuth();
+  const { shop, refresh: refreshShop } = useShop();
 
   const [refreshing, setRefreshing] = useState(false);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
@@ -34,16 +36,19 @@ export default function ProfileScreen() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshProfile();
+      await Promise.all([refreshProfile(), refreshShop()]);
     } finally {
       setRefreshing(false);
     }
-  }, [refreshProfile]);
+  }, [refreshProfile, refreshShop]);
 
   useFocusEffect(
     useCallback(() => {
-      if (token) refreshProfile();
-    }, [token, refreshProfile])
+      if (token) {
+        refreshProfile();
+        refreshShop();
+      }
+    }, [token, refreshProfile, refreshShop])
   );
 
   const handleLogout = () => {
@@ -191,6 +196,74 @@ export default function ProfileScreen() {
           >
             <View style={[styles.toggleCircle, isDark && styles.toggleCircleActive]} />
           </Pressable>
+        </Pressable>
+
+        {/* Shop entry — adapts to whether the user already has a shop. The
+            label and route both flex by status so the user always lands on
+            the right next step (apply / status / dashboard). */}
+        <Pressable
+          style={styles.menuItem}
+          onPress={() => {
+            if (!shop) {
+              router.push("/shop/onboarding");
+            } else if (shop.status === "approved") {
+              router.push("/shop/dashboard");
+            } else {
+              router.push("/shop/status");
+            }
+          }}
+        >
+          <View style={styles.menuLeft}>
+            <Feather name="briefcase" size={20} color={colors.primary} />
+            <Text style={styles.menuText}>
+              {!shop
+                ? "Switch to Shop"
+                : shop.status === "approved"
+                ? "Open My Shop"
+                : shop.status === "rejected"
+                ? "Resubmit Shop"
+                : shop.status === "suspended"
+                ? "Shop Suspended"
+                : "Shop Application"}
+            </Text>
+          </View>
+          {shop ? (
+            <View
+              style={[
+                styles.shopBadge,
+                {
+                  backgroundColor:
+                    shop.status === "approved"
+                      ? colors.primary
+                      : shop.status === "rejected" || shop.status === "suspended"
+                      ? colors.error
+                      : colors.surfaceLight,
+                  borderColor:
+                    shop.status === "approved" || shop.status === "rejected" || shop.status === "suspended"
+                      ? "transparent"
+                      : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.shopBadgeText,
+                  {
+                    color:
+                      shop.status === "approved" ||
+                      shop.status === "rejected" ||
+                      shop.status === "suspended"
+                        ? colors.white
+                        : colors.text,
+                  },
+                ]}
+              >
+                {shop.status}
+              </Text>
+            </View>
+          ) : (
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
+          )}
         </Pressable>
 
         {/* My Listings */}
@@ -533,6 +606,17 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: c.accent,
+  },
+  shopBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  shopBadgeText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    textTransform: "capitalize",
   },
   logoutButton: {
     flexDirection: "row",

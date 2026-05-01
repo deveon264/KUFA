@@ -27,6 +27,7 @@ import {
   useNotificationPermission,
 } from "@/context/NotificationPermissionContext";
 import { RealtimeProvider } from "@/context/RealtimeContext";
+import { ShopProvider } from "@/context/ShopContext";
 import { ThemeProvider, useColors } from "@/context/ThemeContext";
 
 SplashScreen.preventAutoHideAsync();
@@ -82,6 +83,7 @@ function RootLayoutNav() {
       <Stack.Screen name="auth" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="post" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="seller/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="shop" options={{ headerShown: false }} />
     </Stack>
   );
 }
@@ -111,14 +113,16 @@ export default function RootLayout() {
             <AuthProvider>
               <NotificationPermissionProvider>
                 <RealtimeProvider>
-                  <GestureHandlerRootView style={{ flex: 1 }}>
-                    <KeyboardProvider>
-                      <StatusBar style="light" />
-                      <PushNotificationHandler />
-                      <RootLayoutNav />
-                      <NotificationExplainerHost />
-                    </KeyboardProvider>
-                  </GestureHandlerRootView>
+                  <ShopProvider>
+                    <GestureHandlerRootView style={{ flex: 1 }}>
+                      <KeyboardProvider>
+                        <StatusBar style="light" />
+                        <PushNotificationHandler />
+                        <RootLayoutNav />
+                        <NotificationExplainerHost />
+                      </KeyboardProvider>
+                    </GestureHandlerRootView>
+                  </ShopProvider>
                 </RealtimeProvider>
               </NotificationPermissionProvider>
             </AuthProvider>

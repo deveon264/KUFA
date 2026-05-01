@@ -53,3 +53,43 @@ export function optionalAuth(req: AuthRequest, _res: Response, next: NextFunctio
 export function generateToken(userId: number): string {
   return jwt.sign({ userId }, JWT_SECRET, { expiresIn: "30d" });
 }
+
+/**
+ * Express middleware that 403s any request whose authenticated user is not
+ * an admin. Must be chained AFTER `authMiddleware` so `req.userId` is set.
+ *
+ * Implemented as middleware (rather than the inline DB check used in older
+ * routes) because the Phase 2 admin shop endpoints are a small, repeated
+ * surface — keeping the gate in one place avoids drift if the rule ever
+ * changes (e.g. switching to a role table).
+ */
+export async function adminMiddleware(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  if (!req.userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    // Lazy-import drizzle bits so this middleware has no top-level DB
+    // dependency for unit tests that import only `authMiddleware`.
+    const { db } = await import("@workspace/db");
+    const { usersTable } = await import("@workspace/db/schema");
+    const { eq } = await import("drizzle-orm");
+    const [admin] = await db
+      .select({ isAdmin: usersTable.isAdmin })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.userId))
+      .limit(1);
+    if (!admin?.isAdmin) {
+      res.status(403).json({ error: "Admin access required" });
+      return;
+    }
+    next();
+  } catch (err) {
+    console.error("admin check failed:", err);
+    res.status(500).json({ error: "Failed to verify admin access" });
+  }
+}

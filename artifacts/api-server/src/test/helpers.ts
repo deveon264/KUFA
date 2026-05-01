@@ -8,8 +8,9 @@ import {
   conversationReadsTable,
   conversationPinsTable,
   conversationSoftDeletesTable,
+  shopsTable,
 } from "@workspace/db/schema";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
 let categoryId: number | null = null;
@@ -20,6 +21,9 @@ let categoryId: number | null = null;
  * ids when asserting unread totals or pointer values.
  */
 export async function resetMessagingTables(): Promise<void> {
+  // `shops` is included so shop-route tests start from a clean slate too;
+  // CASCADE handles the FK from shops → users without us having to order
+  // the truncate manually.
   await db.execute(sql`
     TRUNCATE TABLE
       conversation_pins,
@@ -29,10 +33,53 @@ export async function resetMessagingTables(): Promise<void> {
       conversations,
       listings,
       categories,
+      shops,
       users
     RESTART IDENTITY CASCADE
   `);
   categoryId = null;
+}
+
+/**
+ * Promotes an existing user to admin by flipping the `is_admin` column.
+ * Used by `shops.test.ts` so we don't need a separate `createAdmin` helper
+ * with its own JWT-issuing duplication.
+ */
+export async function makeAdmin(userId: number): Promise<void> {
+  await db
+    .update(usersTable)
+    .set({ isAdmin: true })
+    .where(eq(usersTable.id, userId));
+}
+
+/**
+ * Inserts an approved shop directly, bypassing the apply/approve flow.
+ * Useful for tests that need a populated `shops` table to exercise the
+ * launch-free count threshold without standing up six full apply→approve
+ * round-trips.
+ */
+export async function seedApprovedShop(
+  ownerId: number,
+  overrides: Partial<{
+    name: string;
+    slug: string;
+    subscriptionStatus: "none" | "launch_free" | "active" | "past_due" | "expired";
+  }> = {},
+): Promise<number> {
+  const name = overrides.name ?? `Seeded Shop ${ownerId}`;
+  const slug = overrides.slug ?? `seeded-shop-${ownerId}-${Date.now()}`;
+  const [row] = await db
+    .insert(shopsTable)
+    .values({
+      ownerId,
+      name,
+      slug,
+      status: "approved",
+      subscriptionStatus: overrides.subscriptionStatus ?? "none",
+      approvedAt: new Date(),
+    })
+    .returning();
+  return row.id;
 }
 
 async function ensureCategory(): Promise<number> {

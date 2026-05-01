@@ -1,0 +1,2 @@
+export const LAUNCH_FREE_SHOP_LIMIT = 6;
+export const LAUNCH_FREE_DURATION_DAYS = 90;

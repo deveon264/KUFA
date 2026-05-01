@@ -1164,10 +1164,255 @@ export const GetShopsResponse = zod.object({
 });
 
 /**
- * Phase 1 stub — always returns 501 until onboarding ships in Phase 2.
+ * Returns `{ shop: Shop | null }`. `null` when the caller has not yet
+applied to become a shop owner.
+
  * @summary Get the current user's shop
  */
-export const GetMyShopResponse = zod.object({
+export const GetMyShopResponse = zod
+  .object({
+    shop: zod
+      .object({
+        id: zod.number(),
+        ownerId: zod.number(),
+        name: zod.string(),
+        slug: zod.string(),
+        bio: zod.string().nullish(),
+        logoUrl: zod.string().nullish(),
+        bannerUrl: zod.string().nullish(),
+        city: zod.string().nullish(),
+        status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+        rejectionReason: zod.string().nullish(),
+        subscriptionStatus: zod.enum([
+          "none",
+          "launch_free",
+          "active",
+          "past_due",
+          "expired",
+        ]),
+        subscriptionStartsAt: zod.date().nullish(),
+        subscriptionEndsAt: zod.date().nullish(),
+        approvedAt: zod.date().nullish(),
+        createdAt: zod.date(),
+        updatedAt: zod.date(),
+      })
+      .nullable(),
+  })
+  .describe(
+    "Wrapper around `Shop` that lets `getMyShop` return `null` when the caller has not yet applied for a shop.",
+  );
+
+/**
+ * Allowed only while the shop's `status` is `pending` or `rejected`.
+When the shop was previously `rejected`, a successful edit flips the
+status back to `pending` so an admin can review the resubmission.
+
+ * @summary Edit the current user's shop application
+ */
+export const updateMyShopBodyNameMin = 2;
+export const updateMyShopBodyNameMax = 80;
+
+export const updateMyShopBodyBioMax = 1000;
+
+export const UpdateMyShopBody = zod
+  .object({
+    name: zod
+      .string()
+      .min(updateMyShopBodyNameMin)
+      .max(updateMyShopBodyNameMax)
+      .optional(),
+    bio: zod.string().max(updateMyShopBodyBioMax).nullish(),
+    city: zod.string().nullish(),
+    logoUrl: zod.string().nullish(),
+    bannerUrl: zod.string().nullish(),
+  })
+  .describe(
+    "Fields the owner can edit while the shop is still `pending` or `rejected`. All fields are optional so the client can PATCH a single field at a time.",
+  );
+
+export const UpdateMyShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Creates a new shop in `pending` status owned by the calling user. Each
+user can only own a single shop; subsequent calls return `409` until
+the existing one is removed.
+
+ * @summary Submit a shop application
+ */
+export const applyForShopBodyNameMin = 2;
+export const applyForShopBodyNameMax = 80;
+
+export const applyForShopBodyBioMax = 1000;
+
+export const ApplyForShopBody = zod
+  .object({
+    name: zod
+      .string()
+      .min(applyForShopBodyNameMin)
+      .max(applyForShopBodyNameMax),
+    bio: zod.string().max(applyForShopBodyBioMax).nullish(),
+    city: zod.string().nullish(),
+    logoUrl: zod.string().nullish(),
+    bannerUrl: zod.string().nullish(),
+  })
+  .describe(
+    "Payload submitted by a user opting in to become a shop owner. The\nownerId is implicit (taken from the JWT) and a slug is derived from\n`name` server-side, so neither field appears here. Identity \/ KYC\nfields like TIN are intentionally NOT collected in Phase 2.\n",
+  );
+
+/**
+ * Admin-only listing of shops, optionally filtered by status. Used by internal tooling and QA scripts before a real admin console exists.
+ * @summary List shops (admin)
+ */
+export const adminListShopsQueryPageDefault = 1;
+export const adminListShopsQueryLimitDefault = 20;
+
+export const AdminListShopsQueryParams = zod.object({
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]).optional(),
+  page: zod.coerce.number().default(adminListShopsQueryPageDefault),
+  limit: zod.coerce.number().default(adminListShopsQueryLimitDefault),
+});
+
+export const AdminListShopsResponse = zod
+  .object({
+    shops: zod.array(
+      zod.object({
+        id: zod.number(),
+        ownerId: zod.number(),
+        name: zod.string(),
+        slug: zod.string(),
+        bio: zod.string().nullish(),
+        logoUrl: zod.string().nullish(),
+        bannerUrl: zod.string().nullish(),
+        city: zod.string().nullish(),
+        status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+        rejectionReason: zod.string().nullish(),
+        subscriptionStatus: zod.enum([
+          "none",
+          "launch_free",
+          "active",
+          "past_due",
+          "expired",
+        ]),
+        subscriptionStartsAt: zod.date().nullish(),
+        subscriptionEndsAt: zod.date().nullish(),
+        approvedAt: zod.date().nullish(),
+        createdAt: zod.date(),
+        updatedAt: zod.date(),
+      }),
+    ),
+    total: zod.number(),
+    page: zod.number(),
+    totalPages: zod.number(),
+  })
+  .describe(
+    "Same shape as `PaginatedShops` but returns full `Shop` rows so admins can see status, rejection reason, and subscription window.",
+  );
+
+/**
+ * Marks the shop as `approved`, sets `approvedAt`, and stamps a
+launch-free subscription window when the shop qualifies under the
+Phase 1 launch promotion (first N approvals get a free intro window).
+
+ * @summary Approve a pending shop (admin)
+ */
+export const AdminApproveShopParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminApproveShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * @summary Reject a pending shop (admin)
+ */
+export const AdminRejectShopParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const adminRejectShopBodyReasonMax = 1000;
+
+export const AdminRejectShopBody = zod.object({
+  reason: zod.string().min(1).max(adminRejectShopBodyReasonMax),
+});
+
+export const AdminRejectShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * @summary Suspend an approved shop (admin)
+ */
+export const AdminSuspendShopParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminSuspendShopResponse = zod.object({
   id: zod.number(),
   ownerId: zod.number(),
   name: zod.string(),

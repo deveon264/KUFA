@@ -22,6 +22,9 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminListShopsParams,
+  AdminPaginatedShops,
+  ApplyForShopRequest,
   AuthResponse,
   Category,
   Conversation,
@@ -52,6 +55,7 @@ import type {
   MarkNotificationsUnreadRequest,
   Message,
   MessageResponse,
+  MyShopResponse,
   NotificationPermissionStatsResponse,
   NotificationPreferencesResponse,
   NotificationsResponse,
@@ -63,6 +67,7 @@ import type {
   RecordNotificationPermissionEventRequest,
   RegisterPushTokenRequest,
   RegisterRequest,
+  RejectShopRequest,
   ReportUserRequest,
   ResetPasswordRequest,
   ReviewEligibilityResponse,
@@ -78,6 +83,7 @@ import type {
   UnregisterPushTokenRequest,
   UpdateEmailRequest,
   UpdateListingRequest,
+  UpdateMyShopRequest,
   UpdateNotificationPreferenceRequest,
   UpdateNotificationPreferenceResponse,
   UpdatePasswordRequest,
@@ -6410,15 +6416,19 @@ export function useGetShops<
 }
 
 /**
- * Phase 1 stub — always returns 501 until onboarding ships in Phase 2.
+ * Returns `{ shop: Shop | null }`. `null` when the caller has not yet
+applied to become a shop owner.
+
  * @summary Get the current user's shop
  */
 export const getGetMyShopUrl = () => {
   return `/api/shops/me`;
 };
 
-export const getMyShop = async (options?: RequestInit): Promise<Shop> => {
-  return customFetch<Shop>(getGetMyShopUrl(), {
+export const getMyShop = async (
+  options?: RequestInit,
+): Promise<MyShopResponse> => {
+  return customFetch<MyShopResponse>(getGetMyShopUrl(), {
     ...options,
     method: "GET",
   });
@@ -6542,6 +6552,616 @@ export function useGetMyShop<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Allowed only while the shop's `status` is `pending` or `rejected`.
+When the shop was previously `rejected`, a successful edit flips the
+status back to `pending` so an admin can review the resubmission.
+
+ * @summary Edit the current user's shop application
+ */
+export const getUpdateMyShopUrl = () => {
+  return `/api/shops/me`;
+};
+
+export const updateMyShop = async (
+  updateMyShopRequest: UpdateMyShopRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getUpdateMyShopUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateMyShopRequest),
+  });
+};
+
+export const getUpdateMyShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyShop>>,
+    TError,
+    { data: BodyType<UpdateMyShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyShop>>,
+  TError,
+  { data: BodyType<UpdateMyShopRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateMyShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyShop>>,
+    { data: BodyType<UpdateMyShopRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateMyShop(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyShop>>
+>;
+export type UpdateMyShopMutationBody = BodyType<UpdateMyShopRequest>;
+export type UpdateMyShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Edit the current user's shop application
+ */
+export const useUpdateMyShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateMyShop>>,
+      TError,
+      { data: BodyType<UpdateMyShopRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyShop>>,
+  TError,
+  { data: BodyType<UpdateMyShopRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateMyShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Creates a new shop in `pending` status owned by the calling user. Each
+user can only own a single shop; subsequent calls return `409` until
+the existing one is removed.
+
+ * @summary Submit a shop application
+ */
+export const getApplyForShopUrl = () => {
+  return `/api/shops/apply`;
+};
+
+export const applyForShop = async (
+  applyForShopRequest: ApplyForShopRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getApplyForShopUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(applyForShopRequest),
+  });
+};
+
+export const getApplyForShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyForShop>>,
+    TError,
+    { data: BodyType<ApplyForShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof applyForShop>>,
+  TError,
+  { data: BodyType<ApplyForShopRequest> },
+  TContext
+> => {
+  const mutationKey = ["applyForShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof applyForShop>>,
+    { data: BodyType<ApplyForShopRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return applyForShop(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApplyForShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof applyForShop>>
+>;
+export type ApplyForShopMutationBody = BodyType<ApplyForShopRequest>;
+export type ApplyForShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Submit a shop application
+ */
+export const useApplyForShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof applyForShop>>,
+      TError,
+      { data: BodyType<ApplyForShopRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof applyForShop>>,
+  TError,
+  { data: BodyType<ApplyForShopRequest> },
+  TContext
+> => {
+  return useMutation(getApplyForShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Admin-only listing of shops, optionally filtered by status. Used by internal tooling and QA scripts before a real admin console exists.
+ * @summary List shops (admin)
+ */
+export const getAdminListShopsUrl = (params?: AdminListShopsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/shops?${stringifiedParams}`
+    : `/api/admin/shops`;
+};
+
+export const adminListShops = async (
+  params?: AdminListShopsParams,
+  options?: RequestInit,
+): Promise<AdminPaginatedShops> => {
+  return customFetch<AdminPaginatedShops>(getAdminListShopsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminListShopsQueryKey = (params?: AdminListShopsParams) => {
+  return [`/api/admin/shops`, ...(params ? [params] : [])] as const;
+};
+
+export const getAdminListShopsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminListShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: AdminListShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof adminListShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminListShopsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListShops>>> = ({
+    signal,
+  }) => adminListShops(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminListShops>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AdminListShopsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminListShops>>
+>;
+export type AdminListShopsQueryError = ErrorType<ErrorResponse>;
+
+export function useAdminListShops<
+  TData = Awaited<ReturnType<typeof adminListShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: undefined | AdminListShopsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof adminListShops>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListShops>>,
+          TError,
+          Awaited<ReturnType<typeof adminListShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAdminListShops<
+  TData = Awaited<ReturnType<typeof adminListShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: AdminListShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof adminListShops>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListShops>>,
+          TError,
+          Awaited<ReturnType<typeof adminListShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAdminListShops<
+  TData = Awaited<ReturnType<typeof adminListShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: AdminListShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof adminListShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List shops (admin)
+ */
+
+export function useAdminListShops<
+  TData = Awaited<ReturnType<typeof adminListShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: AdminListShopsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof adminListShops>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getAdminListShopsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Marks the shop as `approved`, sets `approvedAt`, and stamps a
+launch-free subscription window when the shop qualifies under the
+Phase 1 launch promotion (first N approvals get a free intro window).
+
+ * @summary Approve a pending shop (admin)
+ */
+export const getAdminApproveShopUrl = (id: number) => {
+  return `/api/admin/shops/${id}/approve`;
+};
+
+export const adminApproveShop = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getAdminApproveShopUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminApproveShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminApproveShop>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminApproveShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["adminApproveShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminApproveShop>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminApproveShop(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminApproveShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminApproveShop>>
+>;
+
+export type AdminApproveShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Approve a pending shop (admin)
+ */
+export const useAdminApproveShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminApproveShop>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminApproveShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getAdminApproveShopMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Reject a pending shop (admin)
+ */
+export const getAdminRejectShopUrl = (id: number) => {
+  return `/api/admin/shops/${id}/reject`;
+};
+
+export const adminRejectShop = async (
+  id: number,
+  rejectShopRequest: RejectShopRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getAdminRejectShopUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(rejectShopRequest),
+  });
+};
+
+export const getAdminRejectShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminRejectShop>>,
+    TError,
+    { id: number; data: BodyType<RejectShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminRejectShop>>,
+  TError,
+  { id: number; data: BodyType<RejectShopRequest> },
+  TContext
+> => {
+  const mutationKey = ["adminRejectShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminRejectShop>>,
+    { id: number; data: BodyType<RejectShopRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminRejectShop(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminRejectShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminRejectShop>>
+>;
+export type AdminRejectShopMutationBody = BodyType<RejectShopRequest>;
+export type AdminRejectShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Reject a pending shop (admin)
+ */
+export const useAdminRejectShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminRejectShop>>,
+      TError,
+      { id: number; data: BodyType<RejectShopRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminRejectShop>>,
+  TError,
+  { id: number; data: BodyType<RejectShopRequest> },
+  TContext
+> => {
+  return useMutation(getAdminRejectShopMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Suspend an approved shop (admin)
+ */
+export const getAdminSuspendShopUrl = (id: number) => {
+  return `/api/admin/shops/${id}/suspend`;
+};
+
+export const adminSuspendShop = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getAdminSuspendShopUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminSuspendShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminSuspendShop>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminSuspendShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["adminSuspendShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminSuspendShop>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminSuspendShop(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminSuspendShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminSuspendShop>>
+>;
+
+export type AdminSuspendShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Suspend an approved shop (admin)
+ */
+export const useAdminSuspendShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminSuspendShop>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminSuspendShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getAdminSuspendShopMutationOptions(options), queryClient);
+};
 
 /**
  * Phase 1 stub — always returns 501 until shop pages ship in a later phase.

@@ -703,6 +703,67 @@ export interface PaginatedShops {
   totalPages: number;
 }
 
+/**
+ * Same shape as `PaginatedShops` but returns full `Shop` rows so admins can see status, rejection reason, and subscription window.
+ */
+export interface AdminPaginatedShops {
+  shops: Shop[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+/**
+ * Wrapper around `Shop` that lets `getMyShop` return `null` when the caller has not yet applied for a shop.
+ */
+export interface MyShopResponse {
+  shop: Shop | null;
+}
+
+/**
+ * Payload submitted by a user opting in to become a shop owner. The
+ownerId is implicit (taken from the JWT) and a slug is derived from
+`name` server-side, so neither field appears here. Identity / KYC
+fields like TIN are intentionally NOT collected in Phase 2.
+
+ */
+export interface ApplyForShopRequest {
+  /**
+   * @minLength 2
+   * @maxLength 80
+   */
+  name: string;
+  /** @maxLength 1000 */
+  bio?: string | null;
+  city?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+}
+
+/**
+ * Fields the owner can edit while the shop is still `pending` or `rejected`. All fields are optional so the client can PATCH a single field at a time.
+ */
+export interface UpdateMyShopRequest {
+  /**
+   * @minLength 2
+   * @maxLength 80
+   */
+  name?: string;
+  /** @maxLength 1000 */
+  bio?: string | null;
+  city?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+}
+
+export interface RejectShopRequest {
+  /**
+   * @minLength 1
+   * @maxLength 1000
+   */
+  reason: string;
+}
+
 export type ShopProductCondition =
   | (typeof ShopProductCondition)[keyof typeof ShopProductCondition]
   | null;
@@ -891,6 +952,22 @@ export type GetShopsParams = {
   page?: number;
   limit?: number;
 };
+
+export type AdminListShopsParams = {
+  status?: AdminListShopsStatus;
+  page?: number;
+  limit?: number;
+};
+
+export type AdminListShopsStatus =
+  (typeof AdminListShopsStatus)[keyof typeof AdminListShopsStatus];
+
+export const AdminListShopsStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+  suspended: "suspended",
+} as const;
 
 export type GetShopProductsParams = {
   page?: number;
