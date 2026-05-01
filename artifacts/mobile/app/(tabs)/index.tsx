@@ -18,7 +18,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useGetCategories, useGetListings, useGetNotificationsUnreadCount } from "@workspace/api-client-react";
+import {
+  useGetCategories,
+  useGetListings,
+  useGetNotificationsUnreadCount,
+  useGetShops,
+  useGetPromotedShopProducts,
+} from "@workspace/api-client-react";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
@@ -27,6 +33,8 @@ import { SearchBar } from "@/components/SearchBar";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { ListingCard } from "@/components/ListingCard";
 import { SkeletonGrid } from "@/components/SkeletonCard";
+import { ShopCard, type PublicShop } from "@/components/ShopCard";
+import { PromotedProductCard, type PromotedProduct } from "@/components/PromotedProductCard";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 
@@ -73,6 +81,8 @@ export default function HomeScreen() {
   const unreadCount = unreadCountData?.unreadCount ?? 0;
   const [cachedListings, setCachedListings] = useState<any[] | null>(null);
   const [cachedFeatured, setCachedFeatured] = useState<any[] | null>(null);
+  const [cachedFeaturedShops, setCachedFeaturedShops] = useState<PublicShop[] | null>(null);
+  const [cachedPromotedProducts, setCachedPromotedProducts] = useState<PromotedProduct[] | null>(null);
   const cacheLoaded = useRef(false);
   const [page, setPage] = useState(1);
   const [allListings, setAllListings] = useState<any[]>([]);
@@ -85,12 +95,16 @@ export default function HomeScreen() {
     cacheLoaded.current = true;
     (async () => {
       try {
-        const [mainStr, featStr] = await Promise.all([
+        const [mainStr, featStr, shopsStr, promoStr] = await Promise.all([
           AsyncStorage.getItem("kufa_cached_listings"),
           AsyncStorage.getItem("kufa_cached_featured"),
+          AsyncStorage.getItem("kufa_cached_featured_shops"),
+          AsyncStorage.getItem("kufa_cached_promoted_products"),
         ]);
         if (mainStr) setCachedListings(JSON.parse(mainStr));
         if (featStr) setCachedFeatured(JSON.parse(featStr));
+        if (shopsStr) setCachedFeaturedShops(JSON.parse(shopsStr));
+        if (promoStr) setCachedPromotedProducts(JSON.parse(promoStr));
       } catch {}
     })();
   }, []);
@@ -161,6 +175,13 @@ export default function HomeScreen() {
     { featured: true, limit: 6 },
   );
 
+  const { data: featuredShopsData, refetch: refetchFeaturedShops } = useGetShops(
+    { featured: true },
+  );
+
+  const { data: promotedProductsData, refetch: refetchPromoted } =
+    useGetPromotedShopProducts(undefined, { query: {} });
+
   const { data: mainData, refetch: refetchMain, isLoading: loading, isFetching } = useGetListings(
     listingsParams,
     {
@@ -180,9 +201,11 @@ export default function HomeScreen() {
       setHasMore(true);
       refetchFeatured();
       refetchMain();
+      refetchFeaturedShops();
+      refetchPromoted();
     });
     return unsubscribe;
-  }, [navigation, refetchFeatured, refetchMain]);
+  }, [navigation, refetchFeatured, refetchMain, refetchFeaturedShops, refetchPromoted]);
 
   const focusFirstRender = useRef(true);
   useFocusEffect(
@@ -200,6 +223,8 @@ export default function HomeScreen() {
 
   const featuredListings = featuredData?.listings ?? [];
   const mainListings = mainData?.listings ?? [];
+  const featuredShops = featuredShopsData?.shops ?? [];
+  const promotedProducts = promotedProductsData?.products ?? [];
 
   const isDefaultFeed = !selectedCategory && !userLocation;
 
@@ -237,10 +262,34 @@ export default function HomeScreen() {
     }
   }, [featuredListings]);
 
+  useEffect(() => {
+    if (featuredShops.length > 0) {
+      AsyncStorage.setItem(
+        "kufa_cached_featured_shops",
+        JSON.stringify(featuredShops.slice(0, 6)),
+      ).catch(() => {});
+      setCachedFeaturedShops(null);
+    }
+  }, [featuredShops]);
+
+  useEffect(() => {
+    if (promotedProducts.length > 0) {
+      AsyncStorage.setItem(
+        "kufa_cached_promoted_products",
+        JSON.stringify(promotedProducts.slice(0, 10)),
+      ).catch(() => {});
+      setCachedPromotedProducts(null);
+    }
+  }, [promotedProducts]);
+
   const displayListings = allListings.length > 0
     ? allListings
     : (isDefaultFeed && !mainData ? (cachedListings ?? []) : []);
   const displayFeatured = featuredListings.length > 0 ? featuredListings : (cachedFeatured ?? []);
+  const displayFeaturedShops =
+    featuredShops.length > 0 ? featuredShops : (cachedFeaturedShops ?? []);
+  const displayPromotedProducts =
+    promotedProducts.length > 0 ? promotedProducts : (cachedPromotedProducts ?? []);
 
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
@@ -282,10 +331,15 @@ export default function HomeScreen() {
     setRefreshing(true);
     setPage(1);
     setHasMore(true);
-    await Promise.all([refetchFeatured(), refetchMain()]);
+    await Promise.all([
+      refetchFeatured(),
+      refetchMain(),
+      refetchFeaturedShops(),
+      refetchPromoted(),
+    ]);
     setRefreshing(false);
     refreshingRef.current = false;
-  }, [refetchFeatured, refetchMain]);
+  }, [refetchFeatured, refetchMain, refetchFeaturedShops, refetchPromoted]);
 
   const loadMore = useCallback(() => {
     if (!loadingMore && hasMore && !loading && !isFetching) {
@@ -393,6 +447,29 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {!selectedCategory && displayFeaturedShops.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Featured Shops</Text>
+            <Pressable onPress={() => router.push("/shops")}>
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            horizontal
+            data={displayFeaturedShops}
+            keyExtractor={(item: PublicShop) => item.id.toString()}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            renderItem={({ item }: { item: PublicShop }) => (
+              <View style={{ width: 160 }}>
+                <ShopCard shop={item} />
+              </View>
+            )}
+          />
+        </View>
+      )}
+
       {!selectedCategory && displayFeatured.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -416,6 +493,25 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {!selectedCategory && displayPromotedProducts.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Promoted</Text>
+            <Pressable onPress={() => router.push("/shops")}>
+              <Text style={styles.seeAll}>Browse shops</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            horizontal
+            data={displayPromotedProducts}
+            keyExtractor={(item: PromotedProduct) => item.id.toString()}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            renderItem={({ item }: { item: PromotedProduct }) => <PromotedProductCard product={item} />}
+          />
+        </View>
+      )}
+
       <View style={styles.sectionHeader}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={styles.sectionTitle}>{sectionTitle}</Text>
@@ -430,7 +526,7 @@ export default function HomeScreen() {
         )}
       </View>
     </View>
-  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, width, numColumns, deletionCancelledNotice, deletionWindowMessage, dismissDeletionCancelledNotice, locationSource, user?.city]);
+  ), [colors, styles, categories, selectedCategory, handleCategorySelect, locationLoading, userLocation, sectionTitle, isFetching, refreshing, clearCategory, requestLocation, displayFeatured, displayFeaturedShops, displayPromotedProducts, width, numColumns, deletionCancelledNotice, deletionWindowMessage, dismissDeletionCancelledNotice, locationSource, user?.city]);
 
   const isFirstLoad = loading && !mainData && !refreshing && displayListings.length === 0;
 

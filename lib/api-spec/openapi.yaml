@@ -1424,9 +1424,48 @@ paths:
     get:
       operationId: getShops
       tags: [shops]
-      summary: List shops
-      description: Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
+      summary: List public (approved) shops
+      description: |
+        Public, paginated listing of shops in `approved` status. Suspended,
+        pending, and rejected shops are never returned. Each row includes the
+        owner-derived rating + review count, an active product count, and an
+        optional distance when `lat`/`lng` are supplied.
+
+        Supports filtering by free-text shop name (`q`), promoted/featured
+        recency (`featured=true`, capped at 6 most-recently-boosted shops),
+        and three sort modes: `recent` (default), `rating`, and `distance`
+        (requires `lat` + `lng`, otherwise falls back to `recent`).
       parameters:
+        - name: featured
+          in: query
+          description: |
+            When `true`, return only shops that currently have an active
+            `shop_boosts` row (now between startsAt and endsAt), ordered by
+            most-recently-boosted first, capped at 6 entries. Pagination is
+            ignored for this mode.
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          description: Case-insensitive substring match against the shop name.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [recent, rating, distance]
+            default: recent
+        - name: lat
+          in: query
+          description: Required for `sort=distance`; ignored otherwise.
+          schema:
+            type: number
+        - name: lng
+          in: query
+          description: Required for `sort=distance`; ignored otherwise.
+          schema:
+            type: number
         - name: page
           in: query
           schema:
@@ -1704,8 +1743,17 @@ paths:
     get:
       operationId: getShopById
       tags: [shops]
-      summary: Get a shop by ID
-      description: Phase 1 stub — always returns 501 until shop pages ship in a later phase.
+      summary: Get a public shop by ID
+      description: |
+        Public read of a single shop. Only `approved` shops are visible — any
+        other status returns `404` to avoid leaking the existence of pending,
+        rejected, or suspended shops to anonymous callers.
+
+        The response is a `ShopDetail`: the shop row plus owner display chrome
+        (name, profile photo, verified flag), the seller-rating projection
+        (rating + review count drawn from the owner's user record), the
+        active product count, and a `memberSince` timestamp suitable for the
+        public shop header.
       parameters:
         - name: id
           in: path
@@ -1718,9 +1766,49 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Shop"
-        "501":
-          description: Not implemented yet
+                $ref: "#/components/schemas/ShopDetail"
+        "404":
+          description: Shop not found or not currently visible to the public
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shops/{id}/products:
+    get:
+      operationId: getShopProducts
+      tags: [shops]
+      summary: List the public catalog of a shop
+      description: |
+        Returns the `active` products belonging to an `approved` shop. Used by
+        the public shop detail screen. Drafts, paused, and sold-out products
+        are excluded; non-approved shops respond with `404` to match
+        `GET /shops/{id}`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated active shop products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedShopProducts"
+        "404":
+          description: Shop not found or not currently visible to the public
           content:
             application/json:
               schema:
@@ -1892,23 +1980,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /shop-products/promoted:
+    get:
+      operationId: getPromotedShopProducts
+      tags: [shop-products]
+      summary: List currently-promoted shop products
+      description: |
+        Public listing of products that currently have an active
+        `shop_product_boosts` row (now is between `startsAt` and `endsAt`).
+        Filtered to `active` products on `approved` shops; ordered by most
+        recently boosted first.
+      parameters:
+        - name: limit
+          in: query
+          description: Max number of products to return. Defaults to 10, capped at 20.
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Currently-promoted products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotedProductsResponse"
+
   /shop-products/{id}:
     get:
       operationId: getShopProductById
       tags: [shop-products]
-      summary: Get one of the caller's shop products by ID
+      summary: Get a shop product by ID
       description: |
-        Owner-scoped: only the caller's own products are returned. Public/anonymous
-        access to shop products is not part of Phase 3 — it ships in Phase 4 along
-        with shop pages.
+        Public/anonymous access works for products in `active` status on
+        shops in `approved` status. The response embeds a `ShopSummary` so
+        the public detail screen can render the parent shop's chrome
+        without a second round trip.
 
-        Authorization is intentionally laundered through the `404` response:
-        if the product does not exist OR is owned by a different user, the
-        server returns `404 Product not found` so callers cannot probe for
-        the existence of other shops' products. The only `403` on this path
-        is when the caller's own shop is no longer in `approved` status.
-      security:
-        - bearerAuth: []
+        When the caller is authenticated AND owns the product's parent shop,
+        they additionally see their own products in any status (draft,
+        paused, sold_out) — this lets the owner-side preview reuse the same
+        endpoint as the public detail screen.
+
+        For everyone else, products that don't exist OR are owned by a
+        different user OR live on a non-approved shop OR are not currently
+        `active` all collapse to `404 Product not found` so the endpoint
+        cannot be used to enumerate hidden products.
       parameters:
         - name: id
           in: path
@@ -1917,25 +2033,19 @@ paths:
             type: integer
       responses:
         "200":
-          description: Shop product
+          description: Shop product with embedded shop summary
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ShopProduct"
-        "401":
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ShopProductDetail"
         "403":
-          description: Caller's shop is no longer approved
+          description: Caller's own shop is no longer approved (owner-side only)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Product not found, or owned by a different user
+          description: Product not found, or not currently visible
           content:
             application/json:
               schema:
@@ -3284,7 +3394,13 @@ components:
 
     ShopSummary:
       type: object
-      description: Lightweight shop projection used in lists, cards, and product responses.
+      description: |
+        Lightweight shop projection used in lists, cards, and product
+        responses. The optional `rating`, `reviewCount`, `productCount`,
+        `distance`, `ownerName`, and `ownerVerified` fields are populated by
+        the public list endpoint (`GET /shops`) and the embedded shop on a
+        public shop-product detail (`GET /shop-products/{id}`); other usages
+        may leave them unset.
       properties:
         id:
           type: integer
@@ -3304,11 +3420,226 @@ components:
         status:
           type: string
           enum: [pending, approved, rejected, suspended]
+        ownerId:
+          type: integer
+          description: |
+            Marketplace user id of the shop's owner. Always present on responses
+            from the public list endpoint and on the embedded `shop` returned by
+            `GET /shop-products/{id}`; older internal callers may omit it.
+        rating:
+          type: number
+          nullable: true
+          description: Owner's seller rating (Phase 4 reuse — per-shop reviews ship later).
+        reviewCount:
+          type: integer
+          description: Total reviews of the shop owner across the marketplace.
+        productCount:
+          type: integer
+          description: Number of `active` products currently listed in the shop.
+        distance:
+          type: number
+          nullable: true
+          description: Distance in km from the supplied lat/lng, when provided.
+        ownerName:
+          type: string
+          nullable: true
+        ownerVerified:
+          type: boolean
       required:
         - id
         - name
         - slug
         - status
+
+    ShopDetail:
+      type: object
+      description: |
+        Public projection of a single approved shop, returned by
+        `GET /shops/{id}`. Carries the editable `Shop` fields (so the
+        storefront can render bio, logo, banner, etc.) plus the seller
+        rating and counts the public detail screen needs.
+      properties:
+        id:
+          type: integer
+        ownerId:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        bannerUrl:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [approved]
+          description: Always `approved` — non-approved shops 404 from this endpoint.
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        memberSince:
+          type: string
+          format: date-time
+          description: When the shop's owner joined the marketplace.
+        ownerName:
+          type: string
+        ownerProfilePhoto:
+          type: string
+          nullable: true
+        ownerVerified:
+          type: boolean
+        rating:
+          type: number
+          nullable: true
+        reviewCount:
+          type: integer
+        productCount:
+          type: integer
+      required:
+        - id
+        - ownerId
+        - name
+        - slug
+        - status
+        - memberSince
+        - ownerName
+        - ownerVerified
+        - reviewCount
+        - productCount
+
+    ShopProductDetail:
+      type: object
+      description: |
+        Public detail of one shop product. Mirrors `ShopProduct` and adds the
+        embedded `shop` summary so the mobile detail screen can render the
+        parent shop chrome without a second round trip.
+      properties:
+        id:
+          type: integer
+        shopId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+          nullable: true
+        condition:
+          type: string
+          enum: [new, good, used, fair, poor]
+          nullable: true
+        city:
+          type: string
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        priceType:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+        status:
+          type: string
+          enum: [draft, active, paused, sold_out]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        shop:
+          $ref: "#/components/schemas/ShopSummary"
+      required:
+        - id
+        - shopId
+        - title
+        - description
+        - price
+        - categoryId
+        - city
+        - images
+        - contactPhone
+        - status
+        - createdAt
+        - updatedAt
+        - shop
+
+    PromotedShopProduct:
+      type: object
+      description: |
+        Single entry in the promoted-products carousel: a shop product with
+        its boost window and parent shop summary attached.
+      properties:
+        id:
+          type: integer
+        shopId:
+          type: integer
+        title:
+          type: string
+        price:
+          type: number
+        priceType:
+          type: string
+          nullable: true
+        city:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        categoryId:
+          type: integer
+        boostStartsAt:
+          type: string
+          format: date-time
+        boostEndsAt:
+          type: string
+          format: date-time
+        shop:
+          $ref: "#/components/schemas/ShopSummary"
+      required:
+        - id
+        - shopId
+        - title
+        - price
+        - city
+        - images
+        - categoryId
+        - boostStartsAt
+        - boostEndsAt
+        - shop
+
+    PromotedProductsResponse:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/PromotedShopProduct"
+      required:
+        - products
 
     InsertShop:
       type: object

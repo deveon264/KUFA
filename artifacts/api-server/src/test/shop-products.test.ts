@@ -383,15 +383,53 @@ describe("GET /api/shop-products/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 401 when no auth header is supplied (Phase 4 will add public reads)", async () => {
+  it("returns 404 to anonymous callers when the product is a draft (Phase 4 hides non-active)", async () => {
     const { owner, categoryId } = await setupApprovedShopOwner();
     const created = await request(app)
       .post("/api/shop-products")
       .set("Authorization", `Bearer ${owner.token}`)
       .send(basePayload(categoryId));
 
+    // The product is a draft by default — public callers must not see it,
+    // and the response must collapse to 404 (no existence leak).
     const res = await request(app).get(`/api/shop-products/${created.body.id}`);
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 200 to anonymous callers when the product is active and embeds the parent shop", async () => {
+    const { owner, categoryId } = await setupApprovedShopOwner();
+    const created = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ ...basePayload(categoryId), status: "active" });
+    expect(created.status).toBe(201);
+
+    const res = await request(app).get(`/api/shop-products/${created.body.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(created.body.id);
+    expect(res.body.status).toBe("active");
+    // The public detail must embed enough shop chrome for the storefront link.
+    expect(res.body.shop).toBeDefined();
+    expect(typeof res.body.shop.id).toBe("number");
+    expect(typeof res.body.shop.name).toBe("string");
+    expect(res.body.shop.status).toBe("approved");
+  });
+
+  it("hides active products on non-approved shops from anonymous callers", async () => {
+    const { owner, categoryId } = await setupApprovedShopOwner();
+    const created = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ ...basePayload(categoryId), status: "active" });
+
+    // Suspend the shop. The active product must now disappear from public view.
+    await db
+      .update(shopsTable)
+      .set({ status: "suspended" })
+      .where(eq(shopsTable.ownerId, owner.id));
+
+    const res = await request(app).get(`/api/shop-products/${created.body.id}`);
+    expect(res.status).toBe(404);
   });
 
   it("returns 404 for a non-existent id", async () => {

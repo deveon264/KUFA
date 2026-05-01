@@ -1,7 +1,26 @@
 import { Router, type IRouter, type Response } from "express";
 import { db } from "@workspace/db";
-import { shopsTable, type Shop } from "@workspace/db/schema";
-import { eq, count, desc } from "drizzle-orm";
+import {
+  shopsTable,
+  shopProductsTable,
+  shopBoostsTable,
+  usersTable,
+  reviewsTable,
+  type Shop,
+  type ShopProduct,
+} from "@workspace/db/schema";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lte,
+  sql,
+} from "drizzle-orm";
 import {
   authMiddleware,
   optionalAuth,
@@ -13,6 +32,7 @@ import {
   computeLaunchFreeEndsAt,
   qualifiesForLaunchFreeWindow,
 } from "../lib/shop-launch-window";
+import { getCityCoordinates } from "../city-coordinates";
 
 const router: IRouter = Router();
 
@@ -265,35 +285,502 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   }
 });
 
-// ─── Public endpoints (left as Phase 4 stubs) ────────────────────────────────
+// ─── Public endpoints (Phase 4) ──────────────────────────────────────────────
 
-router.get("/shops", optionalAuth, (_req: AuthRequest, res) => {
-  // Public listing of approved shops ships in Phase 4. Returning an empty
-  // page keeps the OpenAPI contract stable for any callers that wired up
-  // the Phase 1 stub.
-  res.json({ shops: [], total: 0, page: 1, totalPages: 0 });
+/** Earth radius in km — same constant as `routes/listings.ts` so distance
+ * results between marketplace listings and shop locations are comparable. */
+function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
+// Mirrors ShopSummary in openapi.yaml plus optional discovery fields.
+interface PublicShopRow {
+  id: number;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  city: string | null;
+  status: "approved";
+  ownerId: number;
+  rating: number | null;
+  reviewCount: number;
+  productCount: number;
+  distance?: number | null;
+  ownerName: string | null;
+  ownerVerified: boolean;
+}
+
+interface OwnerStats {
+  ownerName: string;
+  ownerVerified: boolean;
+  rating: number | null;
+  reviewCount: number;
+}
+
+interface ShopMeta {
+  productCount: number;
+  owner: OwnerStats;
+}
+
+// Batched per-shop hydration (active product count + owner stats). Shop
+// rating reuses the owner's seller rating until per-shop reviews land.
+async function loadShopMeta(shops: Shop[]): Promise<Map<number, ShopMeta>> {
+  const meta = new Map<number, ShopMeta>();
+  if (shops.length === 0) return meta;
+
+  const shopIds = shops.map((s) => s.id);
+  const ownerIds = [...new Set(shops.map((s) => s.ownerId))];
+
+  // Active product counts per shop. We deliberately scope this to
+  // `status = 'active'` so the public count matches what buyers will
+  // actually see in the catalog grid.
+  const productCounts = await db
+    .select({
+      shopId: shopProductsTable.shopId,
+      total: count(),
+    })
+    .from(shopProductsTable)
+    .where(
+      and(
+        inArray(shopProductsTable.shopId, shopIds),
+        eq(shopProductsTable.status, "active"),
+      ),
+    )
+    .groupBy(shopProductsTable.shopId);
+  const productCountMap = new Map(
+    productCounts.map((row) => [row.shopId, Number(row.total)]),
+  );
+
+  // Owner profile + rating in a single query. Phase 4 reuses the seller
+  // rating; per-shop reviews land in a later phase (TODO).
+  const owners = await db
+    .select({
+      id: usersTable.id,
+      name: usersTable.name,
+      isVerified: usersTable.isVerified,
+      rating: usersTable.rating,
+    })
+    .from(usersTable)
+    .where(inArray(usersTable.id, ownerIds));
+
+  const reviewCounts = await db
+    .select({
+      sellerId: reviewsTable.sellerId,
+      total: count(),
+    })
+    .from(reviewsTable)
+    .where(inArray(reviewsTable.sellerId, ownerIds))
+    .groupBy(reviewsTable.sellerId);
+  const reviewCountMap = new Map(
+    reviewCounts.map((row) => [row.sellerId, Number(row.total)]),
+  );
+
+  const ownerMap = new Map<number, OwnerStats>(
+    owners.map((o) => [
+      o.id,
+      {
+        ownerName: o.name,
+        ownerVerified: !!o.isVerified,
+        rating: o.rating ?? null,
+        reviewCount: reviewCountMap.get(o.id) ?? 0,
+      },
+    ]),
+  );
+
+  for (const shop of shops) {
+    const owner =
+      ownerMap.get(shop.ownerId) ?? {
+        ownerName: "",
+        ownerVerified: false,
+        rating: null,
+        reviewCount: 0,
+      };
+    meta.set(shop.id, {
+      productCount: productCountMap.get(shop.id) ?? 0,
+      owner,
+    });
+  }
+  return meta;
+}
+
+function formatPublicShopRow(
+  shop: Shop,
+  meta: ShopMeta,
+  userLat?: number,
+  userLng?: number,
+): PublicShopRow {
+  let distance: number | null = null;
+  if (typeof userLat === "number" && typeof userLng === "number") {
+    const cityCoords = shop.city ? getCityCoordinates(shop.city) : null;
+    if (cityCoords) {
+      distance = haversineKm(userLat, userLng, cityCoords.lat, cityCoords.lng);
+    }
+  }
+  return {
+    id: shop.id,
+    name: shop.name,
+    slug: shop.slug,
+    logoUrl: shop.logoUrl,
+    bannerUrl: shop.bannerUrl,
+    city: shop.city,
+    status: "approved",
+    ownerId: shop.ownerId,
+    rating: meta.owner.rating,
+    reviewCount: meta.owner.reviewCount,
+    productCount: meta.productCount,
+    distance,
+    ownerName: meta.owner.ownerName,
+    ownerVerified: meta.owner.ownerVerified,
+  };
+}
+
+router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
+  try {
+    const featured = req.query.featured === "true";
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const sortRaw = typeof req.query.sort === "string" ? req.query.sort : "";
+    const allowedSorts = new Set(["recent", "rating", "distance"]);
+    const sort = allowedSorts.has(sortRaw) ? sortRaw : "recent";
+    const lat =
+      typeof req.query.lat === "string" ? Number(req.query.lat) : NaN;
+    const lng =
+      typeof req.query.lng === "string" ? Number(req.query.lng) : NaN;
+    const haveCoords = Number.isFinite(lat) && Number.isFinite(lng);
+
+    const pageNum = Math.max(parseInt((req.query.page as string) || "1", 10) || 1, 1);
+    const limitNum = Math.min(
+      Math.max(parseInt((req.query.limit as string) || "20", 10) || 20, 1),
+      50,
+    );
+
+    if (featured) {
+      const now = new Date();
+      const FEATURED_LIMIT = 6;
+      const boostRows = await db
+        .select({
+          shopId: shopBoostsTable.shopId,
+          startedAt: sql<Date>`MAX(${shopBoostsTable.startsAt})`.as("started_at"),
+        })
+        .from(shopBoostsTable)
+        .innerJoin(shopsTable, eq(shopsTable.id, shopBoostsTable.shopId))
+        .where(
+          and(
+            eq(shopsTable.status, "approved"),
+            lte(shopBoostsTable.startsAt, now),
+            gte(shopBoostsTable.endsAt, now),
+          ),
+        )
+        .groupBy(shopBoostsTable.shopId)
+        .orderBy(desc(sql`MAX(${shopBoostsTable.startsAt})`))
+        .limit(FEATURED_LIMIT);
+
+      if (boostRows.length === 0) {
+        res.json({ shops: [], total: 0, page: 1, totalPages: 0 });
+        return;
+      }
+
+      const featuredShops = await db
+        .select()
+        .from(shopsTable)
+        .where(inArray(shopsTable.id, boostRows.map((b) => b.shopId)));
+      const order = new Map(boostRows.map((b, idx) => [b.shopId, idx]));
+      featuredShops.sort(
+        (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+      );
+
+      const meta = await loadShopMeta(featuredShops);
+      const formatted = featuredShops.map((s) =>
+        formatPublicShopRow(
+          s,
+          meta.get(s.id) ?? {
+            productCount: 0,
+            owner: {
+              ownerName: "",
+              ownerVerified: false,
+              rating: null,
+              reviewCount: 0,
+            },
+          },
+          haveCoords ? lat : undefined,
+          haveCoords ? lng : undefined,
+        ),
+      );
+      res.json({
+        shops: formatted,
+        total: formatted.length,
+        page: 1,
+        totalPages: 1,
+      });
+      return;
+    }
+
+    // Standard listing.
+    const conditions = [eq(shopsTable.status, "approved" as const)];
+    if (q.length > 0) {
+      conditions.push(ilike(shopsTable.name, `%${q}%`));
+    }
+    const where = conditions.length === 1 ? conditions[0] : and(...conditions);
+
+    const [{ value: total }] = await db
+      .select({ value: count() })
+      .from(shopsTable)
+      .where(where);
+
+    // rating: SQL ORDER BY users.rating. distance: JS-sorted (no PostGIS).
+    let rows: Shop[];
+    const offset = (pageNum - 1) * limitNum;
+    if (sort === "rating") {
+      rows = await db
+        .select()
+        .from(shopsTable)
+        .leftJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
+        .where(where)
+        .orderBy(desc(usersTable.rating), desc(shopsTable.createdAt))
+        .limit(limitNum)
+        .offset(offset)
+        .then((joined) => joined.map((j) => j.shops));
+    } else if (sort === "distance" && haveCoords) {
+      // Sorted in JS (no PostGIS); soft cap until SQL-side distance ordering exists.
+      const DISTANCE_SORT_HARD_CAP = 5000;
+      const wide = await db
+        .select()
+        .from(shopsTable)
+        .where(where)
+        .orderBy(desc(shopsTable.createdAt))
+        .limit(DISTANCE_SORT_HARD_CAP);
+      const meta = await loadShopMeta(wide);
+      const withDistance = wide.map((s) => ({
+        shop: s,
+        row: formatPublicShopRow(
+          s,
+          meta.get(s.id) ?? {
+            productCount: 0,
+            owner: {
+              ownerName: "",
+              ownerVerified: false,
+              rating: null,
+              reviewCount: 0,
+            },
+          },
+          lat,
+          lng,
+        ),
+      }));
+      withDistance.sort((a, b) => {
+        const da = a.row.distance ?? Number.POSITIVE_INFINITY;
+        const db_ = b.row.distance ?? Number.POSITIVE_INFINITY;
+        if (da !== db_) return da - db_;
+        return b.shop.id - a.shop.id;
+      });
+      const sliced = withDistance.slice(offset, offset + limitNum);
+      res.json({
+        shops: sliced.map((s) => s.row),
+        total: Number(total),
+        page: pageNum,
+        totalPages: Math.max(1, Math.ceil(Number(total) / limitNum)),
+      });
+      return;
+    } else {
+      rows = await db
+        .select()
+        .from(shopsTable)
+        .where(where)
+        .orderBy(desc(shopsTable.createdAt))
+        .limit(limitNum)
+        .offset(offset);
+    }
+
+    const meta = await loadShopMeta(rows);
+    res.json({
+      shops: rows.map((s) =>
+        formatPublicShopRow(
+          s,
+          meta.get(s.id) ?? {
+            productCount: 0,
+            owner: {
+              ownerName: "",
+              ownerVerified: false,
+              rating: null,
+              reviewCount: 0,
+            },
+          },
+          haveCoords ? lat : undefined,
+          haveCoords ? lng : undefined,
+        ),
+      ),
+      total: Number(total),
+      page: pageNum,
+      totalPages: Math.max(1, Math.ceil(Number(total) / limitNum)),
+    });
+  } catch (err) {
+    console.error("getShops error:", err);
+    res.status(500).json({ error: "Failed to load shops" });
+  }
 });
 
 router.get("/shops/:id", optionalAuth, async (req: AuthRequest, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
     if (!Number.isFinite(id)) {
-      res.status(400).json({ error: "Invalid shop id" });
+      res.status(404).json({ error: "Shop not found" });
       return;
     }
-    const shop = await loadShopOr404(id, res);
-    if (!shop) return;
-    if (shop.status !== "approved") {
+    const [shop] = await db
+      .select()
+      .from(shopsTable)
+      .where(eq(shopsTable.id, id))
+      .limit(1);
+    if (!shop || shop.status !== "approved") {
       // Don't leak the existence of unapproved shops to the public.
       res.status(404).json({ error: "Shop not found" });
       return;
     }
-    res.json(formatShop(shop));
+
+    const [owner] = await db
+      .select({
+        id: usersTable.id,
+        name: usersTable.name,
+        isVerified: usersTable.isVerified,
+        profilePhoto: usersTable.profilePhoto,
+        rating: usersTable.rating,
+        memberSince: usersTable.createdAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, shop.ownerId))
+      .limit(1);
+    const [{ value: reviewCount }] = await db
+      .select({ value: count() })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.sellerId, shop.ownerId));
+    const [{ value: productCount }] = await db
+      .select({ value: count() })
+      .from(shopProductsTable)
+      .where(
+        and(
+          eq(shopProductsTable.shopId, shop.id),
+          eq(shopProductsTable.status, "active"),
+        ),
+      );
+
+    res.json({
+      id: shop.id,
+      ownerId: shop.ownerId,
+      name: shop.name,
+      slug: shop.slug,
+      bio: shop.bio,
+      logoUrl: shop.logoUrl,
+      bannerUrl: shop.bannerUrl,
+      city: shop.city,
+      status: "approved" as const,
+      approvedAt: shop.approvedAt ? shop.approvedAt.toISOString() : null,
+      memberSince: (owner?.memberSince ?? shop.createdAt).toISOString(),
+      ownerName: owner?.name ?? "",
+      ownerProfilePhoto: owner?.profilePhoto ?? null,
+      ownerVerified: !!owner?.isVerified,
+      rating: owner?.rating ?? null,
+      reviewCount: Number(reviewCount),
+      productCount: Number(productCount),
+    });
   } catch (err) {
     console.error("getShopById error:", err);
     res.status(500).json({ error: "Failed to load shop" });
   }
 });
+
+// GET /api/shops/:id/products — public storefront catalog (active products only).
+router.get(
+  "/shops/:id/products",
+  optionalAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(404).json({ error: "Shop not found" });
+        return;
+      }
+      const [shop] = await db
+        .select()
+        .from(shopsTable)
+        .where(eq(shopsTable.id, id))
+        .limit(1);
+      if (!shop || shop.status !== "approved") {
+        res.status(404).json({ error: "Shop not found" });
+        return;
+      }
+
+      const pageNum = Math.max(parseInt((req.query.page as string) || "1", 10) || 1, 1);
+      const limitNum = Math.min(
+        Math.max(parseInt((req.query.limit as string) || "20", 10) || 20, 1),
+        50,
+      );
+      const offset = (pageNum - 1) * limitNum;
+
+      const where = and(
+        eq(shopProductsTable.shopId, shop.id),
+        eq(shopProductsTable.status, "active"),
+      );
+
+      const [{ value: total }] = await db
+        .select({ value: count() })
+        .from(shopProductsTable)
+        .where(where);
+
+      const rows = await db
+        .select()
+        .from(shopProductsTable)
+        .where(where)
+        .orderBy(desc(shopProductsTable.updatedAt), asc(shopProductsTable.id))
+        .limit(limitNum)
+        .offset(offset);
+
+      res.json({
+        products: rows.map(formatPublicShopProduct),
+        total: Number(total),
+        page: pageNum,
+        totalPages: Math.max(1, Math.ceil(Number(total) / limitNum)),
+      });
+    } catch (err) {
+      console.error("getShopProducts error:", err);
+      res.status(500).json({ error: "Failed to load shop products" });
+    }
+  },
+);
+
+function formatPublicShopProduct(p: ShopProduct) {
+  return {
+    id: p.id,
+    shopId: p.shopId,
+    title: p.title,
+    description: p.description,
+    price: p.price,
+    categoryId: p.categoryId,
+    condition: p.condition,
+    city: p.city,
+    lat: p.lat,
+    lng: p.lng,
+    images: p.images ?? [],
+    priceType: p.priceType,
+    contactPhone: p.contactPhone,
+    status: p.status,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+  };
+}
 
 // ─── Admin endpoints ─────────────────────────────────────────────────────────
 

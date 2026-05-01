@@ -8,7 +8,13 @@
 import type { ShopSummaryStatus } from "./shopSummaryStatus";
 
 /**
- * Lightweight shop projection used in lists, cards, and product responses.
+ * Lightweight shop projection used in lists, cards, and product
+responses. The optional `rating`, `reviewCount`, `productCount`,
+`distance`, `ownerName`, and `ownerVerified` fields are populated by
+the public list endpoint (`GET /shops`) and the embedded shop on a
+public shop-product detail (`GET /shop-products/{id}`); other usages
+may leave them unset.
+
  */
 export interface ShopSummary {
   id: number;
@@ -18,4 +24,19 @@ export interface ShopSummary {
   bannerUrl?: string | null;
   city?: string | null;
   status: ShopSummaryStatus;
+  /** Marketplace user id of the shop's owner. Always present on responses
+from the public list endpoint and on the embedded `shop` returned by
+`GET /shop-products/{id}`; older internal callers may omit it.
+ */
+  ownerId?: number;
+  /** Owner's seller rating (Phase 4 reuse — per-shop reviews ship later). */
+  rating?: number | null;
+  /** Total reviews of the shop owner across the marketplace. */
+  reviewCount?: number;
+  /** Number of `active` products currently listed in the shop. */
+  productCount?: number;
+  /** Distance in km from the supplied lat/lng, when provided. */
+  distance?: number | null;
+  ownerName?: string | null;
+  ownerVerified?: boolean;
 }

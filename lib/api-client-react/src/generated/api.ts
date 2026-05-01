@@ -43,6 +43,8 @@ import type {
   GetMyShopProductsParams,
   GetNotificationPermissionStatsParams,
   GetNotificationPreferencesParams,
+  GetPromotedShopProductsParams,
+  GetShopProductsParams,
   GetShopsParams,
   HealthStatus,
   ImageUploadResponse,
@@ -63,6 +65,7 @@ import type {
   PaginatedListings,
   PaginatedShopProducts,
   PaginatedShops,
+  PromotedProductsResponse,
   PublicUser,
   RecordNotificationPermissionEventRequest,
   RegisterPushTokenRequest,
@@ -77,7 +80,9 @@ import type {
   SendMessageRequest,
   SendVideoMessageBody,
   Shop,
+  ShopDetail,
   ShopProduct,
+  ShopProductDetail,
   SuccessResponse,
   UnreadCountResponse,
   UnregisterPushTokenRequest,
@@ -6262,8 +6267,17 @@ export const useCreateReport = <
 };
 
 /**
- * Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
- * @summary List shops
+ * Public, paginated listing of shops in `approved` status. Suspended,
+pending, and rejected shops are never returned. Each row includes the
+owner-derived rating + review count, an active product count, and an
+optional distance when `lat`/`lng` are supplied.
+
+Supports filtering by free-text shop name (`q`), promoted/featured
+recency (`featured=true`, capped at 6 most-recently-boosted shops),
+and three sort modes: `recent` (default), `rating`, and `distance`
+(requires `lat` + `lng`, otherwise falls back to `recent`).
+
+ * @summary List public (approved) shops
  */
 export const getGetShopsUrl = (params?: GetShopsParams) => {
   const normalizedParams = new URLSearchParams();
@@ -6389,7 +6403,7 @@ export function useGetShops<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary List shops
+ * @summary List public (approved) shops
  */
 
 export function useGetShops<
@@ -7166,8 +7180,17 @@ export const useAdminSuspendShop = <
 };
 
 /**
- * Phase 1 stub — always returns 501 until shop pages ship in a later phase.
- * @summary Get a shop by ID
+ * Public read of a single shop. Only `approved` shops are visible — any
+other status returns `404` to avoid leaking the existence of pending,
+rejected, or suspended shops to anonymous callers.
+
+The response is a `ShopDetail`: the shop row plus owner display chrome
+(name, profile photo, verified flag), the seller-rating projection
+(rating + review count drawn from the owner's user record), the
+active product count, and a `memberSince` timestamp suitable for the
+public shop header.
+
+ * @summary Get a public shop by ID
  */
 export const getGetShopByIdUrl = (id: number) => {
   return `/api/shops/${id}`;
@@ -7176,8 +7199,8 @@ export const getGetShopByIdUrl = (id: number) => {
 export const getShopById = async (
   id: number,
   options?: RequestInit,
-): Promise<Shop> => {
-  return customFetch<Shop>(getGetShopByIdUrl(id), {
+): Promise<ShopDetail> => {
+  return customFetch<ShopDetail>(getGetShopByIdUrl(id), {
     ...options,
     method: "GET",
   });
@@ -7286,7 +7309,7 @@ export function useGetShopById<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Get a shop by ID
+ * @summary Get a public shop by ID
  */
 
 export function useGetShopById<
@@ -7305,6 +7328,204 @@ export function useGetShopById<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetShopByIdQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns the `active` products belonging to an `approved` shop. Used by
+the public shop detail screen. Drafts, paused, and sold-out products
+are excluded; non-approved shops respond with `404` to match
+`GET /shops/{id}`.
+
+ * @summary List the public catalog of a shop
+ */
+export const getGetShopProductsUrl = (
+  id: number,
+  params?: GetShopProductsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shops/${id}/products?${stringifiedParams}`
+    : `/api/shops/${id}/products`;
+};
+
+export const getShopProducts = async (
+  id: number,
+  params?: GetShopProductsParams,
+  options?: RequestInit,
+): Promise<PaginatedShopProducts> => {
+  return customFetch<PaginatedShopProducts>(getGetShopProductsUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetShopProductsQueryKey = (
+  id: number,
+  params?: GetShopProductsParams,
+) => {
+  return [`/api/shops/${id}/products`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetShopProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetShopProductsQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopProducts>>> = ({
+    signal,
+  }) => getShopProducts(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShopProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShopProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShopProducts>>
+>;
+export type GetShopProductsQueryError = ErrorType<ErrorResponse>;
+
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params: undefined | GetShopProductsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List the public catalog of a shop
+ */
+
+export function useGetShopProducts<
+  TData = Awaited<ReturnType<typeof getShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  params?: GetShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShopProductsQueryOptions(id, params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -7698,17 +7919,211 @@ export const useUploadShopProductImage = <
 };
 
 /**
- * Owner-scoped: only the caller's own products are returned. Public/anonymous
-access to shop products is not part of Phase 3 — it ships in Phase 4 along
-with shop pages.
+ * Public listing of products that currently have an active
+`shop_product_boosts` row (now is between `startsAt` and `endsAt`).
+Filtered to `active` products on `approved` shops; ordered by most
+recently boosted first.
 
-Authorization is intentionally laundered through the `404` response:
-if the product does not exist OR is owned by a different user, the
-server returns `404 Product not found` so callers cannot probe for
-the existence of other shops' products. The only `403` on this path
-is when the caller's own shop is no longer in `approved` status.
+ * @summary List currently-promoted shop products
+ */
+export const getGetPromotedShopProductsUrl = (
+  params?: GetPromotedShopProductsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
 
- * @summary Get one of the caller's shop products by ID
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shop-products/promoted?${stringifiedParams}`
+    : `/api/shop-products/promoted`;
+};
+
+export const getPromotedShopProducts = async (
+  params?: GetPromotedShopProductsParams,
+  options?: RequestInit,
+): Promise<PromotedProductsResponse> => {
+  return customFetch<PromotedProductsResponse>(
+    getGetPromotedShopProductsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetPromotedShopProductsQueryKey = (
+  params?: GetPromotedShopProductsParams,
+) => {
+  return [`/api/shop-products/promoted`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPromotedShopProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPromotedShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPromotedShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPromotedShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPromotedShopProductsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPromotedShopProducts>>
+  > = ({ signal }) =>
+    getPromotedShopProducts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPromotedShopProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPromotedShopProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPromotedShopProducts>>
+>;
+export type GetPromotedShopProductsQueryError = ErrorType<unknown>;
+
+export function useGetPromotedShopProducts<
+  TData = Awaited<ReturnType<typeof getPromotedShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetPromotedShopProductsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPromotedShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotedShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotedShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPromotedShopProducts<
+  TData = Awaited<ReturnType<typeof getPromotedShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPromotedShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPromotedShopProducts>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotedShopProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotedShopProducts>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetPromotedShopProducts<
+  TData = Awaited<ReturnType<typeof getPromotedShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPromotedShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPromotedShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List currently-promoted shop products
+ */
+
+export function useGetPromotedShopProducts<
+  TData = Awaited<ReturnType<typeof getPromotedShopProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPromotedShopProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPromotedShopProducts>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetPromotedShopProductsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Public/anonymous access works for products in `active` status on
+shops in `approved` status. The response embeds a `ShopSummary` so
+the public detail screen can render the parent shop's chrome
+without a second round trip.
+
+When the caller is authenticated AND owns the product's parent shop,
+they additionally see their own products in any status (draft,
+paused, sold_out) — this lets the owner-side preview reuse the same
+endpoint as the public detail screen.
+
+For everyone else, products that don't exist OR are owned by a
+different user OR live on a non-approved shop OR are not currently
+`active` all collapse to `404 Product not found` so the endpoint
+cannot be used to enumerate hidden products.
+
+ * @summary Get a shop product by ID
  */
 export const getGetShopProductByIdUrl = (id: number) => {
   return `/api/shop-products/${id}`;
@@ -7717,8 +8132,8 @@ export const getGetShopProductByIdUrl = (id: number) => {
 export const getShopProductById = async (
   id: number,
   options?: RequestInit,
-): Promise<ShopProduct> => {
-  return customFetch<ShopProduct>(getGetShopProductByIdUrl(id), {
+): Promise<ShopProductDetail> => {
+  return customFetch<ShopProductDetail>(getGetShopProductByIdUrl(id), {
     ...options,
     method: "GET",
   });
@@ -7843,7 +8258,7 @@ export function useGetShopProductById<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Get one of the caller's shop products by ID
+ * @summary Get a shop product by ID
  */
 
 export function useGetShopProductById<

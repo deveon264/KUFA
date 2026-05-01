@@ -84,6 +84,9 @@ function RootLayoutNav() {
       <Stack.Screen name="post" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="seller/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="shop" options={{ headerShown: false }} />
+      <Stack.Screen name="shops/index" options={{ headerShown: false }} />
+      <Stack.Screen name="shops/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="shop-products/[id]" options={{ headerShown: false }} />
     </Stack>
   );
 }

@@ -4,14 +4,31 @@ import { db } from "@workspace/db";
 import {
   shopsTable,
   shopProductsTable,
+  shopProductBoostsTable,
   categoriesTable,
+  usersTable,
+  reviewsTable,
   type Shop,
   type ShopProduct,
 } from "@workspace/db/schema";
 import { SHOP_PRODUCT_STATUSES } from "@workspace/db/schema";
 import type { ShopProductStatus } from "@workspace/db/schema";
-import { and, count, desc, eq, ilike } from "drizzle-orm";
-import { authMiddleware, type AuthRequest } from "../middlewares/auth";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lte,
+  sql,
+} from "drizzle-orm";
+import {
+  authMiddleware,
+  optionalAuth,
+  type AuthRequest,
+} from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
@@ -551,28 +568,236 @@ router.post(
   },
 );
 
-/**
- * GET /api/shop-products/:id
- * Owner-only fetch. We deliberately 404 on a non-owner so we don't leak the
- * existence of someone else's draft.
- */
-router.get("/shop-products/:id", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const id = parseInt(req.params.id as string, 10);
-    if (!Number.isFinite(id)) {
-      res.status(400).json({ error: "Invalid product id" });
-      return;
+// GET /api/shop-products/promoted — public, currently boosted products only.
+// Must be defined before the `:id` route to avoid Express matching "promoted" as :id.
+router.get(
+  "/shop-products/promoted",
+  optionalAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const requested = parseInt((req.query.limit as string) || "10", 10);
+      const limit = Math.min(
+        Math.max(Number.isFinite(requested) && requested > 0 ? requested : 10, 1),
+        20,
+      );
+
+      const now = new Date();
+      // Aggregate boosts per product so a product with overlapping boost
+      // rows only appears once. Order by the most recent `startsAt`.
+      const boostRows = await db
+        .select({
+          productId: shopProductBoostsTable.shopProductId,
+          startedAt:
+            sql<Date>`MAX(${shopProductBoostsTable.startsAt})`.as("started_at"),
+          endedAt:
+            sql<Date>`MAX(${shopProductBoostsTable.endsAt})`.as("ended_at"),
+        })
+        .from(shopProductBoostsTable)
+        .innerJoin(
+          shopProductsTable,
+          eq(shopProductsTable.id, shopProductBoostsTable.shopProductId),
+        )
+        .innerJoin(shopsTable, eq(shopsTable.id, shopProductsTable.shopId))
+        .where(
+          and(
+            eq(shopsTable.status, "approved"),
+            eq(shopProductsTable.status, "active"),
+            lte(shopProductBoostsTable.startsAt, now),
+            gte(shopProductBoostsTable.endsAt, now),
+          ),
+        )
+        .groupBy(shopProductBoostsTable.shopProductId)
+        .orderBy(desc(sql`MAX(${shopProductBoostsTable.startsAt})`))
+        .limit(limit);
+
+      if (boostRows.length === 0) {
+        res.json({ products: [] });
+        return;
+      }
+
+      const ids = boostRows.map((b) => b.productId);
+      const products = await db
+        .select()
+        .from(shopProductsTable)
+        .where(inArray(shopProductsTable.id, ids));
+      const order = new Map(boostRows.map((b, idx) => [b.productId, idx]));
+      products.sort(
+        (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+      );
+
+      // Hydrate parent shops once, keyed by id, so we can embed a shop
+      // summary on every promoted card without N+1 round trips.
+      const shopIds = [...new Set(products.map((p) => p.shopId))];
+      const shops = await db
+        .select()
+        .from(shopsTable)
+        .where(inArray(shopsTable.id, shopIds));
+      const shopMap = new Map(shops.map((s) => [s.id, s]));
+      const owners = await db
+        .select({
+          id: usersTable.id,
+          name: usersTable.name,
+          isVerified: usersTable.isVerified,
+          rating: usersTable.rating,
+        })
+        .from(usersTable)
+        .where(inArray(usersTable.id, [...new Set(shops.map((s) => s.ownerId))]));
+      const ownerMap = new Map(owners.map((o) => [o.id, o]));
+      const reviewCounts = await db
+        .select({ sellerId: reviewsTable.sellerId, total: count() })
+        .from(reviewsTable)
+        .where(inArray(reviewsTable.sellerId, owners.map((o) => o.id)))
+        .groupBy(reviewsTable.sellerId);
+      const reviewCountMap = new Map(
+        reviewCounts.map((r) => [r.sellerId, Number(r.total)]),
+      );
+
+      const formatted = products
+        .map((p) => {
+          const shop = shopMap.get(p.shopId);
+          if (!shop) return null;
+          const owner = ownerMap.get(shop.ownerId);
+          const window_ = boostRows.find((b) => b.productId === p.id)!;
+          return {
+            id: p.id,
+            shopId: p.shopId,
+            title: p.title,
+            price: p.price,
+            priceType: p.priceType,
+            city: p.city,
+            images: p.images ?? [],
+            categoryId: p.categoryId,
+            boostStartsAt: new Date(window_.startedAt).toISOString(),
+            boostEndsAt: new Date(window_.endedAt).toISOString(),
+            shop: {
+              id: shop.id,
+              name: shop.name,
+              slug: shop.slug,
+              logoUrl: shop.logoUrl,
+              bannerUrl: shop.bannerUrl,
+              city: shop.city,
+              status: shop.status,
+              ownerId: shop.ownerId,
+              rating: owner?.rating ?? null,
+              reviewCount: reviewCountMap.get(shop.ownerId) ?? 0,
+              productCount: 0,
+              ownerName: owner?.name ?? null,
+              ownerVerified: !!owner?.isVerified,
+            },
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      res.json({ products: formatted });
+    } catch (err) {
+      console.error("getPromotedShopProducts error:", err);
+      res.status(500).json({ error: "Failed to load promoted products" });
     }
+  },
+);
 
-    const loaded = await loadOwnerProductWithApprovedShop(id, req.userId!, res);
-    if (!loaded) return;
+// GET /api/shop-products/:id — public for active products on approved shops;
+// owner can also see their own non-active rows. All other cases 404.
+router.get(
+  "/shop-products/:id",
+  optionalAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(404).json({ error: "Product not found" });
+        return;
+      }
 
-    res.json(formatShopProduct(loaded.product));
-  } catch (err) {
-    console.error("getShopProductById error:", err);
-    res.status(500).json({ error: "Failed to load product" });
-  }
-});
+      const [product] = await db
+        .select()
+        .from(shopProductsTable)
+        .where(eq(shopProductsTable.id, id))
+        .limit(1);
+      if (!product) {
+        res.status(404).json({ error: "Product not found" });
+        return;
+      }
+      const [shop] = await db
+        .select()
+        .from(shopsTable)
+        .where(eq(shopsTable.id, product.shopId))
+        .limit(1);
+      if (!shop) {
+        res.status(404).json({ error: "Product not found" });
+        return;
+      }
+
+      const isOwner =
+        typeof req.userId === "number" && shop.ownerId === req.userId;
+
+      if (isOwner) {
+        // Mirror the previous owner-side semantics: non-approved shops still
+        // 403 so the owner UX matches the rest of the management surface.
+        if (shop.status !== "approved") {
+          res.status(403).json({
+            error: "Shop is not approved — you can't manage products yet",
+          });
+          return;
+        }
+      } else {
+        // Public viewer rules: only show active products on approved shops.
+        if (shop.status !== "approved" || product.status !== "active") {
+          res.status(404).json({ error: "Product not found" });
+          return;
+        }
+      }
+
+      // Hydrate the embedded shop summary with owner-derived rating + review
+      // count so the public detail screen can render the parent shop chrome.
+      const [owner] = await db
+        .select({
+          id: usersTable.id,
+          name: usersTable.name,
+          isVerified: usersTable.isVerified,
+          rating: usersTable.rating,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, shop.ownerId))
+        .limit(1);
+      const [{ value: reviewCount }] = await db
+        .select({ value: count() })
+        .from(reviewsTable)
+        .where(eq(reviewsTable.sellerId, shop.ownerId));
+      const [{ value: productCount }] = await db
+        .select({ value: count() })
+        .from(shopProductsTable)
+        .where(
+          and(
+            eq(shopProductsTable.shopId, shop.id),
+            eq(shopProductsTable.status, "active"),
+          ),
+        );
+
+      res.json({
+        ...formatShopProduct(product),
+        shop: {
+          id: shop.id,
+          name: shop.name,
+          slug: shop.slug,
+          logoUrl: shop.logoUrl,
+          bannerUrl: shop.bannerUrl,
+          city: shop.city,
+          status: shop.status,
+          ownerId: shop.ownerId,
+          rating: owner?.rating ?? null,
+          reviewCount: Number(reviewCount),
+          productCount: Number(productCount),
+          ownerName: owner?.name ?? null,
+          ownerVerified: !!owner?.isVerified,
+        },
+      });
+    } catch (err) {
+      console.error("getShopProductById error:", err);
+      res.status(500).json({ error: "Failed to load product" });
+    }
+  },
+);
 
 /**
  * PATCH /api/shop-products/:id

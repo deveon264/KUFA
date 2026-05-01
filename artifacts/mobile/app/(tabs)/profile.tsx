@@ -266,6 +266,15 @@ export default function ProfileScreen() {
           )}
         </Pressable>
 
+        {/* Public shop discovery — opens the All Shops directory. */}
+        <Pressable style={styles.menuItem} onPress={() => router.push("/shops")}>
+          <View style={styles.menuLeft}>
+            <Feather name="grid" size={20} color={colors.accent} />
+            <Text style={styles.menuText}>Browse All Shops</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={colors.textMuted} />
+        </Pressable>
+
         {/* My Listings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/my-listings")}>
           <View style={styles.menuLeft}>

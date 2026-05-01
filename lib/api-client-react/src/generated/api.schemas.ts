@@ -671,7 +671,13 @@ export const ShopSummaryStatus = {
 } as const;
 
 /**
- * Lightweight shop projection used in lists, cards, and product responses.
+ * Lightweight shop projection used in lists, cards, and product
+responses. The optional `rating`, `reviewCount`, `productCount`,
+`distance`, `ownerName`, and `ownerVerified` fields are populated by
+the public list endpoint (`GET /shops`) and the embedded shop on a
+public shop-product detail (`GET /shop-products/{id}`); other usages
+may leave them unset.
+
  */
 export interface ShopSummary {
   id: number;
@@ -681,6 +687,132 @@ export interface ShopSummary {
   bannerUrl?: string | null;
   city?: string | null;
   status: ShopSummaryStatus;
+  /** Marketplace user id of the shop's owner. Always present on responses
+from the public list endpoint and on the embedded `shop` returned by
+`GET /shop-products/{id}`; older internal callers may omit it.
+ */
+  ownerId?: number;
+  /** Owner's seller rating (Phase 4 reuse — per-shop reviews ship later). */
+  rating?: number | null;
+  /** Total reviews of the shop owner across the marketplace. */
+  reviewCount?: number;
+  /** Number of `active` products currently listed in the shop. */
+  productCount?: number;
+  /** Distance in km from the supplied lat/lng, when provided. */
+  distance?: number | null;
+  ownerName?: string | null;
+  ownerVerified?: boolean;
+}
+
+/**
+ * Always `approved` — non-approved shops 404 from this endpoint.
+ */
+export type ShopDetailStatus =
+  (typeof ShopDetailStatus)[keyof typeof ShopDetailStatus];
+
+export const ShopDetailStatus = {
+  approved: "approved",
+} as const;
+
+/**
+ * Public projection of a single approved shop, returned by
+`GET /shops/{id}`. Carries the editable `Shop` fields (so the
+storefront can render bio, logo, banner, etc.) plus the seller
+rating and counts the public detail screen needs.
+
+ */
+export interface ShopDetail {
+  id: number;
+  ownerId: number;
+  name: string;
+  slug: string;
+  bio?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  city?: string | null;
+  /** Always `approved` — non-approved shops 404 from this endpoint. */
+  status: ShopDetailStatus;
+  approvedAt?: string | null;
+  /** When the shop's owner joined the marketplace. */
+  memberSince: string;
+  ownerName: string;
+  ownerProfilePhoto?: string | null;
+  ownerVerified: boolean;
+  rating?: number | null;
+  reviewCount: number;
+  productCount: number;
+}
+
+export type ShopProductDetailCondition =
+  | (typeof ShopProductDetailCondition)[keyof typeof ShopProductDetailCondition]
+  | null;
+
+export const ShopProductDetailCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+} as const;
+
+export type ShopProductDetailStatus =
+  (typeof ShopProductDetailStatus)[keyof typeof ShopProductDetailStatus];
+
+export const ShopProductDetailStatus = {
+  draft: "draft",
+  active: "active",
+  paused: "paused",
+  sold_out: "sold_out",
+} as const;
+
+/**
+ * Public detail of one shop product. Mirrors `ShopProduct` and adds the
+embedded `shop` summary so the mobile detail screen can render the
+parent shop chrome without a second round trip.
+
+ */
+export interface ShopProductDetail {
+  id: number;
+  shopId: number;
+  title: string;
+  description: string;
+  price: number;
+  categoryId: number;
+  categoryName?: string | null;
+  condition?: ShopProductDetailCondition;
+  city: string;
+  lat?: number | null;
+  lng?: number | null;
+  images: string[];
+  priceType?: string | null;
+  contactPhone: string;
+  status: ShopProductDetailStatus;
+  createdAt: string;
+  updatedAt: string;
+  shop: ShopSummary;
+}
+
+/**
+ * Single entry in the promoted-products carousel: a shop product with
+its boost window and parent shop summary attached.
+
+ */
+export interface PromotedShopProduct {
+  id: number;
+  shopId: number;
+  title: string;
+  price: number;
+  priceType?: string | null;
+  city: string;
+  images: string[];
+  categoryId: number;
+  boostStartsAt: string;
+  boostEndsAt: string;
+  shop: ShopSummary;
+}
+
+export interface PromotedProductsResponse {
+  products: PromotedShopProduct[];
 }
 
 /**
@@ -1009,9 +1141,38 @@ export type GetNotificationPermissionStatsParams = {
 };
 
 export type GetShopsParams = {
+  /**
+ * When `true`, return only shops that currently have an active
+`shop_boosts` row (now between startsAt and endsAt), ordered by
+most-recently-boosted first, capped at 6 entries. Pagination is
+ignored for this mode.
+
+ */
+  featured?: boolean;
+  /**
+   * Case-insensitive substring match against the shop name.
+   */
+  q?: string;
+  sort?: GetShopsSort;
+  /**
+   * Required for `sort=distance`; ignored otherwise.
+   */
+  lat?: number;
+  /**
+   * Required for `sort=distance`; ignored otherwise.
+   */
+  lng?: number;
   page?: number;
   limit?: number;
 };
+
+export type GetShopsSort = (typeof GetShopsSort)[keyof typeof GetShopsSort];
+
+export const GetShopsSort = {
+  recent: "recent",
+  rating: "rating",
+  distance: "distance",
+} as const;
 
 export type AdminListShopsParams = {
   status?: AdminListShopsStatus;
@@ -1028,6 +1189,11 @@ export const AdminListShopsStatus = {
   rejected: "rejected",
   suspended: "suspended",
 } as const;
+
+export type GetShopProductsParams = {
+  page?: number;
+  limit?: number;
+};
 
 export type GetMyShopProductsParams = {
   /**
@@ -1055,3 +1221,10 @@ export const GetMyShopProductsStatus = {
   paused: "paused",
   sold_out: "sold_out",
 } as const;
+
+export type GetPromotedShopProductsParams = {
+  /**
+   * Max number of products to return. Defaults to 10, capped at 20.
+   */
+  limit?: number;
+};

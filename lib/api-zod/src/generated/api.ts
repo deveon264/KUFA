@@ -1131,13 +1131,44 @@ export const CreateReportBody = zod.object({
 });
 
 /**
- * Phase 1 stub — returns an empty page. Real listing/filtering ships in a later phase.
- * @summary List shops
+ * Public, paginated listing of shops in `approved` status. Suspended,
+pending, and rejected shops are never returned. Each row includes the
+owner-derived rating + review count, an active product count, and an
+optional distance when `lat`/`lng` are supplied.
+
+Supports filtering by free-text shop name (`q`), promoted/featured
+recency (`featured=true`, capped at 6 most-recently-boosted shops),
+and three sort modes: `recent` (default), `rating`, and `distance`
+(requires `lat` + `lng`, otherwise falls back to `recent`).
+
+ * @summary List public (approved) shops
  */
+export const getShopsQuerySortDefault = `recent`;
 export const getShopsQueryPageDefault = 1;
 export const getShopsQueryLimitDefault = 20;
 
 export const GetShopsQueryParams = zod.object({
+  featured: zod.coerce
+    .boolean()
+    .optional()
+    .describe(
+      "When `true`, return only shops that currently have an active\n`shop_boosts` row (now between startsAt and endsAt), ordered by\nmost-recently-boosted first, capped at 6 entries. Pagination is\nignored for this mode.\n",
+    ),
+  q: zod.coerce
+    .string()
+    .optional()
+    .describe("Case-insensitive substring match against the shop name."),
+  sort: zod
+    .enum(["recent", "rating", "distance"])
+    .default(getShopsQuerySortDefault),
+  lat: zod.coerce
+    .number()
+    .optional()
+    .describe("Required for `sort=distance`; ignored otherwise."),
+  lng: zod.coerce
+    .number()
+    .optional()
+    .describe("Required for `sort=distance`; ignored otherwise."),
   page: zod.coerce.number().default(getShopsQueryPageDefault),
   limit: zod.coerce.number().default(getShopsQueryLimitDefault),
 });
@@ -1153,9 +1184,39 @@ export const GetShopsResponse = zod.object({
         bannerUrl: zod.string().nullish(),
         city: zod.string().nullish(),
         status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+        ownerId: zod
+          .number()
+          .optional()
+          .describe(
+            "Marketplace user id of the shop's owner. Always present on responses\nfrom the public list endpoint and on the embedded `shop` returned by\n`GET \/shop-products\/{id}`; older internal callers may omit it.\n",
+          ),
+        rating: zod
+          .number()
+          .nullish()
+          .describe(
+            "Owner's seller rating (Phase 4 reuse — per-shop reviews ship later).",
+          ),
+        reviewCount: zod
+          .number()
+          .optional()
+          .describe("Total reviews of the shop owner across the marketplace."),
+        productCount: zod
+          .number()
+          .optional()
+          .describe(
+            "Number of `active` products currently listed in the shop.",
+          ),
+        distance: zod
+          .number()
+          .nullish()
+          .describe(
+            "Distance in km from the supplied lat\/lng, when provided.",
+          ),
+        ownerName: zod.string().nullish(),
+        ownerVerified: zod.boolean().optional(),
       })
       .describe(
-        "Lightweight shop projection used in lists, cards, and product responses.",
+        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
       ),
   ),
   total: zod.number(),
@@ -1438,36 +1499,96 @@ export const AdminSuspendShopResponse = zod.object({
 });
 
 /**
- * Phase 1 stub — always returns 501 until shop pages ship in a later phase.
- * @summary Get a shop by ID
+ * Public read of a single shop. Only `approved` shops are visible — any
+other status returns `404` to avoid leaking the existence of pending,
+rejected, or suspended shops to anonymous callers.
+
+The response is a `ShopDetail`: the shop row plus owner display chrome
+(name, profile photo, verified flag), the seller-rating projection
+(rating + review count drawn from the owner's user record), the
+active product count, and a `memberSince` timestamp suitable for the
+public shop header.
+
+ * @summary Get a public shop by ID
  */
 export const GetShopByIdParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const GetShopByIdResponse = zod.object({
-  id: zod.number(),
-  ownerId: zod.number(),
-  name: zod.string(),
-  slug: zod.string(),
-  bio: zod.string().nullish(),
-  logoUrl: zod.string().nullish(),
-  bannerUrl: zod.string().nullish(),
-  city: zod.string().nullish(),
-  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
-  rejectionReason: zod.string().nullish(),
-  subscriptionStatus: zod.enum([
-    "none",
-    "launch_free",
-    "active",
-    "past_due",
-    "expired",
-  ]),
-  subscriptionStartsAt: zod.date().nullish(),
-  subscriptionEndsAt: zod.date().nullish(),
-  approvedAt: zod.date().nullish(),
-  createdAt: zod.date(),
-  updatedAt: zod.date(),
+export const GetShopByIdResponse = zod
+  .object({
+    id: zod.number(),
+    ownerId: zod.number(),
+    name: zod.string(),
+    slug: zod.string(),
+    bio: zod.string().nullish(),
+    logoUrl: zod.string().nullish(),
+    bannerUrl: zod.string().nullish(),
+    city: zod.string().nullish(),
+    status: zod
+      .enum(["approved"])
+      .describe(
+        "Always `approved` — non-approved shops 404 from this endpoint.",
+      ),
+    approvedAt: zod.date().nullish(),
+    memberSince: zod
+      .date()
+      .describe("When the shop's owner joined the marketplace."),
+    ownerName: zod.string(),
+    ownerProfilePhoto: zod.string().nullish(),
+    ownerVerified: zod.boolean(),
+    rating: zod.number().nullish(),
+    reviewCount: zod.number(),
+    productCount: zod.number(),
+  })
+  .describe(
+    "Public projection of a single approved shop, returned by\n`GET \/shops\/{id}`. Carries the editable `Shop` fields (so the\nstorefront can render bio, logo, banner, etc.) plus the seller\nrating and counts the public detail screen needs.\n",
+  );
+
+/**
+ * Returns the `active` products belonging to an `approved` shop. Used by
+the public shop detail screen. Drafts, paused, and sold-out products
+are excluded; non-approved shops respond with `404` to match
+`GET /shops/{id}`.
+
+ * @summary List the public catalog of a shop
+ */
+export const GetShopProductsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const getShopProductsQueryPageDefault = 1;
+export const getShopProductsQueryLimitDefault = 20;
+
+export const GetShopProductsQueryParams = zod.object({
+  page: zod.coerce.number().default(getShopProductsQueryPageDefault),
+  limit: zod.coerce.number().default(getShopProductsQueryLimitDefault),
+});
+
+export const GetShopProductsResponse = zod.object({
+  products: zod.array(
+    zod.object({
+      id: zod.number(),
+      shopId: zod.number(),
+      title: zod.string(),
+      description: zod.string(),
+      price: zod.number(),
+      categoryId: zod.number(),
+      condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+      city: zod.string(),
+      lat: zod.number().nullish(),
+      lng: zod.number().nullish(),
+      images: zod.array(zod.string()),
+      priceType: zod.string().nullish(),
+      contactPhone: zod.string(),
+      status: zod.enum(["draft", "active", "paused", "sold_out"]),
+      createdAt: zod.date(),
+      updatedAt: zod.date(),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  totalPages: zod.number(),
 });
 
 /**
@@ -1571,40 +1692,178 @@ export const UploadShopProductImageResponse = zod.object({
 });
 
 /**
- * Owner-scoped: only the caller's own products are returned. Public/anonymous
-access to shop products is not part of Phase 3 — it ships in Phase 4 along
-with shop pages.
+ * Public listing of products that currently have an active
+`shop_product_boosts` row (now is between `startsAt` and `endsAt`).
+Filtered to `active` products on `approved` shops; ordered by most
+recently boosted first.
 
-Authorization is intentionally laundered through the `404` response:
-if the product does not exist OR is owned by a different user, the
-server returns `404 Product not found` so callers cannot probe for
-the existence of other shops' products. The only `403` on this path
-is when the caller's own shop is no longer in `approved` status.
+ * @summary List currently-promoted shop products
+ */
+export const getPromotedShopProductsQueryLimitDefault = 10;
 
- * @summary Get one of the caller's shop products by ID
+export const GetPromotedShopProductsQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .default(getPromotedShopProductsQueryLimitDefault)
+    .describe(
+      "Max number of products to return. Defaults to 10, capped at 20.",
+    ),
+});
+
+export const GetPromotedShopProductsResponse = zod.object({
+  products: zod.array(
+    zod
+      .object({
+        id: zod.number(),
+        shopId: zod.number(),
+        title: zod.string(),
+        price: zod.number(),
+        priceType: zod.string().nullish(),
+        city: zod.string(),
+        images: zod.array(zod.string()),
+        categoryId: zod.number(),
+        boostStartsAt: zod.date(),
+        boostEndsAt: zod.date(),
+        shop: zod
+          .object({
+            id: zod.number(),
+            name: zod.string(),
+            slug: zod.string(),
+            logoUrl: zod.string().nullish(),
+            bannerUrl: zod.string().nullish(),
+            city: zod.string().nullish(),
+            status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+            ownerId: zod
+              .number()
+              .optional()
+              .describe(
+                "Marketplace user id of the shop's owner. Always present on responses\nfrom the public list endpoint and on the embedded `shop` returned by\n`GET \/shop-products\/{id}`; older internal callers may omit it.\n",
+              ),
+            rating: zod
+              .number()
+              .nullish()
+              .describe(
+                "Owner's seller rating (Phase 4 reuse — per-shop reviews ship later).",
+              ),
+            reviewCount: zod
+              .number()
+              .optional()
+              .describe(
+                "Total reviews of the shop owner across the marketplace.",
+              ),
+            productCount: zod
+              .number()
+              .optional()
+              .describe(
+                "Number of `active` products currently listed in the shop.",
+              ),
+            distance: zod
+              .number()
+              .nullish()
+              .describe(
+                "Distance in km from the supplied lat\/lng, when provided.",
+              ),
+            ownerName: zod.string().nullish(),
+            ownerVerified: zod.boolean().optional(),
+          })
+          .describe(
+            "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
+          ),
+      })
+      .describe(
+        "Single entry in the promoted-products carousel: a shop product with\nits boost window and parent shop summary attached.\n",
+      ),
+  ),
+});
+
+/**
+ * Public/anonymous access works for products in `active` status on
+shops in `approved` status. The response embeds a `ShopSummary` so
+the public detail screen can render the parent shop's chrome
+without a second round trip.
+
+When the caller is authenticated AND owns the product's parent shop,
+they additionally see their own products in any status (draft,
+paused, sold_out) — this lets the owner-side preview reuse the same
+endpoint as the public detail screen.
+
+For everyone else, products that don't exist OR are owned by a
+different user OR live on a non-approved shop OR are not currently
+`active` all collapse to `404 Product not found` so the endpoint
+cannot be used to enumerate hidden products.
+
+ * @summary Get a shop product by ID
  */
 export const GetShopProductByIdParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const GetShopProductByIdResponse = zod.object({
-  id: zod.number(),
-  shopId: zod.number(),
-  title: zod.string(),
-  description: zod.string(),
-  price: zod.number(),
-  categoryId: zod.number(),
-  condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
-  city: zod.string(),
-  lat: zod.number().nullish(),
-  lng: zod.number().nullish(),
-  images: zod.array(zod.string()),
-  priceType: zod.string().nullish(),
-  contactPhone: zod.string(),
-  status: zod.enum(["draft", "active", "paused", "sold_out"]),
-  createdAt: zod.date(),
-  updatedAt: zod.date(),
-});
+export const GetShopProductByIdResponse = zod
+  .object({
+    id: zod.number(),
+    shopId: zod.number(),
+    title: zod.string(),
+    description: zod.string(),
+    price: zod.number(),
+    categoryId: zod.number(),
+    categoryName: zod.string().nullish(),
+    condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+    city: zod.string(),
+    lat: zod.number().nullish(),
+    lng: zod.number().nullish(),
+    images: zod.array(zod.string()),
+    priceType: zod.string().nullish(),
+    contactPhone: zod.string(),
+    status: zod.enum(["draft", "active", "paused", "sold_out"]),
+    createdAt: zod.date(),
+    updatedAt: zod.date(),
+    shop: zod
+      .object({
+        id: zod.number(),
+        name: zod.string(),
+        slug: zod.string(),
+        logoUrl: zod.string().nullish(),
+        bannerUrl: zod.string().nullish(),
+        city: zod.string().nullish(),
+        status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+        ownerId: zod
+          .number()
+          .optional()
+          .describe(
+            "Marketplace user id of the shop's owner. Always present on responses\nfrom the public list endpoint and on the embedded `shop` returned by\n`GET \/shop-products\/{id}`; older internal callers may omit it.\n",
+          ),
+        rating: zod
+          .number()
+          .nullish()
+          .describe(
+            "Owner's seller rating (Phase 4 reuse — per-shop reviews ship later).",
+          ),
+        reviewCount: zod
+          .number()
+          .optional()
+          .describe("Total reviews of the shop owner across the marketplace."),
+        productCount: zod
+          .number()
+          .optional()
+          .describe(
+            "Number of `active` products currently listed in the shop.",
+          ),
+        distance: zod
+          .number()
+          .nullish()
+          .describe(
+            "Distance in km from the supplied lat\/lng, when provided.",
+          ),
+        ownerName: zod.string().nullish(),
+        ownerVerified: zod.boolean().optional(),
+      })
+      .describe(
+        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
+      ),
+  })
+  .describe(
+    "Public detail of one shop product. Mirrors `ShopProduct` and adds the\nembedded `shop` summary so the mobile detail screen can render the\nparent shop chrome without a second round trip.\n",
+  );
 
 /**
  * Owner-scoped. Any combination of fields may be sent; omitted fields are

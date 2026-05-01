@@ -5,8 +5,30 @@
  * KUFA Marketplace API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetShopsSort } from "./getShopsSort";
 
 export type GetShopsParams = {
+  /**
+ * When `true`, return only shops that currently have an active
+`shop_boosts` row (now between startsAt and endsAt), ordered by
+most-recently-boosted first, capped at 6 entries. Pagination is
+ignored for this mode.
+
+ */
+  featured?: boolean;
+  /**
+   * Case-insensitive substring match against the shop name.
+   */
+  q?: string;
+  sort?: GetShopsSort;
+  /**
+   * Required for `sort=distance`; ignored otherwise.
+   */
+  lat?: number;
+  /**
+   * Required for `sort=distance`; ignored otherwise.
+   */
+  lng?: number;
   page?: number;
   limit?: number;
 };
