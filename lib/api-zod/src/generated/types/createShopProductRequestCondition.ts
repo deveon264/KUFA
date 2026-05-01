@@ -7,7 +7,8 @@
  */
 
 export type CreateShopProductRequestCondition =
-  (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition];
+  | (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition]
+  | null;
 
 export const CreateShopProductRequestCondition = {
   new: "new",

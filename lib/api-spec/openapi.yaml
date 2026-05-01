@@ -1726,18 +1726,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /shops/{shopId}/products:
+  /shop-products:
     get:
-      operationId: getShopProducts
+      operationId: getMyShopProducts
       tags: [shop-products]
-      summary: List a shop's products
-      description: Phase 1 stub — returns an empty page.
+      summary: List the authenticated owner's shop products
+      description: |
+        Returns the catalog for the caller's own shop. Includes products in every status
+        (draft, active, paused, sold_out) so the owner can manage them. The caller must
+        own an approved shop.
+
+        The optional `shopId` query parameter pins the request to a specific shop id.
+        When omitted (or set to `me`) the endpoint resolves the shop from the auth
+        token. When provided as an integer it must match the caller's own shop —
+        public browsing of someone else's shop is part of Phase 4 and currently
+        responds with `403`.
+      security:
+        - bearerAuth: []
       parameters:
         - name: shopId
-          in: path
-          required: true
+          in: query
+          description: |
+            Either `me` (default) or the integer id of the caller's own shop.
           schema:
-            type: integer
+            oneOf:
+              - type: string
+                enum: [me]
+              - type: integer
+                minimum: 1
+        - name: status
+          in: query
+          description: |
+            Filter to one of the documented status values. Unknown values
+            return `400` rather than being silently ignored.
+          schema:
+            type: string
+            enum: [draft, active, paused, sold_out]
+        - name: search
+          in: query
+          schema:
+            type: string
         - name: page
           in: query
           schema:
@@ -1755,19 +1783,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedShopProducts"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Shop is not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Caller has no shop yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     post:
       operationId: createShopProduct
       tags: [shop-products]
-      summary: Create a product on a shop
-      description: Phase 1 stub — always returns 501.
+      summary: Create a product on the authenticated owner's shop
+      description: |
+        Creates a new product in the caller's own shop. The shop must be approved.
+        The new product's `shopId` is derived from the authenticated owner — callers
+        cannot create products on other people's shops.
       security:
         - bearerAuth: []
-      parameters:
-        - name: shopId
-          in: path
-          required: true
-          schema:
-            type: integer
       requestBody:
         required: true
         content:
@@ -1781,8 +1824,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ShopProduct"
-        "501":
-          description: Not implemented yet
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Shop is not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Caller has no shop yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shop-products/upload-image:
+    post:
+      operationId: uploadShopProductImage
+      tags: [shop-products]
+      summary: Upload an image for a shop product
+      description: |
+        Mirrors `/listings/upload-image` for shop owners. The bytes are written to
+        the same object storage bucket; the returned `url` should be passed back as
+        an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadShopProductImageBody"
+      responses:
+        "200":
+          description: Image URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUploadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Shop is not approved
           content:
             application/json:
               schema:
@@ -1792,8 +1896,19 @@ paths:
     get:
       operationId: getShopProductById
       tags: [shop-products]
-      summary: Get a shop product by ID
-      description: Phase 1 stub — always returns 501.
+      summary: Get one of the caller's shop products by ID
+      description: |
+        Owner-scoped: only the caller's own products are returned. Public/anonymous
+        access to shop products is not part of Phase 3 — it ships in Phase 4 along
+        with shop pages.
+
+        Authorization is intentionally laundered through the `404` response:
+        if the product does not exist OR is owned by a different user, the
+        server returns `404 Product not found` so callers cannot probe for
+        the existence of other shops' products. The only `403` on this path
+        is when the caller's own shop is no longer in `approved` status.
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -1807,8 +1922,120 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ShopProduct"
-        "501":
-          description: Not implemented yet
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller's shop is no longer approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product not found, or owned by a different user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateShopProduct
+      tags: [shop-products]
+      summary: Update one of the caller's shop products
+      description: |
+        Owner-scoped. Any combination of fields may be sent; omitted fields are
+        left untouched. `status` may be transitioned freely between
+        draft/active/paused/sold_out.
+
+        As with `GET /shop-products/{id}`, attempts to mutate a product that
+        does not exist or is owned by a different user respond with `404`
+        (not `403`) so the endpoint cannot be used to enumerate other shops'
+        product ids. The `403` response is reserved for the caller's own
+        shop having lost `approved` status.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShopProductRequest"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProduct"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller's shop is no longer approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product not found, or owned by a different user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteShopProduct
+      tags: [shop-products]
+      summary: Delete one of the caller's shop products
+      description: |
+        Owner-scoped. The row is removed (no soft delete). Same existence-leak
+        protection as the other by-id verbs: a product that does not exist or
+        belongs to a different user returns `404` rather than `403`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller's shop is no longer approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product not found, or owned by a different user
           content:
             application/json:
               schema:
@@ -3337,20 +3564,27 @@ components:
         condition:
           type: string
           enum: [new, good, used, fair, poor]
+          nullable: true
         city:
           type: string
         lat:
           type: number
+          nullable: true
         lng:
           type: number
+          nullable: true
         images:
           type: array
           items:
             type: string
         priceType:
           type: string
+          nullable: true
         contactPhone:
           type: string
+        status:
+          type: string
+          enum: [draft, active, paused, sold_out]
       required:
         - title
         - description
@@ -3359,6 +3593,57 @@ components:
         - city
         - images
         - contactPhone
+
+    UpdateShopProductRequest:
+      type: object
+      description: |
+        Partial update — every field is optional. `images` and `status` may be
+        updated together with the rest. Setting `status` to `sold_out` is the
+        recommended way to mark a product as no longer available.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+        condition:
+          type: string
+          enum: [new, good, used, fair, poor]
+          nullable: true
+        city:
+          type: string
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        priceType:
+          type: string
+          nullable: true
+        contactPhone:
+          type: string
+        status:
+          type: string
+          enum: [draft, active, paused, sold_out]
+
+    UploadShopProductImageBody:
+      type: object
+      properties:
+        image:
+          type: string
+          format: binary
+        fileName:
+          type: string
+      required:
+        - image
 
     PaginatedShopProducts:
       type: object

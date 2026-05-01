@@ -40,9 +40,9 @@ import type {
   ForgotPasswordResponse,
   GetConversationsParams,
   GetListingsParams,
+  GetMyShopProductsParams,
   GetNotificationPermissionStatsParams,
   GetNotificationPreferencesParams,
-  GetShopProductsParams,
   GetShopsParams,
   HealthStatus,
   ImageUploadResponse,
@@ -90,8 +90,10 @@ import type {
   UpdateProfileRequest,
   UpdateQuietHoursRequest,
   UpdateQuietHoursResponse,
+  UpdateShopProductRequest,
   UploadListingImageBody,
   UploadProfilePhotoBody,
+  UploadShopProductImageBody,
   User,
 } from "./api.schemas";
 
@@ -7313,13 +7315,19 @@ export function useGetShopById<
 }
 
 /**
- * Phase 1 stub — returns an empty page.
- * @summary List a shop's products
+ * Returns the catalog for the caller's own shop. Includes products in every status
+(draft, active, paused, sold_out) so the owner can manage them. The caller must
+own an approved shop.
+
+The optional `shopId` query parameter pins the request to a specific shop id.
+When omitted (or set to `me`) the endpoint resolves the shop from the auth
+token. When provided as an integer it must match the caller's own shop —
+public browsing of someone else's shop is part of Phase 4 and currently
+responds with `403`.
+
+ * @summary List the authenticated owner's shop products
  */
-export const getGetShopProductsUrl = (
-  shopId: number,
-  params?: GetShopProductsParams,
-) => {
+export const getGetMyShopProductsUrl = (params?: GetMyShopProductsParams) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -7331,44 +7339,35 @@ export const getGetShopProductsUrl = (
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/api/shops/${shopId}/products?${stringifiedParams}`
-    : `/api/shops/${shopId}/products`;
+    ? `/api/shop-products?${stringifiedParams}`
+    : `/api/shop-products`;
 };
 
-export const getShopProducts = async (
-  shopId: number,
-  params?: GetShopProductsParams,
+export const getMyShopProducts = async (
+  params?: GetMyShopProductsParams,
   options?: RequestInit,
 ): Promise<PaginatedShopProducts> => {
-  return customFetch<PaginatedShopProducts>(
-    getGetShopProductsUrl(shopId, params),
-    {
-      ...options,
-      method: "GET",
-    },
-  );
+  return customFetch<PaginatedShopProducts>(getGetMyShopProductsUrl(params), {
+    ...options,
+    method: "GET",
+  });
 };
 
-export const getGetShopProductsQueryKey = (
-  shopId: number,
-  params?: GetShopProductsParams,
+export const getGetMyShopProductsQueryKey = (
+  params?: GetMyShopProductsParams,
 ) => {
-  return [
-    `/api/shops/${shopId}/products`,
-    ...(params ? [params] : []),
-  ] as const;
+  return [`/api/shop-products`, ...(params ? [params] : [])] as const;
 };
 
-export const getGetShopProductsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getShopProducts>>,
-  TError = ErrorType<unknown>,
+export const getGetMyShopProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
 >(
-  shopId: number,
-  params?: GetShopProductsParams,
+  params?: GetMyShopProductsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getShopProducts>>,
+        Awaited<ReturnType<typeof getMyShopProducts>>,
         TError,
         TData
       >
@@ -7379,48 +7378,42 @@ export const getGetShopProductsQueryOptions = <
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getGetShopProductsQueryKey(shopId, params);
+    queryOptions?.queryKey ?? getGetMyShopProductsQueryKey(params);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopProducts>>> = ({
-    signal,
-  }) => getShopProducts(shopId, params, { signal, ...requestOptions });
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMyShopProducts>>
+  > = ({ signal }) => getMyShopProducts(params, { signal, ...requestOptions });
 
-  return {
-    queryKey,
-    queryFn,
-    enabled: !!shopId,
-    ...queryOptions,
-  } as UseQueryOptions<
-    Awaited<ReturnType<typeof getShopProducts>>,
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyShopProducts>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type GetShopProductsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getShopProducts>>
+export type GetMyShopProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyShopProducts>>
 >;
-export type GetShopProductsQueryError = ErrorType<unknown>;
+export type GetMyShopProductsQueryError = ErrorType<ErrorResponse>;
 
-export function useGetShopProducts<
-  TData = Awaited<ReturnType<typeof getShopProducts>>,
-  TError = ErrorType<unknown>,
+export function useGetMyShopProducts<
+  TData = Awaited<ReturnType<typeof getMyShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
 >(
-  shopId: number,
-  params: undefined | GetShopProductsParams,
+  params: undefined | GetMyShopProductsParams,
   options: {
     query: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getShopProducts>>,
+        Awaited<ReturnType<typeof getMyShopProducts>>,
         TError,
         TData
       >
     > &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getShopProducts>>,
+          Awaited<ReturnType<typeof getMyShopProducts>>,
           TError,
-          Awaited<ReturnType<typeof getShopProducts>>
+          Awaited<ReturnType<typeof getMyShopProducts>>
         >,
         "initialData"
       >;
@@ -7430,25 +7423,24 @@ export function useGetShopProducts<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetShopProducts<
-  TData = Awaited<ReturnType<typeof getShopProducts>>,
-  TError = ErrorType<unknown>,
+export function useGetMyShopProducts<
+  TData = Awaited<ReturnType<typeof getMyShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
 >(
-  shopId: number,
-  params?: GetShopProductsParams,
+  params?: GetMyShopProductsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getShopProducts>>,
+        Awaited<ReturnType<typeof getMyShopProducts>>,
         TError,
         TData
       >
     > &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getShopProducts>>,
+          Awaited<ReturnType<typeof getMyShopProducts>>,
           TError,
-          Awaited<ReturnType<typeof getShopProducts>>
+          Awaited<ReturnType<typeof getMyShopProducts>>
         >,
         "initialData"
       >;
@@ -7458,16 +7450,15 @@ export function useGetShopProducts<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-export function useGetShopProducts<
-  TData = Awaited<ReturnType<typeof getShopProducts>>,
-  TError = ErrorType<unknown>,
+export function useGetMyShopProducts<
+  TData = Awaited<ReturnType<typeof getMyShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
 >(
-  shopId: number,
-  params?: GetShopProductsParams,
+  params?: GetMyShopProductsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getShopProducts>>,
+        Awaited<ReturnType<typeof getMyShopProducts>>,
         TError,
         TData
       >
@@ -7479,19 +7470,18 @@ export function useGetShopProducts<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary List a shop's products
+ * @summary List the authenticated owner's shop products
  */
 
-export function useGetShopProducts<
-  TData = Awaited<ReturnType<typeof getShopProducts>>,
-  TError = ErrorType<unknown>,
+export function useGetMyShopProducts<
+  TData = Awaited<ReturnType<typeof getMyShopProducts>>,
+  TError = ErrorType<ErrorResponse>,
 >(
-  shopId: number,
-  params?: GetShopProductsParams,
+  params?: GetMyShopProductsParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
-        Awaited<ReturnType<typeof getShopProducts>>,
+        Awaited<ReturnType<typeof getMyShopProducts>>,
         TError,
         TData
       >
@@ -7502,7 +7492,7 @@ export function useGetShopProducts<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getGetShopProductsQueryOptions(shopId, params, options);
+  const queryOptions = getGetMyShopProductsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -7513,19 +7503,21 @@ export function useGetShopProducts<
 }
 
 /**
- * Phase 1 stub — always returns 501.
- * @summary Create a product on a shop
+ * Creates a new product in the caller's own shop. The shop must be approved.
+The new product's `shopId` is derived from the authenticated owner — callers
+cannot create products on other people's shops.
+
+ * @summary Create a product on the authenticated owner's shop
  */
-export const getCreateShopProductUrl = (shopId: number) => {
-  return `/api/shops/${shopId}/products`;
+export const getCreateShopProductUrl = () => {
+  return `/api/shop-products`;
 };
 
 export const createShopProduct = async (
-  shopId: number,
   createShopProductRequest: CreateShopProductRequest,
   options?: RequestInit,
 ): Promise<ShopProduct> => {
-  return customFetch<ShopProduct>(getCreateShopProductUrl(shopId), {
+  return customFetch<ShopProduct>(getCreateShopProductUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -7540,14 +7532,14 @@ export const getCreateShopProductMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createShopProduct>>,
     TError,
-    { shopId: number; data: BodyType<CreateShopProductRequest> },
+    { data: BodyType<CreateShopProductRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof createShopProduct>>,
   TError,
-  { shopId: number; data: BodyType<CreateShopProductRequest> },
+  { data: BodyType<CreateShopProductRequest> },
   TContext
 > => {
   const mutationKey = ["createShopProduct"];
@@ -7561,11 +7553,11 @@ export const getCreateShopProductMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createShopProduct>>,
-    { shopId: number; data: BodyType<CreateShopProductRequest> }
+    { data: BodyType<CreateShopProductRequest> }
   > = (props) => {
-    const { shopId, data } = props ?? {};
+    const { data } = props ?? {};
 
-    return createShopProduct(shopId, data, requestOptions);
+    return createShopProduct(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -7578,7 +7570,7 @@ export type CreateShopProductMutationBody = BodyType<CreateShopProductRequest>;
 export type CreateShopProductMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Create a product on a shop
+ * @summary Create a product on the authenticated owner's shop
  */
 export const useCreateShopProduct = <
   TError = ErrorType<ErrorResponse>,
@@ -7588,7 +7580,7 @@ export const useCreateShopProduct = <
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof createShopProduct>>,
       TError,
-      { shopId: number; data: BodyType<CreateShopProductRequest> },
+      { data: BodyType<CreateShopProductRequest> },
       TContext
     >;
     request?: SecondParameter<typeof customFetch>;
@@ -7597,15 +7589,126 @@ export const useCreateShopProduct = <
 ): UseMutationResult<
   Awaited<ReturnType<typeof createShopProduct>>,
   TError,
-  { shopId: number; data: BodyType<CreateShopProductRequest> },
+  { data: BodyType<CreateShopProductRequest> },
   TContext
 > => {
   return useMutation(getCreateShopProductMutationOptions(options), queryClient);
 };
 
 /**
- * Phase 1 stub — always returns 501.
- * @summary Get a shop product by ID
+ * Mirrors `/listings/upload-image` for shop owners. The bytes are written to
+the same object storage bucket; the returned `url` should be passed back as
+an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
+
+ * @summary Upload an image for a shop product
+ */
+export const getUploadShopProductImageUrl = () => {
+  return `/api/shop-products/upload-image`;
+};
+
+export const uploadShopProductImage = async (
+  uploadShopProductImageBody: UploadShopProductImageBody,
+  options?: RequestInit,
+): Promise<ImageUploadResponse> => {
+  const formData = new FormData();
+  formData.append(`image`, uploadShopProductImageBody.image);
+  if (uploadShopProductImageBody.fileName !== undefined) {
+    formData.append(`fileName`, uploadShopProductImageBody.fileName);
+  }
+
+  return customFetch<ImageUploadResponse>(getUploadShopProductImageUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadShopProductImageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadShopProductImage>>,
+    TError,
+    { data: BodyType<UploadShopProductImageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadShopProductImage>>,
+  TError,
+  { data: BodyType<UploadShopProductImageBody> },
+  TContext
+> => {
+  const mutationKey = ["uploadShopProductImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadShopProductImage>>,
+    { data: BodyType<UploadShopProductImageBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadShopProductImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadShopProductImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadShopProductImage>>
+>;
+export type UploadShopProductImageMutationBody =
+  BodyType<UploadShopProductImageBody>;
+export type UploadShopProductImageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload an image for a shop product
+ */
+export const useUploadShopProductImage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadShopProductImage>>,
+      TError,
+      { data: BodyType<UploadShopProductImageBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadShopProductImage>>,
+  TError,
+  { data: BodyType<UploadShopProductImageBody> },
+  TContext
+> => {
+  return useMutation(
+    getUploadShopProductImageMutationOptions(options),
+    queryClient,
+  );
+};
+
+/**
+ * Owner-scoped: only the caller's own products are returned. Public/anonymous
+access to shop products is not part of Phase 3 — it ships in Phase 4 along
+with shop pages.
+
+Authorization is intentionally laundered through the `404` response:
+if the product does not exist OR is owned by a different user, the
+server returns `404 Product not found` so callers cannot probe for
+the existence of other shops' products. The only `403` on this path
+is when the caller's own shop is no longer in `approved` status.
+
+ * @summary Get one of the caller's shop products by ID
  */
 export const getGetShopProductByIdUrl = (id: number) => {
   return `/api/shop-products/${id}`;
@@ -7740,7 +7843,7 @@ export function useGetShopProductById<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Get a shop product by ID
+ * @summary Get one of the caller's shop products by ID
  */
 
 export function useGetShopProductById<
@@ -7771,3 +7874,194 @@ export function useGetShopProductById<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Owner-scoped. Any combination of fields may be sent; omitted fields are
+left untouched. `status` may be transitioned freely between
+draft/active/paused/sold_out.
+
+As with `GET /shop-products/{id}`, attempts to mutate a product that
+does not exist or is owned by a different user respond with `404`
+(not `403`) so the endpoint cannot be used to enumerate other shops'
+product ids. The `403` response is reserved for the caller's own
+shop having lost `approved` status.
+
+ * @summary Update one of the caller's shop products
+ */
+export const getUpdateShopProductUrl = (id: number) => {
+  return `/api/shop-products/${id}`;
+};
+
+export const updateShopProduct = async (
+  id: number,
+  updateShopProductRequest: UpdateShopProductRequest,
+  options?: RequestInit,
+): Promise<ShopProduct> => {
+  return customFetch<ShopProduct>(getUpdateShopProductUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateShopProductRequest),
+  });
+};
+
+export const getUpdateShopProductMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateShopProduct>>,
+    TError,
+    { id: number; data: BodyType<UpdateShopProductRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateShopProduct>>,
+  TError,
+  { id: number; data: BodyType<UpdateShopProductRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateShopProduct"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateShopProduct>>,
+    { id: number; data: BodyType<UpdateShopProductRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateShopProduct(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateShopProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateShopProduct>>
+>;
+export type UpdateShopProductMutationBody = BodyType<UpdateShopProductRequest>;
+export type UpdateShopProductMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update one of the caller's shop products
+ */
+export const useUpdateShopProduct = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateShopProduct>>,
+      TError,
+      { id: number; data: BodyType<UpdateShopProductRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateShopProduct>>,
+  TError,
+  { id: number; data: BodyType<UpdateShopProductRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateShopProductMutationOptions(options), queryClient);
+};
+
+/**
+ * Owner-scoped. The row is removed (no soft delete). Same existence-leak
+protection as the other by-id verbs: a product that does not exist or
+belongs to a different user returns `404` rather than `403`.
+
+ * @summary Delete one of the caller's shop products
+ */
+export const getDeleteShopProductUrl = (id: number) => {
+  return `/api/shop-products/${id}`;
+};
+
+export const deleteShopProduct = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getDeleteShopProductUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteShopProductMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteShopProduct>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteShopProduct>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteShopProduct"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteShopProduct>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteShopProduct(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteShopProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteShopProduct>>
+>;
+
+export type DeleteShopProductMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete one of the caller's shop products
+ */
+export const useDeleteShopProduct = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteShopProduct>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteShopProduct>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteShopProductMutationOptions(options), queryClient);
+};

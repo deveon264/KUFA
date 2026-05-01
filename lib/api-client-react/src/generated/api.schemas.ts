@@ -833,7 +833,8 @@ export interface InsertShopProduct {
 }
 
 export type CreateShopProductRequestCondition =
-  (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition];
+  | (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition]
+  | null;
 
 export const CreateShopProductRequestCondition = {
   new: "new",
@@ -843,6 +844,16 @@ export const CreateShopProductRequestCondition = {
   poor: "poor",
 } as const;
 
+export type CreateShopProductRequestStatus =
+  (typeof CreateShopProductRequestStatus)[keyof typeof CreateShopProductRequestStatus];
+
+export const CreateShopProductRequestStatus = {
+  draft: "draft",
+  active: "active",
+  paused: "paused",
+  sold_out: "sold_out",
+} as const;
+
 export interface CreateShopProductRequest {
   title: string;
   description: string;
@@ -850,11 +861,60 @@ export interface CreateShopProductRequest {
   categoryId: number;
   condition?: CreateShopProductRequestCondition;
   city: string;
-  lat?: number;
-  lng?: number;
+  lat?: number | null;
+  lng?: number | null;
   images: string[];
-  priceType?: string;
+  priceType?: string | null;
   contactPhone: string;
+  status?: CreateShopProductRequestStatus;
+}
+
+export type UpdateShopProductRequestCondition =
+  | (typeof UpdateShopProductRequestCondition)[keyof typeof UpdateShopProductRequestCondition]
+  | null;
+
+export const UpdateShopProductRequestCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+} as const;
+
+export type UpdateShopProductRequestStatus =
+  (typeof UpdateShopProductRequestStatus)[keyof typeof UpdateShopProductRequestStatus];
+
+export const UpdateShopProductRequestStatus = {
+  draft: "draft",
+  active: "active",
+  paused: "paused",
+  sold_out: "sold_out",
+} as const;
+
+/**
+ * Partial update — every field is optional. `images` and `status` may be
+updated together with the rest. Setting `status` to `sold_out` is the
+recommended way to mark a product as no longer available.
+
+ */
+export interface UpdateShopProductRequest {
+  title?: string;
+  description?: string;
+  price?: number;
+  categoryId?: number;
+  condition?: UpdateShopProductRequestCondition;
+  city?: string;
+  lat?: number | null;
+  lng?: number | null;
+  images?: string[];
+  priceType?: string | null;
+  contactPhone?: string;
+  status?: UpdateShopProductRequestStatus;
+}
+
+export interface UploadShopProductImageBody {
+  image: Blob;
+  fileName?: string;
 }
 
 export interface PaginatedShopProducts {
@@ -969,7 +1029,29 @@ export const AdminListShopsStatus = {
   suspended: "suspended",
 } as const;
 
-export type GetShopProductsParams = {
+export type GetMyShopProductsParams = {
+  /**
+ * Either `me` (default) or the integer id of the caller's own shop.
+
+ */
+  shopId?: "me" | number;
+  /**
+ * Filter to one of the documented status values. Unknown values
+return `400` rather than being silently ignored.
+
+ */
+  status?: GetMyShopProductsStatus;
+  search?: string;
   page?: number;
   limit?: number;
 };
+
+export type GetMyShopProductsStatus =
+  (typeof GetMyShopProductsStatus)[keyof typeof GetMyShopProductsStatus];
+
+export const GetMyShopProductsStatus = {
+  draft: "draft",
+  active: "active",
+  paused: "paused",
+  sold_out: "sold_out",
+} as const;

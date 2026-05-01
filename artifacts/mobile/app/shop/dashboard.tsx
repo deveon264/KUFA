@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -13,6 +13,7 @@ import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useGetMyShopProducts } from "@workspace/api-client-react";
 
 import type { ColorPalette } from "@/constants/colors";
 import { useColors } from "@/context/ThemeContext";
@@ -32,20 +33,108 @@ export default function ShopDashboardScreen() {
   const { shop, refresh, isLoading } = useShop();
   const [refreshing, setRefreshing] = React.useState(false);
 
+  // We pull the first page only; per-status counts come from separate
+  // queries and the full list lives on the manage-products screen. Limit is
+  // 1 because we just want each `total` badge, not the inventory rows.
+  const isApproved = shop?.status === "approved";
+  const productsQuery = useGetMyShopProducts(
+    { page: 1, limit: 1 },
+    { query: { enabled: isApproved, staleTime: 30_000 } },
+  );
+  const activeQuery = useGetMyShopProducts(
+    { page: 1, limit: 1, status: "active" },
+    { query: { enabled: isApproved, staleTime: 30_000 } },
+  );
+  const draftQuery = useGetMyShopProducts(
+    { page: 1, limit: 1, status: "draft" },
+    { query: { enabled: isApproved, staleTime: 30_000 } },
+  );
+  const pausedQuery = useGetMyShopProducts(
+    { page: 1, limit: 1, status: "paused" },
+    { query: { enabled: isApproved, staleTime: 30_000 } },
+  );
+  const soldOutQuery = useGetMyShopProducts(
+    { page: 1, limit: 1, status: "sold_out" },
+    { query: { enabled: isApproved, staleTime: 30_000 } },
+  );
+
+  const productCounts = useMemo(
+    () => ({
+      total: productsQuery.data?.total ?? 0,
+      active: activeQuery.data?.total ?? 0,
+      drafts: draftQuery.data?.total ?? 0,
+      paused: pausedQuery.data?.total ?? 0,
+      soldOut: soldOutQuery.data?.total ?? 0,
+    }),
+    [
+      productsQuery.data,
+      activeQuery.data,
+      draftQuery.data,
+      pausedQuery.data,
+      soldOutQuery.data,
+    ],
+  );
+  const productsLoading =
+    productsQuery.isLoading ||
+    activeQuery.isLoading ||
+    draftQuery.isLoading ||
+    pausedQuery.isLoading ||
+    soldOutQuery.isLoading;
+
+  // Pull the refetch functions out into stable refs so the callbacks below
+  // don't re-create on every query result update. React Query result objects
+  // are reference-unstable across renders; depending on `productsQuery`
+  // directly causes the focus effect to re-fire each time data changes,
+  // which then triggers another refetch — a feedback loop. The `.refetch`
+  // callbacks themselves are stable for a given query instance.
+  const refetchProducts = productsQuery.refetch;
+  const refetchActive = activeQuery.refetch;
+  const refetchDraft = draftQuery.refetch;
+  const refetchPaused = pausedQuery.refetch;
+  const refetchSoldOut = soldOutQuery.refetch;
+
   useFocusEffect(
     useCallback(() => {
       void refresh();
-    }, [refresh]),
+      // The dashboard is the place users come back to after add/edit/delete,
+      // so always refetch the totals to reflect their latest changes.
+      void refetchProducts();
+      void refetchActive();
+      void refetchDraft();
+      void refetchPaused();
+      void refetchSoldOut();
+    }, [
+      refresh,
+      refetchProducts,
+      refetchActive,
+      refetchDraft,
+      refetchPaused,
+      refetchSoldOut,
+    ]),
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refresh();
+      await Promise.all([
+        refresh(),
+        refetchProducts(),
+        refetchActive(),
+        refetchDraft(),
+        refetchPaused(),
+        refetchSoldOut(),
+      ]);
     } finally {
       setRefreshing(false);
     }
-  }, [refresh]);
+  }, [
+    refresh,
+    refetchProducts,
+    refetchActive,
+    refetchDraft,
+    refetchPaused,
+    refetchSoldOut,
+  ]);
 
   if (!shop) {
     if (isLoading) {
@@ -133,14 +222,65 @@ export default function ShopDashboardScreen() {
           )}
         </LinearGradient>
 
+        <View style={styles.productsCard}>
+          <View style={styles.productsHeaderRow}>
+            <View style={styles.productsHeaderText}>
+              <Feather name="box" size={20} color={colors.primary} />
+              <Text style={styles.productsTitle}>Products</Text>
+            </View>
+            {productsLoading && (
+              <ActivityIndicator size="small" color={colors.primary} />
+            )}
+          </View>
+          <View style={styles.productsStatsRow}>
+            <ProductStat
+              label="Total"
+              value={productCounts.total}
+              colors={colors}
+            />
+            <ProductStat
+              label="Active"
+              value={productCounts.active}
+              colors={colors}
+              accent
+            />
+            <ProductStat
+              label="Drafts"
+              value={productCounts.drafts}
+              colors={colors}
+            />
+            <ProductStat
+              label="Paused"
+              value={productCounts.paused}
+              colors={colors}
+            />
+            <ProductStat
+              label="Sold out"
+              value={productCounts.soldOut}
+              colors={colors}
+            />
+          </View>
+          <View style={styles.productsButtonsRow}>
+            <Pressable
+              style={[styles.productsButton, styles.productsButtonPrimary]}
+              onPress={() => router.push("/shop/manage-products")}
+            >
+              <Feather name="list" size={16} color={colors.white} />
+              <Text style={styles.productsButtonPrimaryText}>
+                Manage products
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.productsButton, styles.productsButtonSecondary]}
+              onPress={() => router.push("/shop/add-shop-product")}
+            >
+              <Feather name="plus" size={16} color={colors.primary} />
+              <Text style={styles.productsButtonSecondaryText}>Add new</Text>
+            </Pressable>
+          </View>
+        </View>
+
         <View style={styles.actionGrid}>
-          <ActionTile
-            icon="box"
-            label="Products"
-            sub="Coming in Phase 3"
-            disabled
-            colors={colors}
-          />
           <ActionTile
             icon="bar-chart-2"
             label="Insights"
@@ -151,7 +291,7 @@ export default function ShopDashboardScreen() {
           <ActionTile
             icon="edit-3"
             label="Edit shop"
-            sub="After Phase 3 unlock"
+            sub="Coming soon"
             disabled
             colors={colors}
           />
@@ -226,6 +366,50 @@ function ActionTile({
   );
 }
 
+function ProductStat({
+  label,
+  value,
+  colors,
+  accent,
+}: {
+  label: string;
+  value: number;
+  colors: ColorPalette;
+  accent?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: 8,
+      }}
+    >
+      <Text
+        style={{
+          color: accent ? colors.primary : colors.text,
+          fontFamily: "Inter_700Bold",
+          fontSize: 22,
+        }}
+      >
+        {value}
+      </Text>
+      <Text
+        style={{
+          color: colors.textMuted,
+          fontFamily: "Inter_500Medium",
+          fontSize: 11,
+          textTransform: "uppercase",
+          letterSpacing: 0.5,
+          marginTop: 2,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function SummaryRow({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
@@ -289,6 +473,66 @@ const createStyles = (c: ColorPalette) =>
       borderRadius: 12,
       padding: 16,
       backgroundColor: c.surface,
+    },
+    productsCard: {
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 14,
+      padding: 16,
+      backgroundColor: c.surface,
+      gap: 12,
+    },
+    productsHeaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    productsHeaderText: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    productsTitle: {
+      color: c.text,
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 16,
+    },
+    productsStatsRow: {
+      flexDirection: "row",
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border,
+    },
+    productsButtonsRow: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    productsButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 10,
+    },
+    productsButtonPrimary: {
+      backgroundColor: c.primary,
+    },
+    productsButtonPrimaryText: {
+      color: c.white,
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 14,
+    },
+    productsButtonSecondary: {
+      borderWidth: 1,
+      borderColor: c.primary,
+      backgroundColor: "transparent",
+    },
+    productsButtonSecondaryText: {
+      color: c.primary,
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 14,
     },
     primaryBtn: {
       backgroundColor: c.primary,

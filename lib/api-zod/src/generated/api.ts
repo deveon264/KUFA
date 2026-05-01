@@ -1471,22 +1471,41 @@ export const GetShopByIdResponse = zod.object({
 });
 
 /**
- * Phase 1 stub — returns an empty page.
- * @summary List a shop's products
+ * Returns the catalog for the caller's own shop. Includes products in every status
+(draft, active, paused, sold_out) so the owner can manage them. The caller must
+own an approved shop.
+
+The optional `shopId` query parameter pins the request to a specific shop id.
+When omitted (or set to `me`) the endpoint resolves the shop from the auth
+token. When provided as an integer it must match the caller's own shop —
+public browsing of someone else's shop is part of Phase 4 and currently
+responds with `403`.
+
+ * @summary List the authenticated owner's shop products
  */
-export const GetShopProductsParams = zod.object({
-  shopId: zod.coerce.number(),
+
+export const getMyShopProductsQueryPageDefault = 1;
+export const getMyShopProductsQueryLimitDefault = 20;
+
+export const GetMyShopProductsQueryParams = zod.object({
+  shopId: zod
+    .union([zod.enum(["me"]), zod.coerce.number().min(1)])
+    .optional()
+    .describe(
+      "Either `me` (default) or the integer id of the caller's own shop.\n",
+    ),
+  status: zod
+    .enum(["draft", "active", "paused", "sold_out"])
+    .optional()
+    .describe(
+      "Filter to one of the documented status values. Unknown values\nreturn `400` rather than being silently ignored.\n",
+    ),
+  search: zod.coerce.string().optional(),
+  page: zod.coerce.number().default(getMyShopProductsQueryPageDefault),
+  limit: zod.coerce.number().default(getMyShopProductsQueryLimitDefault),
 });
 
-export const getShopProductsQueryPageDefault = 1;
-export const getShopProductsQueryLimitDefault = 20;
-
-export const GetShopProductsQueryParams = zod.object({
-  page: zod.coerce.number().default(getShopProductsQueryPageDefault),
-  limit: zod.coerce.number().default(getShopProductsQueryLimitDefault),
-});
-
-export const GetShopProductsResponse = zod.object({
+export const GetMyShopProductsResponse = zod.object({
   products: zod.array(
     zod.object({
       id: zod.number(),
@@ -1513,30 +1532,56 @@ export const GetShopProductsResponse = zod.object({
 });
 
 /**
- * Phase 1 stub — always returns 501.
- * @summary Create a product on a shop
- */
-export const CreateShopProductParams = zod.object({
-  shopId: zod.coerce.number(),
-});
+ * Creates a new product in the caller's own shop. The shop must be approved.
+The new product's `shopId` is derived from the authenticated owner — callers
+cannot create products on other people's shops.
 
+ * @summary Create a product on the authenticated owner's shop
+ */
 export const CreateShopProductBody = zod.object({
   title: zod.string(),
   description: zod.string(),
   price: zod.number(),
   categoryId: zod.number(),
-  condition: zod.enum(["new", "good", "used", "fair", "poor"]).optional(),
+  condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
   city: zod.string(),
-  lat: zod.number().optional(),
-  lng: zod.number().optional(),
+  lat: zod.number().nullish(),
+  lng: zod.number().nullish(),
   images: zod.array(zod.string()),
-  priceType: zod.string().optional(),
+  priceType: zod.string().nullish(),
   contactPhone: zod.string(),
+  status: zod.enum(["draft", "active", "paused", "sold_out"]).optional(),
 });
 
 /**
- * Phase 1 stub — always returns 501.
- * @summary Get a shop product by ID
+ * Mirrors `/listings/upload-image` for shop owners. The bytes are written to
+the same object storage bucket; the returned `url` should be passed back as
+an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
+
+ * @summary Upload an image for a shop product
+ */
+export const UploadShopProductImageBody = zod.object({
+  image: zod.instanceof(File),
+  fileName: zod.string().optional(),
+});
+
+export const UploadShopProductImageResponse = zod.object({
+  url: zod.string(),
+  fileName: zod.string().optional(),
+});
+
+/**
+ * Owner-scoped: only the caller's own products are returned. Public/anonymous
+access to shop products is not part of Phase 3 — it ships in Phase 4 along
+with shop pages.
+
+Authorization is intentionally laundered through the `404` response:
+if the product does not exist OR is owned by a different user, the
+server returns `404 Product not found` so callers cannot probe for
+the existence of other shops' products. The only `403` on this path
+is when the caller's own shop is no longer in `approved` status.
+
+ * @summary Get one of the caller's shop products by ID
  */
 export const GetShopProductByIdParams = zod.object({
   id: zod.coerce.number(),
@@ -1559,4 +1604,74 @@ export const GetShopProductByIdResponse = zod.object({
   status: zod.enum(["draft", "active", "paused", "sold_out"]),
   createdAt: zod.date(),
   updatedAt: zod.date(),
+});
+
+/**
+ * Owner-scoped. Any combination of fields may be sent; omitted fields are
+left untouched. `status` may be transitioned freely between
+draft/active/paused/sold_out.
+
+As with `GET /shop-products/{id}`, attempts to mutate a product that
+does not exist or is owned by a different user respond with `404`
+(not `403`) so the endpoint cannot be used to enumerate other shops'
+product ids. The `403` response is reserved for the caller's own
+shop having lost `approved` status.
+
+ * @summary Update one of the caller's shop products
+ */
+export const UpdateShopProductParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateShopProductBody = zod
+  .object({
+    title: zod.string().optional(),
+    description: zod.string().optional(),
+    price: zod.number().optional(),
+    categoryId: zod.number().optional(),
+    condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+    city: zod.string().optional(),
+    lat: zod.number().nullish(),
+    lng: zod.number().nullish(),
+    images: zod.array(zod.string()).optional(),
+    priceType: zod.string().nullish(),
+    contactPhone: zod.string().optional(),
+    status: zod.enum(["draft", "active", "paused", "sold_out"]).optional(),
+  })
+  .describe(
+    "Partial update — every field is optional. `images` and `status` may be\nupdated together with the rest. Setting `status` to `sold_out` is the\nrecommended way to mark a product as no longer available.\n",
+  );
+
+export const UpdateShopProductResponse = zod.object({
+  id: zod.number(),
+  shopId: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  price: zod.number(),
+  categoryId: zod.number(),
+  condition: zod.enum(["new", "good", "used", "fair", "poor"]).nullish(),
+  city: zod.string(),
+  lat: zod.number().nullish(),
+  lng: zod.number().nullish(),
+  images: zod.array(zod.string()),
+  priceType: zod.string().nullish(),
+  contactPhone: zod.string(),
+  status: zod.enum(["draft", "active", "paused", "sold_out"]),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Owner-scoped. The row is removed (no soft delete). Same existence-leak
+protection as the other by-id verbs: a product that does not exist or
+belongs to a different user returns `404` rather than `403`.
+
+ * @summary Delete one of the caller's shop products
+ */
+export const DeleteShopProductParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteShopProductResponse = zod.object({
+  message: zod.string(),
 });

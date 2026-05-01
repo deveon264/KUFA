@@ -176,6 +176,15 @@ async function batchFormatListings(
     .filter(Boolean);
 }
 
+// IMPORTANT — strict separation from shop products (Phase 3+):
+// `/api/listings` and every helper in this file query `listingsTable` only.
+// Shop products live in `shop_products` and are managed via
+// `./shop-products.ts`. They MUST NOT bleed into the marketplace feed,
+// search, saved, featured, or recommendations. The isolation is asserted by
+// `src/test/shop-products.test.ts` ("Isolation: shop products never appear
+// in marketplace endpoints" describe block) — please keep that
+// test green if you ever join, union, or backfill data across the two
+// tables.
 router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
   try {
     const {

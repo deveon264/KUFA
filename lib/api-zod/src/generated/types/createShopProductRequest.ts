@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateShopProductRequestCondition } from "./createShopProductRequestCondition";
+import type { CreateShopProductRequestStatus } from "./createShopProductRequestStatus";
 
 export interface CreateShopProductRequest {
   title: string;
@@ -14,9 +15,10 @@ export interface CreateShopProductRequest {
   categoryId: number;
   condition?: CreateShopProductRequestCondition;
   city: string;
-  lat?: number;
-  lng?: number;
+  lat?: number | null;
+  lng?: number | null;
   images: string[];
-  priceType?: string;
+  priceType?: string | null;
   contactPhone: string;
+  status?: CreateShopProductRequestStatus;
 }

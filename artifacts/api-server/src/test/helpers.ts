@@ -82,7 +82,14 @@ export async function seedApprovedShop(
   return row.id;
 }
 
-async function ensureCategory(): Promise<number> {
+/**
+ * Returns the id of a generic test category, creating one once per test
+ * file. Cleared by `resetMessagingTables()` so it doesn't outlive a test.
+ *
+ * Exported so shop-product tests can reuse the same category insert path
+ * without duplicating it.
+ */
+export async function ensureCategory(): Promise<number> {
   if (categoryId !== null) return categoryId;
   const [row] = await db
     .insert(categoriesTable)
