@@ -377,6 +377,11 @@ export interface UploadProfilePhotoBody {
   fileName?: string;
 }
 
+export interface UploadShopImageBody {
+  image: Blob;
+  fileName?: string;
+}
+
 export interface ImageUploadResponse {
   url: string;
   fileName?: string;

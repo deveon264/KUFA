@@ -1556,6 +1556,45 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /shops/upload-image:
+    post:
+      operationId: uploadShopImage
+      tags: [shops]
+      summary: Upload a logo or banner image for a shop
+      description: |
+        Mirrors `/listings/upload-image` for the shop apply / edit flow. Accepts
+        a multipart `image` and returns a host-independent serve URL the client
+        passes back as `logoUrl` or `bannerUrl` on `POST /shops/apply` or
+        `PATCH /shops/me`. Auth-only — does not require an existing shop, since
+        the apply form uploads branding before the shop row exists.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadShopImageBody"
+      responses:
+        "200":
+          description: Image URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUploadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /shops/apply:
     post:
       operationId: applyForShop
@@ -2877,6 +2916,17 @@ components:
         - image
 
     UploadProfilePhotoBody:
+      type: object
+      properties:
+        image:
+          type: string
+          format: binary
+        fileName:
+          type: string
+      required:
+        - image
+
+    UploadShopImageBody:
       type: object
       properties:
         image:

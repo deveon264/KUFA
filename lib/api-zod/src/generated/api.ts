@@ -1323,6 +1323,25 @@ export const UpdateMyShopResponse = zod.object({
 });
 
 /**
+ * Mirrors `/listings/upload-image` for the shop apply / edit flow. Accepts
+a multipart `image` and returns a host-independent serve URL the client
+passes back as `logoUrl` or `bannerUrl` on `POST /shops/apply` or
+`PATCH /shops/me`. Auth-only — does not require an existing shop, since
+the apply form uploads branding before the shop row exists.
+
+ * @summary Upload a logo or banner image for a shop
+ */
+export const UploadShopImageBody = zod.object({
+  image: zod.instanceof(File),
+  fileName: zod.string().optional(),
+});
+
+export const UploadShopImageResponse = zod.object({
+  url: zod.string(),
+  fileName: zod.string().optional(),
+});
+
+/**
  * Creates a new shop in `pending` status owned by the calling user. Each
 user can only own a single shop; subsequent calls return `409` until
 the existing one is removed.

@@ -127,5 +127,6 @@ export * from "./updateShopSubscriptionRequest";
 export * from "./updateShopSubscriptionRequestStatus";
 export * from "./uploadListingImageBody";
 export * from "./uploadProfilePhotoBody";
+export * from "./uploadShopImageBody";
 export * from "./uploadShopProductImageBody";
 export * from "./user";

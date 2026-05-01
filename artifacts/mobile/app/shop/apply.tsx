@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,14 +11,18 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+import { useUploadShopImage } from "@workspace/api-client-react";
 
 import type { ColorPalette } from "@/constants/colors";
 import { useColors } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
+import { resolveImageUri } from "@/lib/imageUrl";
 
 const STEPS = ["Basics", "Branding", "Location", "Review"] as const;
 
@@ -32,13 +36,7 @@ interface FormState {
   city: string;
 }
 
-const EMPTY_FORM: FormState = {
-  name: "",
-  bio: "",
-  logoUrl: "",
-  bannerUrl: "",
-  city: "",
-};
+type ImageKind = "logo" | "banner";
 
 /**
  * Multi-step shop application form. Used both for the initial application
@@ -66,6 +64,31 @@ export default function ShopApplyScreen() {
   }));
   const [stepIdx, setStepIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  // Per-slot upload state so the spinner only blocks the tile being
+  // uploaded — picking a banner while a logo is mid-upload is fine.
+  const [uploadingKind, setUploadingKind] = useState<ImageKind | null>(null);
+
+  const uploadMutation = useUploadShopImage();
+
+  // Edit-mode hydration: ShopContext loads `shop` asynchronously, so the
+  // initial useState above can run with `shop === undefined` and leave the
+  // form blank. Once the shop arrives, copy its values in — but only once,
+  // and only if the user hasn't started editing. Without this, a deep-link
+  // to /shop/apply while the cache is still hydrating could submit
+  // `logoUrl: null`, silently wiping the existing branding on save.
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    if (!shop) return;
+    setForm({
+      name: shop.name ?? "",
+      bio: shop.bio ?? "",
+      logoUrl: shop.logoUrl ?? "",
+      bannerUrl: shop.bannerUrl ?? "",
+      city: shop.city ?? "",
+    });
+    hydratedRef.current = true;
+  }, [shop]);
 
   const step: Step = STEPS[stepIdx];
 
@@ -78,14 +101,82 @@ export default function ShopApplyScreen() {
 
   const canAdvance = useMemo(() => {
     if (step === "Basics") return !nameError;
+    if (step === "Branding") return uploadingKind === null;
     return true;
-  }, [step, nameError]);
+  }, [step, nameError, uploadingKind]);
+
+  // Build a multipart-friendly Blob from a local image URI. Mirrors the
+  // helper used by add-shop-product.tsx: data: URIs get a real Blob (web),
+  // file:// / content:// URIs get the RN-style {uri,name,type} stub that
+  // fetch + FormData know how to upload natively.
+  const buildImagePart = async (uri: string): Promise<Blob> => {
+    if (uri.startsWith("data:")) {
+      const response = await fetch(uri);
+      return await response.blob();
+    }
+    return {
+      uri,
+      name: "shop-image.jpg",
+      type: "image/jpeg",
+    } as unknown as Blob;
+  };
+
+  const pickImage = async (kind: ImageKind) => {
+    if (uploadingKind !== null) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsMultipleSelection: false,
+      // Logos are square, banners are wide. We let the picker enforce the
+      // aspect so what the seller sees in the cropper matches what buyers
+      // see on the storefront.
+      allowsEditing: true,
+      aspect: kind === "logo" ? [1, 1] : [16, 9],
+      quality: 0.85,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    const asset = result.assets[0];
+
+    setUploadingKind(kind);
+    try {
+      const blob = await buildImagePart(asset.uri);
+      const uploaded = await uploadMutation.mutateAsync({
+        data: {
+          image: blob,
+          fileName: `shop_${kind}_${Date.now()}.jpg`,
+        },
+      });
+      setForm((prev) => ({
+        ...prev,
+        ...(kind === "logo"
+          ? { logoUrl: uploaded.url }
+          : { bannerUrl: uploaded.url }),
+      }));
+    } catch (e: unknown) {
+      const msg =
+        e instanceof Error && e.message ? e.message : "Failed to upload image";
+      Alert.alert("Upload failed", msg);
+    } finally {
+      setUploadingKind(null);
+    }
+  };
+
+  const removeImage = (kind: ImageKind) => {
+    setForm((prev) => ({
+      ...prev,
+      ...(kind === "logo" ? { logoUrl: "" } : { bannerUrl: "" }),
+    }));
+  };
 
   const handleSubmit = async () => {
     if (nameError) {
       setStepIdx(0);
       return;
     }
+    // Defence-in-depth: even though `canAdvance` blocks the Continue button
+    // during an in-flight upload on the Branding step, refuse to submit if
+    // any upload is still pending so we never race-write a blank URL into
+    // the shop record.
+    if (uploadingKind !== null) return;
     setSubmitting(true);
     try {
       const payload = {
@@ -211,27 +302,32 @@ export default function ShopApplyScreen() {
 
           {step === "Branding" && (
             <View style={styles.fieldGroup}>
-              <Field
+              <ImagePickerTile
                 colors={colors}
-                label="Logo URL (optional)"
+                label="Logo (optional)"
+                kind="logo"
+                aspect="square"
                 value={form.logoUrl}
-                onChangeText={(t) => setForm({ ...form, logoUrl: t })}
-                placeholder="https://…"
-                autoCapitalize="none"
-                keyboardType="url"
+                uploading={uploadingKind === "logo"}
+                disabled={uploadingKind !== null && uploadingKind !== "logo"}
+                onPick={() => void pickImage("logo")}
+                onRemove={() => removeImage("logo")}
               />
-              <Field
+              <ImagePickerTile
                 colors={colors}
-                label="Banner URL (optional)"
+                label="Banner (optional)"
+                kind="banner"
+                aspect="wide"
                 value={form.bannerUrl}
-                onChangeText={(t) => setForm({ ...form, bannerUrl: t })}
-                placeholder="https://…"
-                autoCapitalize="none"
-                keyboardType="url"
+                uploading={uploadingKind === "banner"}
+                disabled={uploadingKind !== null && uploadingKind !== "banner"}
+                onPick={() => void pickImage("banner")}
+                onRemove={() => removeImage("banner")}
               />
               <Text style={styles.hintText}>
-                Paste image links from any host for now. We'll add direct
-                upload in a future update.
+                Pick from your camera roll. Logos look best square; banners look
+                best wide. Both are optional — you can add them later from your
+                shop dashboard.
               </Text>
             </View>
           )}
@@ -257,8 +353,18 @@ export default function ShopApplyScreen() {
               <ReviewRow label="Name" value={trimmedName} />
               <ReviewRow label="Bio" value={form.bio.trim() || "—"} />
               <ReviewRow label="City" value={form.city.trim() || "—"} />
-              <ReviewRow label="Logo" value={form.logoUrl.trim() || "—"} />
-              <ReviewRow label="Banner" value={form.bannerUrl.trim() || "—"} />
+              <ReviewImageRow
+                colors={colors}
+                label="Logo"
+                value={form.logoUrl}
+                aspect="square"
+              />
+              <ReviewImageRow
+                colors={colors}
+                label="Banner"
+                value={form.bannerUrl}
+                aspect="wide"
+              />
               <Text style={styles.reviewNote}>
                 {isEdit
                   ? "Saving will resubmit your shop for admin review."
@@ -341,6 +447,153 @@ function Field({
   );
 }
 
+/**
+ * Empty/filled tile for picking a logo or banner image. Renders a square
+ * (160×160) tile for logos and a wide 16:9 tile for banners so the cropper
+ * preview matches what buyers will see on the storefront.
+ */
+function ImagePickerTile({
+  colors,
+  label,
+  kind,
+  aspect,
+  value,
+  uploading,
+  disabled,
+  onPick,
+  onRemove,
+}: {
+  colors: ColorPalette;
+  label: string;
+  kind: ImageKind;
+  aspect: "square" | "wide";
+  value: string;
+  uploading: boolean;
+  disabled: boolean;
+  onPick: () => void;
+  onRemove: () => void;
+}) {
+  const tileStyle =
+    aspect === "square"
+      ? { width: 160, height: 160 }
+      : { width: "100%" as const, aspectRatio: 16 / 9 };
+  const display = resolveImageUri(value);
+  const hasImage = !!display;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.text, fontFamily: "Inter_500Medium", fontSize: 13 }}>
+        {label}
+      </Text>
+      <View style={{ alignItems: aspect === "square" ? "flex-start" : "stretch" }}>
+        <View
+          style={[
+            tileStyle,
+            {
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              overflow: "hidden",
+              justifyContent: "center",
+              alignItems: "center",
+            },
+          ]}
+        >
+          {hasImage ? (
+            <>
+              <Image
+                source={{ uri: display! }}
+                style={{ width: "100%", height: "100%" }}
+                contentFit="cover"
+              />
+              {!uploading && (
+                <Pressable
+                  accessibilityLabel={`Remove ${kind}`}
+                  onPress={onRemove}
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    right: 6,
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: "rgba(0,0,0,0.55)",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                  hitSlop={8}
+                >
+                  <Feather name="x" size={16} color={colors.white} />
+                </Pressable>
+              )}
+            </>
+          ) : (
+            <Pressable
+              accessibilityLabel={`Add ${kind}`}
+              onPress={onPick}
+              disabled={disabled || uploading}
+              style={{
+                width: "100%",
+                height: "100%",
+                justifyContent: "center",
+                alignItems: "center",
+                gap: 6,
+                opacity: disabled ? 0.5 : 1,
+              }}
+            >
+              <Feather name="camera" size={28} color={colors.primary} />
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: 12,
+                  fontFamily: "Inter_500Medium",
+                }}
+              >
+                Tap to upload
+              </Text>
+            </Pressable>
+          )}
+          {uploading && (
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: "rgba(0,0,0,0.35)",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <ActivityIndicator color={colors.white} />
+            </View>
+          )}
+        </View>
+        {hasImage && !uploading && (
+          <Pressable
+            onPress={onPick}
+            disabled={disabled}
+            hitSlop={8}
+            style={{ marginTop: 8 }}
+          >
+            <Text
+              style={{
+                color: colors.primary,
+                fontSize: 13,
+                fontFamily: "Inter_500Medium",
+              }}
+            >
+              Replace
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
 function ReviewRow({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
@@ -351,6 +604,42 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
       <Text style={{ flex: 1, color: colors.text, fontFamily: "Inter_500Medium", fontSize: 14 }}>
         {value}
       </Text>
+    </View>
+  );
+}
+
+function ReviewImageRow({
+  colors,
+  label,
+  value,
+  aspect,
+}: {
+  colors: ColorPalette;
+  label: string;
+  value: string;
+  aspect: "square" | "wide";
+}) {
+  const display = resolveImageUri(value);
+  const tileStyle =
+    aspect === "square"
+      ? { width: 64, height: 64 }
+      : { width: 120, aspectRatio: 16 / 9 };
+  return (
+    <View style={{ flexDirection: "row", paddingVertical: 6, gap: 12, alignItems: "center" }}>
+      <Text style={{ color: colors.textMuted, width: 70, fontFamily: "Inter_400Regular", fontSize: 13 }}>
+        {label}
+      </Text>
+      {display ? (
+        <Image
+          source={{ uri: display }}
+          style={[tileStyle, { borderRadius: 8, backgroundColor: colors.surface }]}
+          contentFit="cover"
+        />
+      ) : (
+        <Text style={{ flex: 1, color: colors.text, fontFamily: "Inter_500Medium", fontSize: 14 }}>
+          —
+        </Text>
+      )}
     </View>
   );
 }

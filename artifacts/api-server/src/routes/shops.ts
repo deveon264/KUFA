@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import multer from "multer";
 import { db } from "@workspace/db";
 import {
   shopsTable,
@@ -34,8 +35,22 @@ import {
   qualifiesForLaunchFreeWindow,
 } from "../lib/shop-launch-window";
 import { getCityCoordinates } from "../city-coordinates";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { sniffImageMimeType } from "../lib/imageType";
+import { stripImageMetadata } from "../lib/imageMetadata";
 
 const router: IRouter = Router();
+
+const objectStorageService = new ObjectStorageService();
+
+function buildPublicObjectPath(objectId: string): string {
+  return `/api/storage/objects/uploads/${objectId}`;
+}
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+});
 
 const NAME_MIN = 2;
 const NAME_MAX = 80;
@@ -285,6 +300,62 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
     res.status(500).json({ error: "Failed to update shop" });
   }
 });
+
+/**
+ * POST /api/shops/upload-image
+ *
+ * Mirrors `/listings/upload-image` and `/users/me/profile-photo`. Accepts a
+ * multipart `image` and returns a host-independent serve URL the mobile app
+ * can pass back as `logoUrl` / `bannerUrl` on `POST /shops/apply` or
+ * `PATCH /shops/me`.
+ *
+ * Auth-only — deliberately does NOT require an existing shop, because the
+ * apply-form uses this endpoint to upload branding before the shop row even
+ * exists. Bytes are EXIF-scrubbed before they leave this process so phone
+ * GPS data never reaches Object Storage.
+ */
+router.post(
+  "/shops/upload-image",
+  authMiddleware,
+  imageUpload.single("image"),
+  async (req: AuthRequest, res) => {
+    try {
+      if (!req.file?.buffer) {
+        res.status(400).json({ error: "Image file is required" });
+        return;
+      }
+
+      const sniffedMime = sniffImageMimeType(req.file.buffer);
+      if (!sniffedMime) {
+        res.status(400).json({
+          error:
+            "Unsupported image type. Allowed: JPEG, PNG, WebP, GIF, HEIC/HEIF.",
+        });
+        return;
+      }
+
+      const fileName =
+        (req.body?.fileName as string | undefined) ||
+        req.file.originalname ||
+        "image.jpg";
+
+      const scrubbedBuffer = stripImageMetadata(req.file.buffer, sniffedMime);
+
+      const { objectId } = await objectStorageService.uploadBuffer({
+        buffer: scrubbedBuffer,
+        contentType: sniffedMime,
+      });
+
+      res.json({
+        url: buildPublicObjectPath(objectId),
+        fileName,
+      });
+    } catch (err) {
+      console.error("uploadShopImage error:", err);
+      res.status(500).json({ error: "Failed to upload image" });
+    }
+  },
+);
 
 // ─── Public endpoints (Phase 4) ──────────────────────────────────────────────
 

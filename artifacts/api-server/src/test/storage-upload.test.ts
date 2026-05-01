@@ -289,6 +289,93 @@ describe("POST /api/users/me/profile-photo", () => {
   });
 });
 
+describe("POST /api/shops/upload-image", () => {
+  // The shop apply form uploads its logo + banner BEFORE the shop row exists,
+  // so this endpoint deliberately requires only auth (no approved shop). The
+  // tests below pin that behaviour so a future "must own a shop" guard
+  // doesn't get added by accident.
+  it("stores the upload and returns a public serve URL pointing at /api/storage/objects/uploads/<uuid>", async () => {
+    const user = await createUser("Shop owner");
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", TINY_PNG, {
+        filename: "logo.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.fileName).toBe("logo.png");
+    expect(typeof res.body.url).toBe("string");
+    expect(res.body.url).toMatch(URL_RE);
+
+    expect(fakeStorage.files.size).toBe(1);
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/png");
+    expect(stored.buffer.equals(TINY_PNG)).toBe(true);
+  });
+
+  it("requires authentication", async () => {
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .attach("image", TINY_PNG, {
+        filename: "logo.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(401);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects requests with no `image` field", async () => {
+    const user = await createUser("Shop owner");
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`);
+
+    expect(res.status).toBe(400);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects a non-image upload (text disguised as a PNG) before writing to storage", async () => {
+    const user = await createUser("Shop owner");
+
+    const FAKE_PNG = Buffer.from("nope, just text masquerading as a png", "ascii");
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", FAKE_PNG, {
+        filename: "logo.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/unsupported image type/i);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("works for users without an existing shop (apply-form uploads logo before the shop row exists)", async () => {
+    // No shop is created here on purpose. If a future change accidentally
+    // requires `loadOwnerApprovedShop`, this would flip to 403 and the
+    // apply form would silently break.
+    const user = await createUser("Pre-shop");
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", TINY_PNG, {
+        filename: "banner.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.url).toMatch(URL_RE);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // EXIF stripping
 // ---------------------------------------------------------------------------

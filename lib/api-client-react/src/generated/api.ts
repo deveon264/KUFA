@@ -99,6 +99,7 @@ import type {
   UpdateShopSubscriptionRequest,
   UploadListingImageBody,
   UploadProfilePhotoBody,
+  UploadShopImageBody,
   UploadShopProductImageBody,
   User,
 } from "./api.schemas";
@@ -6667,6 +6668,106 @@ export const useUpdateMyShop = <
   TContext
 > => {
   return useMutation(getUpdateMyShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Mirrors `/listings/upload-image` for the shop apply / edit flow. Accepts
+a multipart `image` and returns a host-independent serve URL the client
+passes back as `logoUrl` or `bannerUrl` on `POST /shops/apply` or
+`PATCH /shops/me`. Auth-only — does not require an existing shop, since
+the apply form uploads branding before the shop row exists.
+
+ * @summary Upload a logo or banner image for a shop
+ */
+export const getUploadShopImageUrl = () => {
+  return `/api/shops/upload-image`;
+};
+
+export const uploadShopImage = async (
+  uploadShopImageBody: UploadShopImageBody,
+  options?: RequestInit,
+): Promise<ImageUploadResponse> => {
+  const formData = new FormData();
+  formData.append(`image`, uploadShopImageBody.image);
+  if (uploadShopImageBody.fileName !== undefined) {
+    formData.append(`fileName`, uploadShopImageBody.fileName);
+  }
+
+  return customFetch<ImageUploadResponse>(getUploadShopImageUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadShopImageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadShopImage>>,
+    TError,
+    { data: BodyType<UploadShopImageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadShopImage>>,
+  TError,
+  { data: BodyType<UploadShopImageBody> },
+  TContext
+> => {
+  const mutationKey = ["uploadShopImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadShopImage>>,
+    { data: BodyType<UploadShopImageBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadShopImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadShopImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadShopImage>>
+>;
+export type UploadShopImageMutationBody = BodyType<UploadShopImageBody>;
+export type UploadShopImageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload a logo or banner image for a shop
+ */
+export const useUploadShopImage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadShopImage>>,
+      TError,
+      { data: BodyType<UploadShopImageBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadShopImage>>,
+  TError,
+  { data: BodyType<UploadShopImageBody> },
+  TContext
+> => {
+  return useMutation(getUploadShopImageMutationOptions(options), queryClient);
 };
 
 /**
