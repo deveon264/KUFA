@@ -83,6 +83,143 @@ async function boostProduct(
     .values({ shopProductId: productId, startsAt, endsAt });
 }
 
+describe("Phase 5 — subscription visibility (GET /api/shops)", () => {
+  it("hides approved shops with subscription_status='none' from the public directory", async () => {
+    const visibleOwner = await createUser("Visible");
+    await seedApprovedShop(visibleOwner.id, { name: "Visible Shop" });
+    const noneOwner = await createUser("NoneSub");
+    await seedApprovedShop(noneOwner.id, {
+      name: "Hidden None",
+      slug: `none-sub-${Date.now()}`,
+      subscriptionStatus: "none",
+    });
+
+    const res = await request(app).get("/api/shops");
+    expect(res.status).toBe(200);
+    expect(res.body.shops).toHaveLength(1);
+    expect(res.body.shops[0].name).toBe("Visible Shop");
+  });
+
+  it("hides approved shops with subscription_status='past_due'", async () => {
+    const visibleOwner = await createUser("Visible PD");
+    await seedApprovedShop(visibleOwner.id, { name: "Visible Shop" });
+    const pastDueOwner = await createUser("PastDue");
+    await seedApprovedShop(pastDueOwner.id, {
+      name: "Hidden Past Due",
+      slug: `past-due-${Date.now()}`,
+      subscriptionStatus: "past_due",
+    });
+
+    const res = await request(app).get("/api/shops");
+    expect(res.status).toBe(200);
+    expect(res.body.shops.map((s: { name: string }) => s.name)).toEqual([
+      "Visible Shop",
+    ]);
+  });
+
+  it("hides approved shops whose launch_free window has elapsed", async () => {
+    const owner = await createUser("Elapsed");
+    const longAgo = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000);
+    const elapsed = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await seedApprovedShop(owner.id, {
+      name: "Window Elapsed",
+      slug: `elapsed-${Date.now()}`,
+      subscriptionStatus: "launch_free",
+      subscriptionStartsAt: longAgo,
+      subscriptionEndsAt: elapsed,
+    });
+
+    const res = await request(app).get("/api/shops");
+    expect(res.status).toBe(200);
+    expect(res.body.shops).toEqual([]);
+  });
+
+  it("includes approved shops with subscription_status='active' inside their window", async () => {
+    const owner = await createUser("Active Sub");
+    await seedApprovedShop(owner.id, {
+      name: "Active Visible",
+      subscriptionStatus: "active",
+    });
+    const res = await request(app).get("/api/shops");
+    expect(res.status).toBe(200);
+    expect(res.body.shops.map((s: { name: string }) => s.name)).toEqual([
+      "Active Visible",
+    ]);
+  });
+
+  it("hides hidden shops from GET /api/shops/:id (404)", async () => {
+    const owner = await createUser("ID None");
+    const id = await seedApprovedShop(owner.id, {
+      slug: `id-none-${Date.now()}`,
+      subscriptionStatus: "none",
+    });
+    const res = await request(app).get(`/api/shops/${id}`);
+    expect(res.status).toBe(404);
+  });
+
+  it("hides products of a hidden shop from GET /api/shops/:id/products (404)", async () => {
+    const owner = await createUser("Cat None");
+    const id = await seedApprovedShop(owner.id, {
+      slug: `cat-none-${Date.now()}`,
+      subscriptionStatus: "past_due",
+    });
+    const categoryId = await ensureCategory();
+    await seedActiveProduct(id, categoryId);
+    const res = await request(app).get(`/api/shops/${id}/products`);
+    expect(res.status).toBe(404);
+  });
+
+  it("hides products on a hidden shop from GET /api/shop-products/:id (404)", async () => {
+    const owner = await createUser("PD Detail");
+    const shopId = await seedApprovedShop(owner.id, {
+      slug: `pd-detail-${Date.now()}`,
+      subscriptionStatus: "past_due",
+    });
+    const categoryId = await ensureCategory();
+    const productId = await seedActiveProduct(shopId, categoryId);
+    const res = await request(app).get(`/api/shop-products/${productId}`);
+    expect(res.status).toBe(404);
+  });
+
+  it("hides boosted products on a hidden shop from GET /api/shop-products/promoted", async () => {
+    const owner = await createUser("PD Promo");
+    const shopId = await seedApprovedShop(owner.id, {
+      slug: `pd-promo-${Date.now()}`,
+      subscriptionStatus: "expired",
+      // expired window must be in the past too
+      subscriptionEndsAt: new Date(Date.now() - 1000),
+    });
+    const categoryId = await ensureCategory();
+    const productId = await seedActiveProduct(shopId, categoryId);
+    const now = Date.now();
+    await boostProduct(
+      productId,
+      new Date(now - 60_000),
+      new Date(now + 60_000),
+    );
+    const res = await request(app).get("/api/shop-products/promoted");
+    expect(res.status).toBe(200);
+    expect(res.body.products).toEqual([]);
+  });
+
+  it("hides featured-shop entries when their subscription is past_due", async () => {
+    const owner = await createUser("PD Featured");
+    const shopId = await seedApprovedShop(owner.id, {
+      slug: `pd-feat-${Date.now()}`,
+      subscriptionStatus: "past_due",
+    });
+    const now = Date.now();
+    await boostShop(
+      shopId,
+      new Date(now - 60_000),
+      new Date(now + 60_000),
+    );
+    const res = await request(app).get("/api/shops?featured=true");
+    expect(res.status).toBe(200);
+    expect(res.body.shops).toEqual([]);
+  });
+});
+
 describe("GET /api/shops (public)", () => {
   it("returns only approved shops, never pending/rejected/suspended", async () => {
     const a = await createUser("Approved Owner");
@@ -191,12 +328,51 @@ describe("GET /api/shops (public)", () => {
     expect(ids).not.toContain(expiredShop);
   });
 
-  it("featured=true returns an empty page when no boosts are active (does not fall back to recent)", async () => {
+  it("featured=true falls back to recent visible shops when no boosts are active (Phase 5)", async () => {
+    // No boost rows. Phase 5 fills the carousel with non-boosted visible
+    // shops by createdAt desc so the surface always renders something
+    // useful even before any shop has paid for a boost.
     const owner = await createUser("Plain Owner");
-    await seedApprovedShop(owner.id);
+    const id = await seedApprovedShop(owner.id, { name: "Recent Plain" });
     const res = await request(app).get("/api/shops?featured=true");
     expect(res.status).toBe(200);
-    expect(res.body.shops).toEqual([]);
+    expect(res.body.shops.length).toBe(1);
+    expect(res.body.shops[0].id).toBe(id);
+  });
+
+  it("featured=true mixes boosted-first then recent visible shops, capped at 6", async () => {
+    const now = Date.now();
+    const past = new Date(now - 24 * 60 * 60 * 1000);
+    const future = new Date(now + 24 * 60 * 60 * 1000);
+
+    // 2 boosted shops.
+    const boostedIds: number[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const owner = await createUser(`Mix Boost ${i}`);
+      const shopId = await seedApprovedShop(owner.id, {
+        name: `Boost ${i}`,
+        slug: `mix-boost-${i}-${now}`,
+      });
+      await boostShop(shopId, past, future);
+      boostedIds.push(shopId);
+    }
+
+    // 5 plain visible shops — total candidate count is 7 but the carousel
+    // is bounded at 6.
+    for (let i = 0; i < 5; i += 1) {
+      const owner = await createUser(`Mix Plain ${i}`);
+      await seedApprovedShop(owner.id, {
+        name: `Plain ${i}`,
+        slug: `mix-plain-${i}-${now}`,
+      });
+    }
+
+    const res = await request(app).get("/api/shops?featured=true");
+    expect(res.status).toBe(200);
+    expect(res.body.shops.length).toBe(6);
+    // First 2 entries must be the boosted shops (in their order).
+    expect(res.body.shops[0].id).toBe(boostedIds[0]);
+    expect(res.body.shops[1].id).toBe(boostedIds[1]);
   });
 
   it("paginates with page+limit and reports total + totalPages", async () => {
@@ -221,6 +397,7 @@ describe("GET /api/shops (public)", () => {
   it("paginates correctly when sort=distance (no overlap, no missing rows beyond page 1)", async () => {
     const cities = ["Windhoek", "Swakopmund", "Walvis Bay", "Oshakati", "Rundu"];
     const seeded: number[] = [];
+    const futureEnds = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     for (let i = 0; i < cities.length; i += 1) {
       const owner = await createUser(`Distance Owner ${i}`);
       const [row] = await db
@@ -230,7 +407,9 @@ describe("GET /api/shops (public)", () => {
           name: `Distance Shop ${i}`,
           slug: `distance-${i}-${Date.now()}`,
           status: "approved",
-          subscriptionStatus: "none",
+          subscriptionStatus: "launch_free",
+          subscriptionStartsAt: new Date(),
+          subscriptionEndsAt: futureEnds,
           city: cities[i],
           approvedAt: new Date(),
         })

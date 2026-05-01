@@ -293,3 +293,134 @@ describe("Admin endpoints", () => {
     expect(res.body.status).toBe("suspended");
   });
 });
+
+describe("Admin subscription override (Phase 5)", () => {
+  it("rejects non-admin callers with 403", async () => {
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+    const res = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ status: "active" });
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 404 for an unknown shop id", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const res = await request(app)
+      .post(`/api/admin/shops/9999999/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "active" });
+    expect(res.status).toBe(404);
+  });
+
+  it("validates the body — missing/invalid status returns 400", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+    const bad = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "lol_not_real" });
+    expect(bad.status).toBe(400);
+  });
+
+  it("sets status='active' with a +30-day default window", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "active" });
+    expect(res.status).toBe(200);
+    expect(res.body.subscriptionStatus).toBe("active");
+    const start = new Date(res.body.subscriptionStartsAt).getTime();
+    const end = new Date(res.body.subscriptionEndsAt).getTime();
+    const days = (end - start) / (1000 * 60 * 60 * 24);
+    expect(days).toBeGreaterThan(29.5);
+    expect(days).toBeLessThan(30.5);
+  });
+
+  it("sets status='launch_free' with a +90-day default window", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id, {
+      subscriptionStatus: "none",
+      subscriptionStartsAt: null,
+      subscriptionEndsAt: null,
+    });
+
+    const res = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "launch_free" });
+    expect(res.status).toBe(200);
+    expect(res.body.subscriptionStatus).toBe("launch_free");
+    const start = new Date(res.body.subscriptionStartsAt).getTime();
+    const end = new Date(res.body.subscriptionEndsAt).getTime();
+    const days = (end - start) / (1000 * 60 * 60 * 24);
+    expect(days).toBeGreaterThan(89.5);
+    expect(days).toBeLessThan(90.5);
+  });
+
+  it("status='none' clears both timestamps", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "none" });
+    expect(res.status).toBe(200);
+    expect(res.body.subscriptionStatus).toBe("none");
+    expect(res.body.subscriptionStartsAt).toBeNull();
+    expect(res.body.subscriptionEndsAt).toBeNull();
+  });
+
+  it("respects explicit startsAt / endsAt overrides", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+
+    const startsAt = new Date("2026-01-01T00:00:00Z").toISOString();
+    const endsAt = new Date("2026-02-01T00:00:00Z").toISOString();
+    const res = await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "active", startsAt, endsAt });
+    expect(res.status).toBe(200);
+    expect(new Date(res.body.subscriptionStartsAt).toISOString()).toBe(startsAt);
+    expect(new Date(res.body.subscriptionEndsAt).toISOString()).toBe(endsAt);
+  });
+
+  it("setting status='past_due' makes the shop disappear from the public directory", async () => {
+    const admin = await createUser("Admin");
+    await makeAdmin(admin.id);
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+
+    const before = await request(app).get("/api/shops");
+    expect(before.body.shops.map((s: { id: number }) => s.id)).toContain(
+      shopId,
+    );
+
+    await request(app)
+      .post(`/api/admin/shops/${shopId}/subscription`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ status: "past_due" });
+
+    const after = await request(app).get("/api/shops");
+    expect(after.body.shops.map((s: { id: number }) => s.id)).not.toContain(
+      shopId,
+    );
+  });
+});

@@ -32,6 +32,7 @@ import {
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
+import { getEffectiveShopVisibility } from "../lib/shop-launch-window";
 
 /**
  * Shop product CRUD (Phase 3).
@@ -584,6 +585,9 @@ router.get(
       const now = new Date();
       // Aggregate boosts per product so a product with overlapping boost
       // rows only appears once. Order by the most recent `startsAt`.
+      // Phase 5 — shop must be `approved` AND inside a valid subscription
+      // window (launch_free / active with future endsAt). A product on a
+      // past_due / expired shop is hidden even if its own boost is live.
       const boostRows = await db
         .select({
           productId: shopProductBoostsTable.shopProductId,
@@ -601,6 +605,11 @@ router.get(
         .where(
           and(
             eq(shopsTable.status, "approved"),
+            inArray(shopsTable.subscriptionStatus, [
+              "launch_free" as const,
+              "active" as const,
+            ]),
+            gte(shopsTable.subscriptionEndsAt, now),
             eq(shopProductsTable.status, "active"),
             lte(shopProductBoostsTable.startsAt, now),
             gte(shopProductBoostsTable.endsAt, now),
@@ -741,8 +750,14 @@ router.get(
           return;
         }
       } else {
-        // Public viewer rules: only show active products on approved shops.
-        if (shop.status !== "approved" || product.status !== "active") {
+        // Public viewer rules: only show active products on shops that
+        // pass the Phase 5 visibility check (approved + valid subscription
+        // window). Hidden shops 404 — same response shape as a non-existent
+        // product so we never leak that the shop exists but is hidden.
+        if (
+          !getEffectiveShopVisibility(shop, new Date()).visible ||
+          product.status !== "active"
+        ) {
           res.status(404).json({ error: "Product not found" });
           return;
         }

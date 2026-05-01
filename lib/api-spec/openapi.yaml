@@ -1431,18 +1431,25 @@ paths:
         owner-derived rating + review count, an active product count, and an
         optional distance when `lat`/`lng` are supplied.
 
+        Phase 5 visibility rule: a shop only surfaces here when its
+        `subscription_status` is `launch_free` or `active` and its
+        `subscription_ends_at` is in the future. Approved shops with
+        `none` / `past_due` / `expired` subscriptions are hidden from
+        every public list, detail, catalog, and embedded card surface.
+
         Supports filtering by free-text shop name (`q`), promoted/featured
-        recency (`featured=true`, capped at 6 most-recently-boosted shops),
-        and three sort modes: `recent` (default), `rating`, and `distance`
-        (requires `lat` + `lng`, otherwise falls back to `recent`).
+        recency (`featured=true`, capped at 6 entries), and three sort
+        modes: `recent` (default), `rating`, and `distance` (requires
+        `lat` + `lng`, otherwise falls back to `recent`).
       parameters:
         - name: featured
           in: query
           description: |
-            When `true`, return only shops that currently have an active
-            `shop_boosts` row (now between startsAt and endsAt), ordered by
-            most-recently-boosted first, capped at 6 entries. Pagination is
-            ignored for this mode.
+            When `true`, return shops with an active `shop_boosts` row
+            (now between startsAt and endsAt) first, ordered by
+            most-recently-boosted, then fill remaining slots with
+            non-boosted visible shops by `created_at` desc. Capped at 6
+            entries total. Pagination is ignored for this mode.
           schema:
             type: boolean
         - name: q
@@ -1689,6 +1696,61 @@ paths:
                 $ref: "#/components/schemas/Shop"
         "400":
           description: Reason required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Shop not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/shops/{id}/subscription:
+    post:
+      operationId: adminUpdateShopSubscription
+      tags: [shops]
+      summary: Override a shop's subscription window (admin)
+      description: |
+        Phase 5 admin override — stamps `subscription_status` (and the
+        accompanying `subscription_starts_at` / `subscription_ends_at`
+        window) directly on a shop without going through a payment provider.
+        Used by QA tooling and internal tests to simulate launch_free /
+        active / past_due / expired states. When transitioning to
+        `launch_free` or `active` and `endsAt` is omitted, the server
+        stamps a sensible default window (`launch_free` → +90 days,
+        `active` → +30 days). Transitioning to `none` clears both window
+        timestamps.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShopSubscriptionRequest"
+      responses:
+        "200":
+          description: Updated shop with the new subscription window applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "400":
+          description: Invalid status or date input
           content:
             application/json:
               schema:
@@ -3777,6 +3839,28 @@ components:
           maxLength: 1000
       required:
         - reason
+
+    UpdateShopSubscriptionRequest:
+      type: object
+      description: |
+        Body shape for `POST /admin/shops/{id}/subscription`. `status` is
+        the canonical subscription state to apply. `startsAt` and `endsAt`
+        are optional ISO timestamps; when omitted, the server picks
+        defaults (see endpoint description).
+      properties:
+        status:
+          type: string
+          enum: [none, launch_free, active, past_due, expired]
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - status
 
     ShopProduct:
       type: object

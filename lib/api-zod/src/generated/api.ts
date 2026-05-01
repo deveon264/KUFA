@@ -1136,10 +1136,16 @@ pending, and rejected shops are never returned. Each row includes the
 owner-derived rating + review count, an active product count, and an
 optional distance when `lat`/`lng` are supplied.
 
+Phase 5 visibility rule: a shop only surfaces here when its
+`subscription_status` is `launch_free` or `active` and its
+`subscription_ends_at` is in the future. Approved shops with
+`none` / `past_due` / `expired` subscriptions are hidden from
+every public list, detail, catalog, and embedded card surface.
+
 Supports filtering by free-text shop name (`q`), promoted/featured
-recency (`featured=true`, capped at 6 most-recently-boosted shops),
-and three sort modes: `recent` (default), `rating`, and `distance`
-(requires `lat` + `lng`, otherwise falls back to `recent`).
+recency (`featured=true`, capped at 6 entries), and three sort
+modes: `recent` (default), `rating`, and `distance` (requires
+`lat` + `lng`, otherwise falls back to `recent`).
 
  * @summary List public (approved) shops
  */
@@ -1152,7 +1158,7 @@ export const GetShopsQueryParams = zod.object({
     .boolean()
     .optional()
     .describe(
-      "When `true`, return only shops that currently have an active\n`shop_boosts` row (now between startsAt and endsAt), ordered by\nmost-recently-boosted first, capped at 6 entries. Pagination is\nignored for this mode.\n",
+      "When `true`, return shops with an active `shop_boosts` row\n(now between startsAt and endsAt) first, ordered by\nmost-recently-boosted, then fill remaining slots with\nnon-boosted visible shops by `created_at` desc. Capped at 6\nentries total. Pagination is ignored for this mode.\n",
     ),
   q: zod.coerce
     .string()
@@ -1442,6 +1448,58 @@ export const AdminRejectShopBody = zod.object({
 });
 
 export const AdminRejectShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Phase 5 admin override — stamps `subscription_status` (and the
+accompanying `subscription_starts_at` / `subscription_ends_at`
+window) directly on a shop without going through a payment provider.
+Used by QA tooling and internal tests to simulate launch_free /
+active / past_due / expired states. When transitioning to
+`launch_free` or `active` and `endsAt` is omitted, the server
+stamps a sensible default window (`launch_free` → +90 days,
+`active` → +30 days). Transitioning to `none` clears both window
+timestamps.
+
+ * @summary Override a shop's subscription window (admin)
+ */
+export const AdminUpdateShopSubscriptionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminUpdateShopSubscriptionBody = zod
+  .object({
+    status: zod.enum(["none", "launch_free", "active", "past_due", "expired"]),
+    startsAt: zod.date().nullish(),
+    endsAt: zod.date().nullish(),
+  })
+  .describe(
+    "Body shape for `POST \/admin\/shops\/{id}\/subscription`. `status` is\nthe canonical subscription state to apply. `startsAt` and `endsAt`\nare optional ISO timestamps; when omitted, the server picks\ndefaults (see endpoint description).\n",
+  );
+
+export const AdminUpdateShopSubscriptionResponse = zod.object({
   id: zod.number(),
   ownerId: zod.number(),
   name: zod.string(),

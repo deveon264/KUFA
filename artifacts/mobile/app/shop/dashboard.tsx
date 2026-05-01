@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   RefreshControl,
@@ -172,6 +173,65 @@ export default function ShopDashboardScreen() {
       )
     : null;
 
+  // Phase 5 — derive the banner copy + a flag for whether the public
+  // surfaces are currently hiding this shop. The owner needs to understand
+  // both why their shop has dropped off (`past_due` / `expired`) and what
+  // their next action is (renew, when payments wire up).
+  const subStatus = shop.subscriptionStatus;
+  const inWindow =
+    (subStatus === "launch_free" || subStatus === "active") &&
+    subEnds !== null &&
+    subEnds.getTime() > Date.now();
+  const hiddenFromBuyers =
+    !inWindow &&
+    (subStatus === "past_due" ||
+      subStatus === "expired" ||
+      subStatus === "none" ||
+      subEnds === null ||
+      (subEnds !== null && subEnds.getTime() <= Date.now()));
+
+  let bannerLabel = "Shop status";
+  let bannerTitle = `Live · @${shop.slug}`;
+  let bannerSubtitle: string | null = null;
+  let showRenewCta = false;
+
+  if (subStatus === "launch_free" && inWindow && daysLeft !== null) {
+    bannerSubtitle = `Free intro period — ${daysLeft} day${
+      daysLeft === 1 ? "" : "s"
+    } left`;
+  } else if (subStatus === "active" && inWindow) {
+    bannerSubtitle = "Subscription · Active";
+  } else if (subStatus === "past_due") {
+    bannerLabel = "Action needed";
+    bannerTitle = "Hidden from buyers";
+    bannerSubtitle =
+      "Payment past due — your shop is hidden from buyers until you renew.";
+    showRenewCta = true;
+  } else if (subStatus === "expired") {
+    bannerLabel = "Action needed";
+    bannerTitle = "Subscription expired";
+    bannerSubtitle = "Renew to make your shop visible again.";
+    showRenewCta = true;
+  } else if (subStatus === "none") {
+    bannerLabel = "Action needed";
+    bannerTitle = "No active subscription";
+    bannerSubtitle = "Start a subscription to make your shop visible.";
+    showRenewCta = true;
+  } else if (hiddenFromBuyers) {
+    // launch_free / active but the window has elapsed.
+    bannerLabel = "Action needed";
+    bannerTitle = "Window ended";
+    bannerSubtitle = "Renew to keep your shop visible to buyers.";
+    showRenewCta = true;
+  }
+
+  const onRenewPress = () => {
+    Alert.alert(
+      "Coming soon",
+      "Subscription renewal is launching soon. We'll notify you when it goes live.",
+    );
+  };
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -202,23 +262,26 @@ export default function ShopDashboardScreen() {
         }
       >
         <LinearGradient
-          colors={colors.gradient}
+          colors={
+            hiddenFromBuyers ? [colors.error, "#E8A76F"] : colors.gradient
+          }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}
         >
-          <Text style={styles.heroLabel}>Shop status</Text>
-          <Text style={styles.heroTitle}>Live · @{shop.slug}</Text>
-          {shop.subscriptionStatus === "launch_free" && daysLeft !== null && (
-            <Text style={styles.heroSubtitle}>
-              Launch-free window · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
-            </Text>
+          <Text style={styles.heroLabel}>{bannerLabel}</Text>
+          <Text style={styles.heroTitle}>{bannerTitle}</Text>
+          {bannerSubtitle && (
+            <Text style={styles.heroSubtitle}>{bannerSubtitle}</Text>
           )}
-          {shop.subscriptionStatus === "active" && (
-            <Text style={styles.heroSubtitle}>Subscription · Active</Text>
-          )}
-          {shop.subscriptionStatus === "none" && (
-            <Text style={styles.heroSubtitle}>No active subscription yet</Text>
+          {showRenewCta && (
+            <Pressable
+              testID="shop-renew-cta"
+              onPress={onRenewPress}
+              style={styles.renewBtn}
+            >
+              <Text style={styles.renewBtnText}>Renew (coming soon)</Text>
+            </Pressable>
           )}
         </LinearGradient>
 
@@ -460,6 +523,21 @@ const createStyles = (c: ColorPalette) =>
       fontFamily: "Inter_400Regular",
       fontSize: 13,
       marginTop: 4,
+    },
+    renewBtn: {
+      marginTop: 12,
+      alignSelf: "flex-start",
+      backgroundColor: "rgba(255,255,255,0.18)",
+      borderColor: "rgba(255,255,255,0.55)",
+      borderWidth: 1,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+    },
+    renewBtnText: {
+      color: c.white,
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 13,
     },
     actionGrid: {
       flexDirection: "row",

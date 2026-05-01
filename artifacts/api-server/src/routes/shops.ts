@@ -30,6 +30,7 @@ import {
 import { generateUniqueShopSlug } from "../lib/shop-slug";
 import {
   computeLaunchFreeEndsAt,
+  getEffectiveShopVisibility,
   qualifiesForLaunchFreeWindow,
 } from "../lib/shop-launch-window";
 import { getCityCoordinates } from "../city-coordinates";
@@ -307,6 +308,30 @@ function haversineKm(
   return Math.round(R * c * 10) / 10;
 }
 
+/**
+ * Phase 5 — SQL-side visibility predicate for public reads.
+ *
+ * A shop surfaces to the public when:
+ *  - `status = 'approved'`, AND
+ *  - `subscription_status IN ('launch_free', 'active')`, AND
+ *  - `subscription_ends_at IS NOT NULL` AND `subscription_ends_at > now`.
+ *
+ * Mirrors `getEffectiveShopVisibility` in `shop-launch-window.ts`. The pure
+ * helper is what the JS-side filtering paths use (e.g. shops loaded out of
+ * a join hydration); this fragment is what the SQL paths use so totals,
+ * pagination, and ordering all see the same set.
+ */
+function visibleShopSqlConditions(now: Date) {
+  return [
+    eq(shopsTable.status, "approved" as const),
+    inArray(shopsTable.subscriptionStatus, [
+      "launch_free" as const,
+      "active" as const,
+    ]),
+    gte(shopsTable.subscriptionEndsAt, now),
+  ];
+}
+
 // Mirrors ShopSummary in openapi.yaml plus optional discovery fields.
 interface PublicShopRow {
   id: number;
@@ -468,9 +493,14 @@ router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
       50,
     );
 
+    const now = new Date();
+
     if (featured) {
-      const now = new Date();
       const FEATURED_LIMIT = 6;
+      // Boosted shops first, ordered by most-recent boost startsAt. Phase 5
+      // requires the visibility filter to apply here too — a shop with an
+      // active boost row but a past_due / expired subscription should NOT
+      // make the carousel.
       const boostRows = await db
         .select({
           shopId: shopBoostsTable.shopId,
@@ -480,7 +510,7 @@ router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
         .innerJoin(shopsTable, eq(shopsTable.id, shopBoostsTable.shopId))
         .where(
           and(
-            eq(shopsTable.status, "approved"),
+            ...visibleShopSqlConditions(now),
             lte(shopBoostsTable.startsAt, now),
             gte(shopBoostsTable.endsAt, now),
           ),
@@ -489,19 +519,47 @@ router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
         .orderBy(desc(sql`MAX(${shopBoostsTable.startsAt})`))
         .limit(FEATURED_LIMIT);
 
-      if (boostRows.length === 0) {
-        res.json({ shops: [], total: 0, page: 1, totalPages: 0 });
-        return;
-      }
+      const boostedIds = boostRows.map((b) => b.shopId);
+      const boostOrder = new Map(boostRows.map((b, idx) => [b.shopId, idx]));
 
-      const featuredShops = await db
-        .select()
-        .from(shopsTable)
-        .where(inArray(shopsTable.id, boostRows.map((b) => b.shopId)));
-      const order = new Map(boostRows.map((b, idx) => [b.shopId, idx]));
-      featuredShops.sort(
-        (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+      // Fill remaining slots with non-boosted visible shops, ordered by
+      // createdAt desc, so the carousel always renders something useful
+      // even before any shop has paid for a boost.
+      const remainingSlots = FEATURED_LIMIT - boostedIds.length;
+      const fallbackShops =
+        remainingSlots > 0
+          ? await db
+              .select()
+              .from(shopsTable)
+              .where(
+                and(
+                  ...visibleShopSqlConditions(now),
+                  ...(boostedIds.length > 0
+                    ? [
+                        sql`${shopsTable.id} NOT IN (${sql.join(
+                          boostedIds.map((id) => sql`${id}`),
+                          sql`, `,
+                        )})`,
+                      ]
+                    : []),
+                ),
+              )
+              .orderBy(desc(shopsTable.createdAt))
+              .limit(remainingSlots)
+          : [];
+
+      const boostedShops =
+        boostedIds.length > 0
+          ? await db
+              .select()
+              .from(shopsTable)
+              .where(inArray(shopsTable.id, boostedIds))
+          : [];
+      boostedShops.sort(
+        (a, b) => (boostOrder.get(a.id) ?? 0) - (boostOrder.get(b.id) ?? 0),
       );
+
+      const featuredShops: Shop[] = [...boostedShops, ...fallbackShops];
 
       const meta = await loadShopMeta(featuredShops);
       const formatted = featuredShops.map((s) =>
@@ -524,13 +582,13 @@ router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
         shops: formatted,
         total: formatted.length,
         page: 1,
-        totalPages: 1,
+        totalPages: formatted.length === 0 ? 0 : 1,
       });
       return;
     }
 
-    // Standard listing.
-    const conditions = [eq(shopsTable.status, "approved" as const)];
+    // Standard listing — visibility filter applied here too.
+    const conditions = [...visibleShopSqlConditions(now)];
     if (q.length > 0) {
       conditions.push(ilike(shopsTable.name, `%${q}%`));
     }
@@ -645,8 +703,9 @@ router.get("/shops/:id", optionalAuth, async (req: AuthRequest, res) => {
       .from(shopsTable)
       .where(eq(shopsTable.id, id))
       .limit(1);
-    if (!shop || shop.status !== "approved") {
-      // Don't leak the existence of unapproved shops to the public.
+    if (!shop || !getEffectiveShopVisibility(shop, new Date()).visible) {
+      // Don't leak existence of pending / rejected / suspended shops, or
+      // approved shops whose subscription window has lapsed.
       res.status(404).json({ error: "Shop not found" });
       return;
     }
@@ -718,7 +777,7 @@ router.get(
         .from(shopsTable)
         .where(eq(shopsTable.id, id))
         .limit(1);
-      if (!shop || shop.status !== "approved") {
+      if (!shop || !getEffectiveShopVisibility(shop, new Date()).visible) {
         res.status(404).json({ error: "Shop not found" });
         return;
       }
@@ -933,6 +992,133 @@ router.post(
     } catch (err) {
       console.error("adminRejectShop error:", err);
       res.status(500).json({ error: "Failed to reject shop" });
+    }
+  },
+);
+
+/**
+ * POST /api/admin/shops/:id/subscription
+ *
+ * Phase 5 admin override — lets internal tooling stamp a shop's
+ * subscription window directly without going through a real payment
+ * provider. Body shape:
+ *
+ *   { status: "none" | "launch_free" | "active" | "past_due" | "expired",
+ *     startsAt?: ISO date string,
+ *     endsAt?: ISO date string }
+ *
+ * Defaults: when transitioning into `launch_free` or `active` and no
+ * `endsAt` is supplied, we stamp `now + LAUNCH_FREE_DURATION_DAYS` for
+ * `launch_free` and `now + 30 days` for `active`. When transitioning into
+ * `none` we always clear both timestamps. The endpoint never reads or
+ * writes a payment provider record — that's reserved for a later phase.
+ */
+router.post(
+  "/admin/shops/:id/subscription",
+  authMiddleware,
+  adminMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(400).json({ error: "Invalid shop id" });
+        return;
+      }
+      const allowedStatuses = new Set([
+        "none",
+        "launch_free",
+        "active",
+        "past_due",
+        "expired",
+      ]);
+      const status = req.body?.status;
+      if (typeof status !== "string" || !allowedStatuses.has(status)) {
+        res.status(400).json({
+          error:
+            "status must be one of none, launch_free, active, past_due, expired",
+        });
+        return;
+      }
+
+      function parseOptionalDate(
+        value: unknown,
+        field: string,
+      ): Date | null | undefined {
+        if (value === undefined) return undefined;
+        if (value === null) return null;
+        if (typeof value !== "string") {
+          throw new Error(`${field} must be an ISO date string`);
+        }
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) {
+          throw new Error(`${field} must be a valid ISO date string`);
+        }
+        return d;
+      }
+
+      let startsAtInput: Date | null | undefined;
+      let endsAtInput: Date | null | undefined;
+      try {
+        startsAtInput = parseOptionalDate(req.body?.startsAt, "startsAt");
+        endsAtInput = parseOptionalDate(req.body?.endsAt, "endsAt");
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : "Invalid date input",
+        });
+        return;
+      }
+
+      const shop = await loadShopOr404(id, res);
+      if (!shop) return;
+
+      const now = new Date();
+      const updateData: Record<string, unknown> = {
+        subscriptionStatus: status,
+        updatedAt: now,
+      };
+
+      if (status === "none") {
+        // Clearing the subscription wipes both timestamps so the shop drops
+        // out of the public surfaces immediately.
+        updateData.subscriptionStartsAt = null;
+        updateData.subscriptionEndsAt = null;
+      } else if (status === "launch_free" || status === "active") {
+        updateData.subscriptionStartsAt =
+          startsAtInput !== undefined ? startsAtInput : now;
+        if (endsAtInput !== undefined) {
+          updateData.subscriptionEndsAt = endsAtInput;
+        } else if (status === "launch_free") {
+          updateData.subscriptionEndsAt = computeLaunchFreeEndsAt(now);
+        } else {
+          // 30 days is just a sane default for an admin-stamped active
+          // window — the real payment integration will set this off the
+          // billing period.
+          const ends = new Date(now.getTime());
+          ends.setUTCDate(ends.getUTCDate() + 30);
+          updateData.subscriptionEndsAt = ends;
+        }
+      } else {
+        // past_due / expired — keep existing window endpoints unless the
+        // caller explicitly supplied new ones, so we don't lose the
+        // historical record of when the subscription started.
+        if (startsAtInput !== undefined) {
+          updateData.subscriptionStartsAt = startsAtInput;
+        }
+        if (endsAtInput !== undefined) {
+          updateData.subscriptionEndsAt = endsAtInput;
+        }
+      }
+
+      const [updated] = await db
+        .update(shopsTable)
+        .set(updateData)
+        .where(eq(shopsTable.id, id))
+        .returning();
+
+      res.json(formatShop(updated));
+    } catch (err) {
+      console.error("adminUpdateShopSubscription error:", err);
+      res.status(500).json({ error: "Failed to update subscription" });
     }
   },
 );

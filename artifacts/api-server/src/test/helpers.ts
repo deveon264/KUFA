@@ -64,10 +64,34 @@ export async function seedApprovedShop(
     name: string;
     slug: string;
     subscriptionStatus: "none" | "launch_free" | "active" | "past_due" | "expired";
+    subscriptionStartsAt: Date | null;
+    subscriptionEndsAt: Date | null;
   }> = {},
 ): Promise<number> {
   const name = overrides.name ?? `Seeded Shop ${ownerId}`;
   const slug = overrides.slug ?? `seeded-shop-${ownerId}-${Date.now()}`;
+  // Phase 5 default: shops surface to the public only when they're inside a
+  // valid subscription window (launch_free or active). The vast majority of
+  // tests want a publicly-visible shop, so the helper now stamps a 90-day
+  // launch_free window by default. Pass `subscriptionStatus` (and optional
+  // start/end overrides) to opt out — e.g. `"none"` for the visibility-rule
+  // tests that explicitly verify hidden shops.
+  const now = new Date();
+  const inputStatus = overrides.subscriptionStatus ?? "launch_free";
+  const defaultEnds = new Date(now.getTime());
+  defaultEnds.setUTCDate(defaultEnds.getUTCDate() + 90);
+  const subscriptionStartsAt =
+    overrides.subscriptionStartsAt !== undefined
+      ? overrides.subscriptionStartsAt
+      : inputStatus === "none"
+        ? null
+        : now;
+  const subscriptionEndsAt =
+    overrides.subscriptionEndsAt !== undefined
+      ? overrides.subscriptionEndsAt
+      : inputStatus === "none"
+        ? null
+        : defaultEnds;
   const [row] = await db
     .insert(shopsTable)
     .values({
@@ -75,7 +99,9 @@ export async function seedApprovedShop(
       name,
       slug,
       status: "approved",
-      subscriptionStatus: overrides.subscriptionStatus ?? "none",
+      subscriptionStatus: inputStatus,
+      subscriptionStartsAt,
+      subscriptionEndsAt,
       approvedAt: new Date(),
     })
     .returning();

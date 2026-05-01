@@ -96,6 +96,7 @@ import type {
   UpdateQuietHoursRequest,
   UpdateQuietHoursResponse,
   UpdateShopProductRequest,
+  UpdateShopSubscriptionRequest,
   UploadListingImageBody,
   UploadProfilePhotoBody,
   UploadShopProductImageBody,
@@ -6272,10 +6273,16 @@ pending, and rejected shops are never returned. Each row includes the
 owner-derived rating + review count, an active product count, and an
 optional distance when `lat`/`lng` are supplied.
 
+Phase 5 visibility rule: a shop only surfaces here when its
+`subscription_status` is `launch_free` or `active` and its
+`subscription_ends_at` is in the future. Approved shops with
+`none` / `past_due` / `expired` subscriptions are hidden from
+every public list, detail, catalog, and embedded card surface.
+
 Supports filtering by free-text shop name (`q`), promoted/featured
-recency (`featured=true`, capped at 6 most-recently-boosted shops),
-and three sort modes: `recent` (default), `rating`, and `distance`
-(requires `lat` + `lng`, otherwise falls back to `recent`).
+recency (`featured=true`, capped at 6 entries), and three sort
+modes: `recent` (default), `rating`, and `distance` (requires
+`lat` + `lng`, otherwise falls back to `recent`).
 
  * @summary List public (approved) shops
  */
@@ -7090,6 +7097,110 @@ export const useAdminRejectShop = <
   TContext
 > => {
   return useMutation(getAdminRejectShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Phase 5 admin override — stamps `subscription_status` (and the
+accompanying `subscription_starts_at` / `subscription_ends_at`
+window) directly on a shop without going through a payment provider.
+Used by QA tooling and internal tests to simulate launch_free /
+active / past_due / expired states. When transitioning to
+`launch_free` or `active` and `endsAt` is omitted, the server
+stamps a sensible default window (`launch_free` → +90 days,
+`active` → +30 days). Transitioning to `none` clears both window
+timestamps.
+
+ * @summary Override a shop's subscription window (admin)
+ */
+export const getAdminUpdateShopSubscriptionUrl = (id: number) => {
+  return `/api/admin/shops/${id}/subscription`;
+};
+
+export const adminUpdateShopSubscription = async (
+  id: number,
+  updateShopSubscriptionRequest: UpdateShopSubscriptionRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getAdminUpdateShopSubscriptionUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateShopSubscriptionRequest),
+  });
+};
+
+export const getAdminUpdateShopSubscriptionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateShopSubscription>>,
+    TError,
+    { id: number; data: BodyType<UpdateShopSubscriptionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUpdateShopSubscription>>,
+  TError,
+  { id: number; data: BodyType<UpdateShopSubscriptionRequest> },
+  TContext
+> => {
+  const mutationKey = ["adminUpdateShopSubscription"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUpdateShopSubscription>>,
+    { id: number; data: BodyType<UpdateShopSubscriptionRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminUpdateShopSubscription(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUpdateShopSubscriptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUpdateShopSubscription>>
+>;
+export type AdminUpdateShopSubscriptionMutationBody =
+  BodyType<UpdateShopSubscriptionRequest>;
+export type AdminUpdateShopSubscriptionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Override a shop's subscription window (admin)
+ */
+export const useAdminUpdateShopSubscription = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminUpdateShopSubscription>>,
+      TError,
+      { id: number; data: BodyType<UpdateShopSubscriptionRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminUpdateShopSubscription>>,
+  TError,
+  { id: number; data: BodyType<UpdateShopSubscriptionRequest> },
+  TContext
+> => {
+  return useMutation(
+    getAdminUpdateShopSubscriptionMutationOptions(options),
+    queryClient,
+  );
 };
 
 /**

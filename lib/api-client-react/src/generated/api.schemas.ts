@@ -896,6 +896,30 @@ export interface RejectShopRequest {
   reason: string;
 }
 
+export type UpdateShopSubscriptionRequestStatus =
+  (typeof UpdateShopSubscriptionRequestStatus)[keyof typeof UpdateShopSubscriptionRequestStatus];
+
+export const UpdateShopSubscriptionRequestStatus = {
+  none: "none",
+  launch_free: "launch_free",
+  active: "active",
+  past_due: "past_due",
+  expired: "expired",
+} as const;
+
+/**
+ * Body shape for `POST /admin/shops/{id}/subscription`. `status` is
+the canonical subscription state to apply. `startsAt` and `endsAt`
+are optional ISO timestamps; when omitted, the server picks
+defaults (see endpoint description).
+
+ */
+export interface UpdateShopSubscriptionRequest {
+  status: UpdateShopSubscriptionRequestStatus;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}
+
 export type ShopProductCondition =
   | (typeof ShopProductCondition)[keyof typeof ShopProductCondition]
   | null;
@@ -1142,10 +1166,11 @@ export type GetNotificationPermissionStatsParams = {
 
 export type GetShopsParams = {
   /**
- * When `true`, return only shops that currently have an active
-`shop_boosts` row (now between startsAt and endsAt), ordered by
-most-recently-boosted first, capped at 6 entries. Pagination is
-ignored for this mode.
+ * When `true`, return shops with an active `shop_boosts` row
+(now between startsAt and endsAt) first, ordered by
+most-recently-boosted, then fill remaining slots with
+non-boosted visible shops by `created_at` desc. Capped at 6
+entries total. Pagination is ignored for this mode.
 
  */
   featured?: boolean;

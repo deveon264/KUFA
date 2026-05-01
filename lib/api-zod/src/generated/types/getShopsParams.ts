@@ -9,10 +9,11 @@ import type { GetShopsSort } from "./getShopsSort";
 
 export type GetShopsParams = {
   /**
- * When `true`, return only shops that currently have an active
-`shop_boosts` row (now between startsAt and endsAt), ordered by
-most-recently-boosted first, capped at 6 entries. Pagination is
-ignored for this mode.
+ * When `true`, return shops with an active `shop_boosts` row
+(now between startsAt and endsAt) first, ordered by
+most-recently-boosted, then fill remaining slots with
+non-boosted visible shops by `created_at` desc. Capped at 6
+entries total. Pagination is ignored for this mode.
 
  */
   featured?: boolean;

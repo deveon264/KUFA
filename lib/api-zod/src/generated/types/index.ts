@@ -123,6 +123,8 @@ export * from "./updateQuietHoursResponse";
 export * from "./updateShopProductRequest";
 export * from "./updateShopProductRequestCondition";
 export * from "./updateShopProductRequestStatus";
+export * from "./updateShopSubscriptionRequest";
+export * from "./updateShopSubscriptionRequestStatus";
 export * from "./uploadListingImageBody";
 export * from "./uploadProfilePhotoBody";
 export * from "./uploadShopProductImageBody";
