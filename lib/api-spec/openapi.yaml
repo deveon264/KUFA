@@ -424,6 +424,7 @@ paths:
           in: query
           schema:
             type: string
+            enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
         - name: city
           in: query
           schema:
@@ -2750,7 +2751,7 @@ components:
           type: string
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
         city:
           type: string
         lat:
@@ -2836,7 +2837,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
         city:
           type: string
         lat:
@@ -2871,7 +2872,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
         city:
           type: string
         lat:
@@ -3659,7 +3660,7 @@ components:
           nullable: true
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
           nullable: true
         city:
           type: string
@@ -3935,7 +3936,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
           nullable: true
         city:
           type: string
@@ -3992,7 +3993,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
           nullable: true
         city:
           type: string
@@ -4034,7 +4035,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
           nullable: true
         city:
           type: string
@@ -4082,7 +4083,7 @@ components:
           type: integer
         condition:
           type: string
-          enum: [new, good, used, fair, poor]
+          enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
           nullable: true
         city:
           type: string

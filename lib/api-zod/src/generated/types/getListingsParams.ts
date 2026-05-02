@@ -5,6 +5,7 @@
  * KUFA Marketplace API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetListingsCondition } from "./getListingsCondition";
 import type { GetListingsSort } from "./getListingsSort";
 
 export type GetListingsParams = {
@@ -12,7 +13,7 @@ export type GetListingsParams = {
   categoryId?: number;
   minPrice?: number;
   maxPrice?: number;
-  condition?: string;
+  condition?: GetListingsCondition;
   city?: string;
   lat?: number;
   lng?: number;

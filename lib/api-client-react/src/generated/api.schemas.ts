@@ -278,6 +278,10 @@ export const ListingCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export interface SellerInfo {
@@ -321,6 +325,10 @@ export const CreateListingRequestCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export interface CreateListingRequest {
@@ -345,6 +353,10 @@ export const UpdateListingRequestCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export interface UpdateListingRequest {
@@ -764,6 +776,10 @@ export const ShopProductDetailCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export type ShopProductDetailStatus =
@@ -941,6 +957,10 @@ export const ShopProductCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export type ShopProductStatus =
@@ -982,6 +1002,10 @@ export const InsertShopProductCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export interface InsertShopProduct {
@@ -1009,6 +1033,10 @@ export const CreateShopProductRequestCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export type CreateShopProductRequestStatus =
@@ -1046,6 +1074,10 @@ export const UpdateShopProductRequestCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
 
 export type UpdateShopProductRequestStatus =
@@ -1124,7 +1156,7 @@ export type GetListingsParams = {
   categoryId?: number;
   minPrice?: number;
   maxPrice?: number;
-  condition?: string;
+  condition?: GetListingsCondition;
   city?: string;
   lat?: number;
   lng?: number;
@@ -1138,6 +1170,21 @@ export type GetListingsParams = {
   featured?: boolean;
   userId?: number;
 };
+
+export type GetListingsCondition =
+  (typeof GetListingsCondition)[keyof typeof GetListingsCondition];
+
+export const GetListingsCondition = {
+  new: "new",
+  good: "good",
+  used: "used",
+  fair: "fair",
+  poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
+} as const;
 
 export type GetListingsSort =
   (typeof GetListingsSort)[keyof typeof GetListingsSort];

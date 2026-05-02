@@ -30,6 +30,7 @@ export * from "./errorResponse";
 export * from "./forgotPasswordRequest";
 export * from "./forgotPasswordResponse";
 export * from "./getConversationsParams";
+export * from "./getListingsCondition";
 export * from "./getListingsParams";
 export * from "./getListingsSort";
 export * from "./getMyShopProductsParams";

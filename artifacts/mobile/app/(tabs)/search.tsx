@@ -109,7 +109,7 @@ export default function SearchScreen() {
     if (search) p.search = search;
     if (selectedCategory) p.categoryId = selectedCategory;
     if (selectedCity) p.city = selectedCity;
-    if (selectedCondition) p.condition = selectedCondition;
+    if (selectedCondition) p.condition = selectedCondition as GetListingsParams["condition"];
     if (minPrice) p.minPrice = parseInt(minPrice);
     if (maxPrice) p.maxPrice = parseInt(maxPrice);
     if (nearbyMode && userLat !== null && userLng !== null) {

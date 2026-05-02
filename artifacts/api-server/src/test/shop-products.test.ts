@@ -185,6 +185,43 @@ describe("POST /api/shop-products", () => {
       .send({ ...basePayload(categoryId), status: "frozen" });
     expect(res.status).toBe(400);
   });
+
+  // Conditions are documented in the OpenAPI spec as a 9-value enum:
+  // the original five (new/good/used/fair/poor) plus the four
+  // temperature options (fresh/frozen/warm/cold) used for food and
+  // livestock SKUs. The mobile UI exposes all nine — the server must
+  // accept and round-trip every one of them.
+  it.each(["fresh", "frozen", "warm", "cold"] as const)(
+    "accepts and round-trips condition=%s end-to-end",
+    async (cond) => {
+      const { owner, categoryId } = await setupApprovedShopOwner();
+      const create = await request(app)
+        .post("/api/shop-products")
+        .set("Authorization", `Bearer ${owner.token}`)
+        .send({ ...basePayload(categoryId), condition: cond });
+      expect(create.status).toBe(201);
+      expect(create.body.condition).toBe(cond);
+
+      const fetched = await request(app)
+        .get(`/api/shop-products/${create.body.id}`)
+        .set("Authorization", `Bearer ${owner.token}`);
+      expect(fetched.status).toBe(200);
+      expect(fetched.body.condition).toBe(cond);
+    },
+  );
+
+  it("rejects a truly unknown condition with 400 listing all 9 valid values", async () => {
+    const { owner, categoryId } = await setupApprovedShopOwner();
+    const res = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ ...basePayload(categoryId), condition: "garbage" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/condition must be one of/);
+    for (const v of ["new", "good", "used", "fair", "poor", "fresh", "frozen", "warm", "cold"]) {
+      expect(res.body.error).toContain(v);
+    }
+  });
 });
 
 describe("GET /api/shop-products", () => {
@@ -543,6 +580,44 @@ describe("PATCH /api/shop-products/:id", () => {
       .set("Authorization", `Bearer ${owner.token}`)
       .send({ status: "in_progress" });
     expect(res.status).toBe(400);
+  });
+
+  // PATCH must accept the new temperature conditions too, not just POST.
+  // Sellers commonly create a draft as `new` then update to e.g. `fresh`
+  // after photographing the item.
+  it("PATCH updates condition from `new` to `fresh` and persists", async () => {
+    const { owner, categoryId } = await setupApprovedShopOwner();
+    const created = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(basePayload(categoryId));
+    expect(created.body.condition).toBe("new");
+
+    const res = await request(app)
+      .patch(`/api/shop-products/${created.body.id}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ condition: "fresh" });
+    expect(res.status).toBe(200);
+    expect(res.body.condition).toBe("fresh");
+
+    const refetched = await request(app)
+      .get(`/api/shop-products/${created.body.id}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(refetched.body.condition).toBe("fresh");
+  });
+
+  it("PATCH rejects an unknown condition with 400", async () => {
+    const { owner, categoryId } = await setupApprovedShopOwner();
+    const created = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(basePayload(categoryId));
+    const res = await request(app)
+      .patch(`/api/shop-products/${created.body.id}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ condition: "lukewarm" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/condition must be one of/);
   });
 
   it("returns 403 when the owner's shop is no longer approved (cannot edit while suspended)", async () => {

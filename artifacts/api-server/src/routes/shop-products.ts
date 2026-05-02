@@ -63,7 +63,22 @@ const router: IRouter = Router();
 
 // ─── Validation helpers ──────────────────────────────────────────────────────
 
-const ALLOWED_CONDITIONS = new Set(["new", "good", "used", "fair", "poor"]);
+// Mirrors the `condition` enum in `lib/api-spec/openapi.yaml` (Listing,
+// CreateListingRequest, ShopProduct, etc.). Keep this list and the spec
+// in lockstep — the existing five plus the four temperature options
+// (fresh/frozen/warm/cold) used for food, livestock, and similar SKUs.
+const ALLOWED_CONDITIONS = [
+  "new",
+  "good",
+  "used",
+  "fair",
+  "poor",
+  "fresh",
+  "frozen",
+  "warm",
+  "cold",
+] as const;
+const ALLOWED_CONDITIONS_SET = new Set<string>(ALLOWED_CONDITIONS);
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 5000;
@@ -168,8 +183,11 @@ function validateProductInput(
       out.condition = null;
     } else if (typeof input.condition !== "string") {
       return badRequest(res, "condition must be a string");
-    } else if (!ALLOWED_CONDITIONS.has(input.condition)) {
-      return badRequest(res, "condition must be one of new, good, used, fair, poor");
+    } else if (!ALLOWED_CONDITIONS_SET.has(input.condition)) {
+      return badRequest(
+        res,
+        `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
+      );
     } else {
       out.condition = input.condition;
     }

@@ -23,6 +23,34 @@ const imageUpload = multer({
 
 const router: IRouter = Router();
 
+// Mirrors the `condition` enum in `lib/api-spec/openapi.yaml` (Listing,
+// CreateListingRequest, UpdateListingRequest, plus the `GET /listings`
+// query parameter). Keep this list, the spec, and
+// `routes/shop-products.ts` ALLOWED_CONDITIONS in lockstep — the same
+// nine values must be valid everywhere a `condition` flows through the
+// API.
+const ALLOWED_CONDITIONS = [
+  "new",
+  "good",
+  "used",
+  "fair",
+  "poor",
+  "fresh",
+  "frozen",
+  "warm",
+  "cold",
+] as const;
+const ALLOWED_CONDITIONS_SET = new Set<string>(ALLOWED_CONDITIONS);
+
+function validateConditionInput(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || !ALLOWED_CONDITIONS_SET.has(value)) {
+    return "__INVALID__";
+  }
+  return value;
+}
+
 interface CategoryRow {
   id: number;
   name: string;
@@ -233,7 +261,19 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
     if (categoryId) conditions.push(eq(listingsTable.categoryId, parseInt(categoryId as string)));
     if (minPrice) conditions.push(gte(listingsTable.price, parseFloat(minPrice as string)));
     if (maxPrice) conditions.push(lte(listingsTable.price, parseFloat(maxPrice as string)));
-    if (condition) conditions.push(eq(listingsTable.condition, condition as string));
+    if (condition) {
+      // Validate against the same nine-value enum the OpenAPI spec
+      // documents for both request bodies and the listings query
+      // parameter. An unknown value would silently match nothing —
+      // prefer a loud 400 so typos surface as contract errors.
+      if (typeof condition !== "string" || !ALLOWED_CONDITIONS_SET.has(condition)) {
+        res.status(400).json({
+          error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
+        });
+        return;
+      }
+      conditions.push(eq(listingsTable.condition, condition));
+    }
     if (city) conditions.push(ilike(listingsTable.city, `%${city}%`));
     if (featured === "true") conditions.push(eq(listingsTable.isFeatured, true));
     if (userId) conditions.push(eq(listingsTable.userId, parseInt(userId as string)));
@@ -370,6 +410,17 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
+    // Validate `condition` against the same nine-value enum the OpenAPI
+    // spec documents. The shop-products route applies the same guard so
+    // both endpoints reject the same shapes.
+    const validatedCondition = validateConditionInput(condition);
+    if (validatedCondition === "__INVALID__") {
+      res.status(400).json({
+        error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
+      });
+      return;
+    }
+
     let parsedLat = lat ? parseFloat(lat) : null;
     let parsedLng = lng ? parseFloat(lng) : null;
 
@@ -386,7 +437,7 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
       description,
       price: parseFloat(price),
       categoryId: parseInt(categoryId),
-      condition: condition || null,
+      condition: validatedCondition ?? null,
       city,
       lat: parsedLat,
       lng: parsedLng,
@@ -480,7 +531,16 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     if (description) updateData.description = description;
     if (price !== undefined) updateData.price = parseFloat(price);
     if (categoryId) updateData.categoryId = parseInt(categoryId);
-    if (condition !== undefined) updateData.condition = condition || null;
+    if (condition !== undefined) {
+      const validatedCondition = validateConditionInput(condition);
+      if (validatedCondition === "__INVALID__") {
+        res.status(400).json({
+          error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
+        });
+        return;
+      }
+      updateData.condition = validatedCondition ?? null;
+    }
     if (city) updateData.city = city;
     if (lat !== undefined) updateData.lat = lat ? parseFloat(lat) : null;
     if (lng !== undefined) updateData.lng = lng ? parseFloat(lng) : null;

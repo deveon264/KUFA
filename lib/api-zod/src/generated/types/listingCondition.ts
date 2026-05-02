@@ -15,4 +15,8 @@ export const ListingCondition = {
   used: "used",
   fair: "fair",
   poor: "poor",
+  fresh: "fresh",
+  frozen: "frozen",
+  warm: "warm",
+  cold: "cold",
 } as const;
