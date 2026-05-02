@@ -92,6 +92,13 @@ export const NOTIFICATION_TYPE_TO_CATEGORY: Record<string, string> = {
   // buyers. The dedicated tap destination (the dashboard renew flow)
   // is wired in PushNotificationHandler, not via the deep-link `url`.
   "shop:subscription_expiry": "account",
+  // TIN-certificate expiry warnings (Task #244) ride the same always-on
+  // `account` category so a vendor can never accidentally mute the only
+  // proactive heads-up they get before their TIN lapses and admins
+  // start moving toward suspension. The dedicated tap destination
+  // (the resubmit form) is wired in PushNotificationHandler, not via
+  // the deep-link `url`.
+  "shop:tin_expiry": "account",
 };
 
 /**

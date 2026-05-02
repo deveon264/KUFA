@@ -4,7 +4,9 @@ import {
   LAUNCH_FREE_DURATION_DAYS,
   BOOST_DURATION_DAYS,
   SHOP_EXPIRY_WARNING_DAYS,
+  SHOP_TIN_EXPIRY_WARNING_DAYS,
   type ShopExpiryWarningDay,
+  type ShopTinExpiryWarningDay,
 } from "@workspace/api-zod";
 
 /**
@@ -20,7 +22,9 @@ export {
   LAUNCH_FREE_DURATION_DAYS,
   BOOST_DURATION_DAYS,
   SHOP_EXPIRY_WARNING_DAYS,
+  SHOP_TIN_EXPIRY_WARNING_DAYS,
   type ShopExpiryWarningDay,
+  type ShopTinExpiryWarningDay,
 };
 
 /**
@@ -247,6 +251,112 @@ export function pickPendingExpiryWarning(
   const daysUntil = (endsAt.getTime() - now.getTime()) / ONE_DAY_MS;
 
   for (const zone of SHOP_EXPIRY_WARNING_ZONES) {
+    if (
+      daysUntil > zone.lower &&
+      daysUntil <= zone.upper &&
+      !alreadySent.has(zone.window)
+    ) {
+      return zone.window;
+    }
+  }
+  return null;
+}
+
+/**
+ * The (lower, upper] zone for each TIN-certificate warning window in
+ * `SHOP_TIN_EXPIRY_WARNING_DAYS`. Same construction rule as
+ * `SHOP_EXPIRY_WARNING_ZONES` but without the 0-day post-expiry zone:
+ * the TIN warning ladder stops at 3 days because we deliberately do
+ * not fire after the certificate has already lapsed (admin tooling
+ * surfaces expired TINs separately, and a "your TIN is now expired"
+ * push without a renewed certificate to upload would be noise).
+ *
+ * With the default windows: 3 → (0, 3], 14 → (3, 14], 30 → (14, 30].
+ * Returned tightest-first so callers can iterate to surface the most
+ * urgent unfired warning.
+ */
+export const SHOP_TIN_EXPIRY_WARNING_ZONES: ReadonlyArray<{
+  window: ShopTinExpiryWarningDay;
+  lower: number;
+  upper: number;
+}> = (() => {
+  const ascending = [...SHOP_TIN_EXPIRY_WARNING_DAYS].sort((a, b) => a - b);
+  return ascending.map((window, idx) => {
+    const lower = idx === 0 ? 0 : ascending[idx - 1]!;
+    return { window, lower, upper: window };
+  }).sort((a, b) => a.upper - b.upper); // tightest-first
+})();
+
+/**
+ * Tightest lower bound and widest upper bound across every TIN
+ * warning zone, used by the scheduler to bound the SQL candidate set.
+ *
+ * With the default windows: lower = 0 days, upper = 30 days.
+ */
+export const SHOP_TIN_EXPIRY_WARNING_DAYS_RANGE: {
+  earliestDays: number;
+  latestDays: number;
+} = {
+  earliestDays: Math.min(...SHOP_TIN_EXPIRY_WARNING_ZONES.map((z) => z.lower)),
+  latestDays: Math.max(...SHOP_TIN_EXPIRY_WARNING_ZONES.map((z) => z.upper)),
+};
+
+/**
+ * Structural subset of `Shop` that {@link pickPendingTinExpiryWarning}
+ * actually reads. Pinned as `Pick<Shop, ...>` (not just an inline type)
+ * so adding a column to `shops.ts` doesn't accidentally widen this
+ * contract — the scheduler's narrow `db.select({...})` deliberately
+ * omits columns the notifier doesn't need, and we want the typechecker
+ * to catch it the moment we read a new column here without first
+ * selecting it.
+ */
+export type TinExpiryWarningCandidate = Pick<
+  Shop,
+  "status" | "tinExpiresAt"
+>;
+
+/**
+ * Decides which TIN-expiry warning window — if any — should fire for
+ * the given shop+now pair. Mirrors `pickPendingExpiryWarning` for
+ * subscriptions but keyed against the vendor's TIN certificate.
+ *
+ * Rules (kept pure so the scheduler test can drive them with fixed
+ * timestamps and an in-memory `alreadySent` set):
+ *
+ *   - The shop must be `approved`. Pending/rejected/suspended shops
+ *     don't show to buyers anyway, so warning the owner about an
+ *     expiring TIN is noise — and a rejected shop likely has the
+ *     wrong TIN attached in the first place.
+ *   - `tinExpiresAt` must be set. Legacy shops (created before
+ *     Task #238) carry a NULL TIN expiry and are silently skipped
+ *     so the scheduler doesn't crash on them.
+ *   - For each warning window D ∈ {30, 14, 3}, the zone "the shop is
+ *     currently inside it" is `(D_lower, D] days` where `D_lower` is
+ *     the next-smaller window (or 0 for D=3). Once a shop enters a
+ *     tighter zone, the looser windows stop being chosen even if
+ *     they were missed earlier — the scheduler always surfaces the
+ *     most-actionable warning.
+ *   - No post-expiry (D=0) window: an already-expired TIN is
+ *     surfaced by the admin tooling and there's nothing actionable
+ *     to push at that point that the owner hasn't already seen.
+ *   - `alreadySent` is the set of windows that have already been
+ *     stamped in `shop_tin_warnings` for this (shop, tinExpiresAt)
+ *     pair, so the helper never returns a window that's already
+ *     been delivered.
+ */
+export function pickPendingTinExpiryWarning(
+  shop: TinExpiryWarningCandidate,
+  now: Date,
+  alreadySent: ReadonlySet<number>,
+): ShopTinExpiryWarningDay | null {
+  if (shop.status !== "approved") return null;
+  const expiresAt = shop.tinExpiresAt;
+  if (!expiresAt) return null;
+
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  const daysUntil = (expiresAt.getTime() - now.getTime()) / ONE_DAY_MS;
+
+  for (const zone of SHOP_TIN_EXPIRY_WARNING_ZONES) {
     if (
       daysUntil > zone.lower &&
       daysUntil <= zone.upper &&

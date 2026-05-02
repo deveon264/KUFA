@@ -4,9 +4,11 @@ import {
   LAUNCH_FREE_DURATION_DAYS,
   LAUNCH_FREE_SHOP_LIMIT,
   SHOP_EXPIRY_WARNING_DAYS,
+  SHOP_TIN_EXPIRY_WARNING_DAYS,
   computeLaunchFreeEndsAt,
   evaluateLaunchWindow,
   pickPendingExpiryWarning,
+  pickPendingTinExpiryWarning,
   qualifiesForLaunchFreeWindow,
 } from "./shop-launch-window";
 
@@ -259,5 +261,136 @@ describe("pickPendingExpiryWarning", () => {
     const sent = new Set([14]);
     pickPendingExpiryWarning(withEndsAt(5), NOW, sent);
     expect(Array.from(sent)).toEqual([14]);
+  });
+});
+
+describe("pickPendingTinExpiryWarning", () => {
+  const ONE_DAY = 24 * 60 * 60 * 1000;
+  function withTinExpiresAt(
+    daysFromNow: number,
+    overrides: Partial<Shop> = {},
+  ): Shop {
+    return shop({
+      tinExpiresAt: new Date(NOW.getTime() + daysFromNow * ONE_DAY),
+      ...overrides,
+    });
+  }
+
+  it("declares the configured TIN warning windows in the expected order", () => {
+    // Pin the constant so a future copy/paste regression that changes
+    // the array (e.g. drops the 30-day early heads-up) is caught by an
+    // assertion that names every window explicitly. The TIN ladder is
+    // intentionally a longer lead than the subscription ladder because
+    // re-issuing a TIN cert from the revenue authority typically takes
+    // weeks, not days.
+    expect(SHOP_TIN_EXPIRY_WARNING_DAYS).toEqual([30, 14, 3]);
+  });
+
+  it("returns null when the shop is not approved", () => {
+    // Pending/rejected/suspended shops don't show to buyers and the
+    // owner is already being told to fix the application — a TIN
+    // warning on top would be noise.
+    for (const status of ["pending", "rejected", "suspended"] as const) {
+      const s = withTinExpiresAt(5, { status });
+      expect(pickPendingTinExpiryWarning(s, NOW, new Set())).toBeNull();
+    }
+  });
+
+  it("returns null when tinExpiresAt is missing", () => {
+    // Legacy shops created before Task #238 carry a NULL TIN expiry
+    // and must be silently skipped — the scheduler can't usefully
+    // remind a vendor about a date we don't know.
+    const s = shop({ tinExpiresAt: null });
+    expect(pickPendingTinExpiryWarning(s, NOW, new Set())).toBeNull();
+  });
+
+  it("returns null when the TIN is well outside the warning windows (e.g. 90 days remaining)", () => {
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(90), NOW, new Set()),
+    ).toBeNull();
+  });
+
+  it("picks the 30-day window when the shop has just entered the (14, 30] zone", () => {
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(30), NOW, new Set()),
+    ).toBe(30);
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(20), NOW, new Set()),
+    ).toBe(30);
+    // Boundary just above 14 still falls in the 30 zone (lower exclusive).
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(14.01), NOW, new Set()),
+    ).toBe(30);
+  });
+
+  it("picks the 14-day window in the (3, 14] zone", () => {
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(14), NOW, new Set()),
+    ).toBe(14);
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(7), NOW, new Set()),
+    ).toBe(14);
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(3.01), NOW, new Set()),
+    ).toBe(14);
+  });
+
+  it("picks the 3-day window in the (0, 3] zone", () => {
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(3), NOW, new Set()),
+    ).toBe(3);
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(1), NOW, new Set()),
+    ).toBe(3);
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(0.01), NOW, new Set()),
+    ).toBe(3);
+  });
+
+  it("goes silent at and past the TIN expiry — no post-expiry final notification", () => {
+    // Unlike the subscription ladder, the TIN ladder has no D=0 zone:
+    // the certificate has already lapsed, the vendor has been hearing
+    // about it for a month, and admin tooling now drives the surface.
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(0), NOW, new Set()),
+    ).toBeNull();
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(-1), NOW, new Set()),
+    ).toBeNull();
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(-30), NOW, new Set()),
+    ).toBeNull();
+  });
+
+  it("returns null when the eligible window has already been sent for this certificate", () => {
+    const s = withTinExpiresAt(10);
+    // 10 days remaining → would normally fire D=14. With 14 stamped as
+    // already sent, we should NOT reach back up to D=30 (too stale)
+    // because the shop is no longer in the (14, 30] zone.
+    expect(pickPendingTinExpiryWarning(s, NOW, new Set([14]))).toBeNull();
+  });
+
+  it("surfaces the most-urgent unfired window, skipping looser ones already delivered", () => {
+    // Daily-cadence path: at 28 days remaining the 30-day was already
+    // sent yesterday, and we should sit silent until we cross into
+    // the next zone.
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(28), NOW, new Set([30])),
+    ).toBeNull();
+    // At 12 days remaining the 30-day was sent before; the eligible
+    // unfired window is now 14.
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(12), NOW, new Set([30])),
+    ).toBe(14);
+    // At 2 days remaining with both 30 and 14 sent: we fire 3.
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(2), NOW, new Set([30, 14])),
+    ).toBe(3);
+  });
+
+  it("does not mutate the provided `alreadySent` set", () => {
+    const sent = new Set([30]);
+    pickPendingTinExpiryWarning(withTinExpiresAt(10), NOW, sent);
+    expect(Array.from(sent)).toEqual([30]);
   });
 });

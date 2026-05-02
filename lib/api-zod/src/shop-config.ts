@@ -23,3 +23,20 @@ export const BOOST_DURATION_DAYS = 7;
  */
 export const SHOP_EXPIRY_WARNING_DAYS = [14, 7, 1, 0] as const;
 export type ShopExpiryWarningDay = (typeof SHOP_EXPIRY_WARNING_DAYS)[number];
+
+/**
+ * TIN-certificate expiry warning windows, in days remaining before
+ * `shops.tinExpiresAt`. Mirrors `SHOP_EXPIRY_WARNING_DAYS` but with a
+ * longer lead time because re-issuing a TIN certificate from the
+ * Namibian revenue authority typically takes weeks, not days — a 3-day
+ * heads-up alone would not give a vendor enough time to act. Listed
+ * largest-first so the scheduler can pick the smallest unfired window
+ * the shop is currently inside (same selection rule the subscription
+ * warning helper uses).
+ *
+ * No 0-day "post-expiry" notification: an expired TIN doesn't auto-hide
+ * the shop the way an expired subscription does, and the existing admin
+ * tooling already surfaces expired TINs separately.
+ */
+export const SHOP_TIN_EXPIRY_WARNING_DAYS = [30, 14, 3] as const;
+export type ShopTinExpiryWarningDay = (typeof SHOP_TIN_EXPIRY_WARNING_DAYS)[number];

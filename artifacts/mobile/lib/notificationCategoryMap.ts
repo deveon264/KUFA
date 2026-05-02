@@ -42,6 +42,14 @@ export const NOTIFICATION_TYPE_TO_NAVIGATE_CATEGORY: Record<string, string> = {
   // still required so the cross-package contract test passes and so a
   // user opening the in-app notification feed sees it grouped sensibly.
   "shop:subscription_expiry": "account",
+  // TIN-certificate expiry warnings (Task #244) — same always-on
+  // `account` category as the subscription warning. The mobile
+  // PushNotificationHandler routes the OS tap to the resubmit form
+  // rather than the preferences row, but the category mapping is
+  // still required so the cross-package contract test passes and
+  // so a user opening the in-app notification feed sees it grouped
+  // sensibly.
+  "shop:tin_expiry": "account",
 };
 
 /**

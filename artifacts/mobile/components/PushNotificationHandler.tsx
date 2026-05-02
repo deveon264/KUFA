@@ -132,6 +132,21 @@ export function navigateForNotification(
       router.push("/shop/dashboard");
       return;
     }
+    case "shop:tin_expiry": {
+      // Owner-side TIN-certificate expiry warning (Task #244) — route
+      // straight to the resubmit form so the vendor can upload a
+      // renewed certificate without hunting through the dashboard.
+      // Same `data.url` rationale as `shop:subscription_expiry`: this
+      // type lives under the always-on `account` category, so the
+      // fallback would point at a non-mutable preferences row, which
+      // is a confusing dead-end when the user actually needs to act
+      // on the certificate.
+      router.push({
+        pathname: "/shop/apply",
+        params: { resubmit: "1" },
+      });
+      return;
+    }
     case "rating": {
       // Recipient is the seller — open their public profile (where reviews show).
       const id = toIdString(data.recipientId);
