@@ -28,6 +28,38 @@ const {
   seedApprovedShop,
 } = await import("./helpers");
 
+/**
+ * Task #238 — Building the full vendor-registration payload by hand at every
+ * call site would drown the suite in noise, and getting one field wrong
+ * silently turns "this test asserts the route's business logic" into "this
+ * test asserts the validator." Funnel everything through this helper so a
+ * future schema tweak (e.g. add a `vendorPhone` requirement) only updates
+ * the helper.
+ */
+function validApplyPayload(
+  name: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  // Use a date well inside the future so this helper survives the suite
+  // running on a slow CI box where the +1y could otherwise straddle a
+  // leap-second boundary.
+  const tinExpiresAt = new Date(
+    Date.now() + 365 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  return {
+    name,
+    vendorFirstName: "Vendor",
+    vendorLastName: "Tester",
+    shopAddress: "1 Test Street, Windhoek",
+    tinNumber: "TIN-12345",
+    tinExpiresAt,
+    tinCertUrl: "/api/storage/objects/uploads/test-cert",
+    tinCertMime: "application/pdf",
+    agreedToTerms: true,
+    ...overrides,
+  };
+}
+
 beforeAll(() => {
   // app is loaded once
 });
@@ -56,7 +88,12 @@ describe("GET /api/shops/me", () => {
     await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "Alice's Antiques", bio: "Vintage finds", city: "Windhoek" });
+      .send(
+        validApplyPayload("Alice's Antiques", {
+          bio: "Vintage finds",
+          city: "Windhoek",
+        }),
+      );
 
     const res = await request(app)
       .get("/api/shops/me")
@@ -80,7 +117,7 @@ describe("POST /api/shops/apply", () => {
     const r1 = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${u1.token}`)
-      .send({ name: "Curio Box" });
+      .send(validApplyPayload("Curio Box"));
     expect(r1.status).toBe(201);
     expect(r1.body.slug).toBe("curio-box");
     expect(r1.body.status).toBe("pending");
@@ -89,7 +126,7 @@ describe("POST /api/shops/apply", () => {
     const r2 = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${u2.token}`)
-      .send({ name: "Curio Box" });
+      .send(validApplyPayload("Curio Box"));
     expect(r2.status).toBe(201);
     expect(r2.body.slug).toBe("curio-box-2");
   });
@@ -99,13 +136,13 @@ describe("POST /api/shops/apply", () => {
     const ok = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "First Try" });
+      .send(validApplyPayload("First Try"));
     expect(ok.status).toBe(201);
 
     const dup = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "Second Try" });
+      .send(validApplyPayload("Second Try"));
     expect(dup.status).toBe(409);
   });
 
@@ -114,14 +151,93 @@ describe("POST /api/shops/apply", () => {
     const tooShort = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "A" });
+      .send(validApplyPayload("A"));
     expect(tooShort.status).toBe(400);
 
     const tooLong = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "x".repeat(81) });
+      .send(validApplyPayload("x".repeat(81)));
     expect(tooLong.status).toBe(400);
+  });
+
+  // ─── Task #238 — vendor / TIN compliance fields ────────────────────────────
+
+  it("persists the full vendor identity + TIN fields on apply, and stamps termsAcceptedAt", async () => {
+    const user = await createUser("Alice");
+    const tinExpiresAt = new Date(
+      Date.now() + 365 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const res = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(
+        validApplyPayload("Alice's Antiques", {
+          vendorFirstName: "Alice",
+          vendorLastName: "Mwananyemba",
+          vendorImageUrl: "/api/storage/objects/uploads/vendor-headshot",
+          shopAddress: "5 Independence Ave, Windhoek",
+          tinNumber: "TIN-77-2026",
+          tinExpiresAt,
+          tinCertUrl: "/api/storage/objects/uploads/cert-12345",
+          tinCertMime: "application/pdf",
+        }),
+      );
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      vendorFirstName: "Alice",
+      vendorLastName: "Mwananyemba",
+      vendorImageUrl: "/api/storage/objects/uploads/vendor-headshot",
+      shopAddress: "5 Independence Ave, Windhoek",
+      tinNumber: "TIN-77-2026",
+      tinCertUrl: "/api/storage/objects/uploads/cert-12345",
+      tinCertMime: "application/pdf",
+    });
+    expect(new Date(res.body.tinExpiresAt).toISOString()).toBe(tinExpiresAt);
+    expect(res.body.termsAcceptedAt).toBeTruthy();
+    expect(
+      Date.now() - new Date(res.body.termsAcceptedAt).getTime(),
+    ).toBeLessThan(60_000);
+  });
+
+  it("rejects a missing required vendor field with 400 (no shop is created)", async () => {
+    const user = await createUser("Alice");
+    const payload = validApplyPayload("Alice's Antiques");
+    delete (payload as Record<string, unknown>).vendorFirstName;
+    const res = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(payload);
+    expect(res.status).toBe(400);
+    expect(typeof res.body.error).toBe("string");
+    expect(res.body.error.toLowerCase()).toContain("vendorfirstname");
+
+    // Verify no row was inserted as a side-effect of the failed validation.
+    const me = await request(app)
+      .get("/api/shops/me")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(me.body).toEqual({ shop: null });
+  });
+
+  it("rejects agreedToTerms !== true with 400", async () => {
+    const user = await createUser("Alice");
+    const res = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(validApplyPayload("Alice's Antiques", { agreedToTerms: false }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/agreedToTerms/i);
+  });
+
+  it("rejects a tinExpiresAt in the past with 400", async () => {
+    const user = await createUser("Alice");
+    const past = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const res = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(validApplyPayload("Alice's Antiques", { tinExpiresAt: past }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/tinExpiresAt/);
   });
 });
 
@@ -134,7 +250,7 @@ describe("PATCH /api/shops/me — resubmission loop", () => {
     const apply = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ name: "Alice's Antiques" });
+      .send(validApplyPayload("Alice's Antiques"));
     const shopId = apply.body.id;
 
     await request(app)
@@ -200,7 +316,7 @@ describe("Admin endpoints", () => {
     const apply = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${applicant.token}`)
-      .send({ name: "Newcomer Goods" });
+      .send(validApplyPayload("Newcomer Goods"));
     const shopId = apply.body.id;
 
     const list = await request(app)
@@ -244,7 +360,7 @@ describe("Admin endpoints", () => {
     const apply = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${applicant.token}`)
-      .send({ name: "Latecomer Goods" });
+      .send(validApplyPayload("Latecomer Goods"));
     const approve = await request(app)
       .post(`/api/admin/shops/${apply.body.id}/approve`)
       .set("Authorization", `Bearer ${admin.token}`)
@@ -262,7 +378,7 @@ describe("Admin endpoints", () => {
     const apply = await request(app)
       .post("/api/shops/apply")
       .set("Authorization", `Bearer ${applicant.token}`)
-      .send({ name: "Alice's Antiques" });
+      .send(validApplyPayload("Alice's Antiques"));
 
     const noReason = await request(app)
       .post(`/api/admin/shops/${apply.body.id}/reject`)

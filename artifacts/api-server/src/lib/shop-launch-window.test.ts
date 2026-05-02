@@ -28,6 +28,18 @@ function shop(overrides: Partial<Shop> = {}): Shop {
     subscriptionStartsAt: null,
     subscriptionEndsAt: null,
     approvedAt: null,
+    // Task #238 — vendor identity & TIN compliance columns. None of the
+    // launch-window helpers read these, but `Shop` requires them, so the
+    // fixture must provide complete null defaults.
+    vendorFirstName: null,
+    vendorLastName: null,
+    vendorImageUrl: null,
+    shopAddress: null,
+    tinNumber: null,
+    tinExpiresAt: null,
+    tinCertUrl: null,
+    tinCertMime: null,
+    termsAcceptedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

@@ -26,6 +26,18 @@ function makeShop(overrides: Partial<Shop> = {}): Shop {
     subscriptionStatus: "launch_free",
     subscriptionStartsAt: NOW,
     subscriptionEndsAt: FUTURE,
+    // Task #238 — vendor identity & TIN compliance columns. The launch-window
+    // helpers don't read these, but the `Shop` type now requires them, so
+    // null them out here so the fixture stays a complete `Shop`.
+    vendorFirstName: null,
+    vendorLastName: null,
+    vendorImageUrl: null,
+    shopAddress: null,
+    tinNumber: null,
+    tinExpiresAt: null,
+    tinCertUrl: null,
+    tinCertMime: null,
+    termsAcceptedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

@@ -9,8 +9,14 @@
 /**
  * Payload submitted by a user opting in to become a shop owner. The
 ownerId is implicit (taken from the JWT) and a slug is derived from
-`name` server-side, so neither field appears here. Identity / KYC
-fields like TIN are intentionally NOT collected in Phase 2.
+`name` server-side, so neither field appears here.
+
+Task #238 expanded this into a full vendor registration. The
+vendor identity fields (`vendorFirstName`, `vendorLastName`),
+the `shopAddress`, the TIN compliance trio
+(`tinNumber`, `tinExpiresAt`, `tinCertUrl`), and the
+`agreedToTerms` flag are required for new applications. They are
+nullable in the schema only so old rows survive the migration.
 
  */
 export interface ApplyForShopRequest {
@@ -24,4 +30,34 @@ export interface ApplyForShopRequest {
   city?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorFirstName: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorLastName: string;
+  /** Optional vendor head-shot URL returned by `/shops/upload-image`. */
+  vendorImageUrl?: string | null;
+  /**
+   * @minLength 2
+   * @maxLength 500
+   */
+  shopAddress: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  tinNumber: string;
+  /** Must be a future date — the server returns 400 otherwise. */
+  tinExpiresAt: Date;
+  /** URL returned by `POST /shops/upload-document` (the TIN certificate). */
+  tinCertUrl: string;
+  /** Sniffed mime returned by `POST /shops/upload-document`. Persisted so the admin / owner UI knows how to render the file. */
+  tinCertMime?: string | null;
+  /** Must be `true` for new applications. The server stamps `termsAcceptedAt = now` when set. */
+  agreedToTerms: boolean;
 }

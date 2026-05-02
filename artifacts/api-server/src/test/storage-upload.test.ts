@@ -376,15 +376,17 @@ describe("POST /api/shops/upload-image", () => {
   });
 
   it("rejects an oversized upload with HTTP 413 before writing to storage", async () => {
-    // multer is configured with a 25MB cap on this route. We send 26MB so
-    // multer's `LIMIT_FILE_SIZE` triggers; the route's wrapper middleware
-    // must translate that into a deterministic 413 with a human-readable
-    // message instead of letting it bubble up as a generic 500. The bytes
-    // start with a real PNG signature so a future "sniff first" change
-    // would still hit the size guard before reading the magic bytes.
+    // Task #238 tightened the cap on this route from 25 MB to 2 MB
+    // (vendor head-shots / logos / banners are decorative). We send 3 MB
+    // so multer's `LIMIT_FILE_SIZE` triggers; the route's wrapper
+    // middleware must translate that into a deterministic 413 with a
+    // human-readable message instead of letting it bubble up as a
+    // generic 500. The bytes start with a real PNG signature so a future
+    // "sniff first" change would still hit the size guard before reading
+    // the magic bytes.
     const user = await createUser("Oversize");
 
-    const oversize = Buffer.alloc(26 * 1024 * 1024, 0x00);
+    const oversize = Buffer.alloc(3 * 1024 * 1024, 0x00);
     // Real PNG signature so the rejection is unambiguously about size,
     // not about MIME sniffing.
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(
@@ -1499,5 +1501,118 @@ describe("GET /api/storage/objects/uploads/:id round-trips the uploaded bytes", 
 
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "Object not found" });
+  });
+});
+
+// ─── Task #238 — POST /api/shops/upload-document ──────────────────────────────
+//
+// The vendor-registration flow needs to upload a TIN compliance certificate
+// (PDF/DOC/DOCX or photo of the cert). It funnels through a separate route
+// from listing/profile photos because:
+//  - the size cap is larger (2MB vs the 1MB image cap), and
+//  - the allowed MIME set is wider (PDF / Word docs in addition to images).
+// We exercise happy path, oversize, mime-sniff failure, and auth here so the
+// route stays honest about what it stores.
+
+const TINY_PDF = Buffer.concat([
+  // %PDF-1.4 magic header — the sniffer recognises this as application/pdf
+  // regardless of what filename/content-type the client claims.
+  Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1"),
+  Buffer.alloc(64, 0),
+]);
+
+describe("POST /api/shops/upload-document (Task #238 — TIN compliance docs)", () => {
+  it("stores a PDF upload and returns a public serve URL pointing at /api/storage/objects/uploads/<uuid>", async () => {
+    const user = await createUser("VendorPdf");
+
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("file", TINY_PDF, {
+        filename: "tin-cert.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.fileName).toBe("tin-cert.pdf");
+    expect(res.body.mime).toBe("application/pdf");
+    expect(typeof res.body.url).toBe("string");
+    expect(res.body.url).toMatch(URL_RE);
+
+    expect(fakeStorage.files.size).toBe(1);
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("application/pdf");
+    expect(stored.buffer.equals(TINY_PDF)).toBe(true);
+  });
+
+  it("accepts an image (PNG) of the certificate as well", async () => {
+    const user = await createUser("VendorImg");
+
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("file", TINY_PNG, {
+        filename: "tin-cert.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.mime).toBe("image/png");
+    expect(res.body.url).toMatch(URL_RE);
+  });
+
+  it("rejects a payload over the 2MB cap with 413 (and does not write to storage)", async () => {
+    const user = await createUser("VendorBig");
+    // 2.5MB of zeros prefixed with the PDF magic so the sniff would otherwise
+    // succeed — multer must trip on size BEFORE the sniff is reached.
+    const HUGE = Buffer.concat([TINY_PDF, Buffer.alloc(2.5 * 1024 * 1024, 0)]);
+
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("file", HUGE, {
+        filename: "huge.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(413);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects an unsupported mime (text disguised as PDF) before writing to storage", async () => {
+    const user = await createUser("VendorBad");
+    const FAKE = Buffer.from("hello world, definitely not a real document", "ascii");
+
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("file", FAKE, {
+        filename: "fake.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/unsupported document/i);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("rejects requests with no `file` field with 400", async () => {
+    const user = await createUser("VendorNo");
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(res.status).toBe(400);
+    expect(fakeStorage.files.size).toBe(0);
+  });
+
+  it("requires authentication (401 when no Bearer token)", async () => {
+    const res = await request(app)
+      .post("/api/shops/upload-document")
+      .attach("file", TINY_PDF, {
+        filename: "tin-cert.pdf",
+        contentType: "application/pdf",
+      });
+    expect(res.status).toBe(401);
+    expect(fakeStorage.files.size).toBe(0);
   });
 });

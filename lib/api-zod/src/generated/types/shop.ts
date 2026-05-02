@@ -17,6 +17,21 @@ export interface Shop {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   city?: string | null;
+  /** Vendor's legal first name (Task */
+  vendorFirstName?: string | null;
+  vendorLastName?: string | null;
+  /** Square (1:1) head-shot uploaded via `POST /shops/upload-image`. */
+  vendorImageUrl?: string | null;
+  /** Free-form physical/postal address of the shop. Nullable for legacy rows; new applications require it. */
+  shopAddress?: string | null;
+  tinNumber?: string | null;
+  tinExpiresAt?: Date | null;
+  /** Object Storage URL of the uploaded TIN certificate (PDF / DOC / image). */
+  tinCertUrl?: string | null;
+  /** Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile. */
+  tinCertMime?: string | null;
+  /** Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form. */
+  termsAcceptedAt?: Date | null;
   status: ShopStatus;
   rejectionReason?: string | null;
   subscriptionStatus: ShopSubscriptionStatus;

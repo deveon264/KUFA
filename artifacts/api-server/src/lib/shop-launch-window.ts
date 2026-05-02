@@ -215,8 +215,21 @@ export const SHOP_EXPIRY_WARNING_DAYS_RANGE: {
   latestDays: Math.max(...SHOP_EXPIRY_WARNING_ZONES.map((z) => z.upper)),
 };
 
+/**
+ * Structural subset of `Shop` that {@link pickPendingExpiryWarning} actually
+ * reads. Pinned as `Pick<Shop, ...>` (not just an inline type) so adding a
+ * column to `shops.ts` doesn't accidentally widen this contract — the
+ * scheduler's narrow `db.select({...})` deliberately omits columns the
+ * notifier doesn't need, and we want the typechecker to catch it the
+ * moment we read a new column here without first selecting it.
+ */
+export type ExpiryWarningCandidate = Pick<
+  Shop,
+  "status" | "subscriptionStatus" | "subscriptionEndsAt"
+>;
+
 export function pickPendingExpiryWarning(
-  shop: Shop,
+  shop: ExpiryWarningCandidate,
   now: Date,
   alreadySent: ReadonlySet<number>,
 ): ShopExpiryWarningDay | null {

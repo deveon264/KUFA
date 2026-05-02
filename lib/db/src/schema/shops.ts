@@ -24,6 +24,19 @@ export const shopsTable = pgTable("shops", {
   logoUrl: text("logo_url"),
   bannerUrl: text("banner_url"),
   city: text("city"),
+  // Task #238 — full vendor registration. All new columns are nullable so
+  // pre-existing shops created under the old short apply form continue to
+  // round-trip without a backfill. New applications enforce the required
+  // subset via the apply zod schema in the route, not the column type.
+  vendorFirstName: text("vendor_first_name"),
+  vendorLastName: text("vendor_last_name"),
+  vendorImageUrl: text("vendor_image_url"),
+  shopAddress: text("shop_address"),
+  tinNumber: text("tin_number"),
+  tinExpiresAt: timestamp("tin_expires_at"),
+  tinCertUrl: text("tin_cert_url"),
+  tinCertMime: text("tin_cert_mime"),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
   status: text("status").notNull().default("pending").$type<ShopStatus>(),
   rejectionReason: text("rejection_reason"),
   subscriptionStatus: text("subscription_status")

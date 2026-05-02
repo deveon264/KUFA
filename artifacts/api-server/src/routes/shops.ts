@@ -47,11 +47,25 @@ function buildPublicObjectPath(objectId: string): string {
   return `/api/storage/objects/uploads/${objectId}`;
 }
 
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+// Task #238 tightened the shop image cap from 25 MB to 2 MB. Vendor
+// head-shots, logos, and storefront banners are decorative — a 2 MB cap is
+// plenty for a high-quality JPEG/PNG and prevents a careless camera-roll
+// upload from blowing through the seller's data plan and our Object
+// Storage bill. Listing / message image caps live in their own routes and
+// are NOT changed here.
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+// Vendor compliance documents (TIN cert, etc.) share the same 2 MB cap —
+// these are PDFs / scans, not full-resolution product photography.
+const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_IMAGE_BYTES },
+});
+
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_DOCUMENT_BYTES },
 });
 
 /**
@@ -88,9 +102,136 @@ function uploadShopImageMiddleware(
   });
 }
 
+/**
+ * Mirror of {@link uploadShopImageMiddleware} for the doc-upload endpoint.
+ * The contract is the same — turn `LIMIT_FILE_SIZE` into a 413 with a
+ * helpful, mobile-renderable message — but the field name is `file` (not
+ * `image`) and the cap is the much smaller {@link MAX_DOCUMENT_BYTES}
+ * because TIN certificates / business registrations are PDF-sized.
+ */
+function uploadShopDocumentMiddleware(
+  req: AuthRequest,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
+  documentUpload.single("file")(req, res, (err: unknown) => {
+    // OpenAPI declares the multipart field as `file` (see
+    // `UploadShopDocumentBody` in lib/api-spec/openapi.yaml). The orval-
+    // generated client mirrors that. Tests + mobile MUST stay aligned
+    // with the spec — `multer` answers a mismatched field name with
+    // "Unexpected field" / 400 from this same callback, which is the
+    // first symptom of drift.
+    if (err && err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({
+          error: `Document too large. Maximum size is ${Math.round(
+            MAX_DOCUMENT_BYTES / (1024 * 1024),
+          )}MB.`,
+        });
+        return;
+      }
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    if (err) {
+      next(err as Error);
+      return;
+    }
+    next();
+  });
+}
+
 const NAME_MIN = 2;
 const NAME_MAX = 80;
 const BIO_MAX = 1000;
+// Task #238 — bounds on the new vendor / compliance string fields. Kept
+// modest so a typo doesn't write a megabyte of text into the row.
+const VENDOR_NAME_MIN = 1;
+const VENDOR_NAME_MAX = 80;
+const SHOP_ADDRESS_MIN = 2;
+const SHOP_ADDRESS_MAX = 500;
+const TIN_NUMBER_MIN = 1;
+const TIN_NUMBER_MAX = 64;
+
+// Allow-list of mime types accepted by `POST /shops/upload-document`.
+// The bytes are sniffed independently — this set is the post-sniff
+// allow-list so the route can reject unknown formats with a clear
+// 400 instead of silently storing garbage.
+const ALLOWED_DOCUMENT_MIMES: ReadonlySet<string> = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const IMAGE_DOC_MIMES: ReadonlySet<string> = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+/**
+ * Sniff the magic bytes of an uploaded compliance document and return
+ * the matching mime, or `null` if the bytes do not match the
+ * {@link ALLOWED_DOCUMENT_MIMES} allow-list.
+ *
+ * For images we delegate to `sniffImageMimeType` so the rules stay in
+ * lock-step with the existing image upload routes (and the EXIF
+ * stripper). For PDF / DOC / DOCX we sniff inline because those are not
+ * images; DOCX is detected via the leading `PK\x03\x04` ZIP magic plus
+ * a substring match for `word/` inside the central directory headers.
+ */
+function sniffDocumentMimeType(buf: Buffer): string | null {
+  if (!buf || buf.length < 4) return null;
+
+  // PDF: "%PDF-" anywhere in the first 1KB (the spec allows up to 1024
+  // bytes of garbage before the header per section 7.5.2). Most real
+  // PDFs put it at offset 0; tolerate the rare exporter that prefixes
+  // with a BOM or whitespace.
+  const head = buf.slice(0, Math.min(buf.length, 1024));
+  if (head.includes(Buffer.from("%PDF-", "ascii"))) {
+    return "application/pdf";
+  }
+
+  // DOC (legacy CFB / OLE2): D0 CF 11 E0 A1 B1 1A E1.
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0xd0 &&
+    buf[1] === 0xcf &&
+    buf[2] === 0x11 &&
+    buf[3] === 0xe0 &&
+    buf[4] === 0xa1 &&
+    buf[5] === 0xb1 &&
+    buf[6] === 0x1a &&
+    buf[7] === 0xe1
+  ) {
+    return "application/msword";
+  }
+
+  // DOCX: ZIP container ("PK\x03\x04") whose central directory mentions
+  // a `word/` entry. Reading the entire central directory is overkill;
+  // a substring search across the buffer is good enough for our
+  // 2-MB-capped uploads.
+  if (
+    buf[0] === 0x50 &&
+    buf[1] === 0x4b &&
+    buf[2] === 0x03 &&
+    buf[3] === 0x04
+  ) {
+    if (buf.includes(Buffer.from("word/", "ascii"))) {
+      return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    }
+    return null;
+  }
+
+  // Fall back to the image sniffer for the JPEG / PNG / WebP cases.
+  const imageMime = sniffImageMimeType(buf);
+  if (imageMime && ALLOWED_DOCUMENT_MIMES.has(imageMime)) {
+    return imageMime;
+  }
+  return null;
+}
 
 function formatShop(shop: Shop) {
   return {
@@ -102,6 +243,20 @@ function formatShop(shop: Shop) {
     logoUrl: shop.logoUrl,
     bannerUrl: shop.bannerUrl,
     city: shop.city,
+    // Task #238 — vendor / compliance fields. All optional on the wire so
+    // legacy rows (which were created before these columns existed) still
+    // round-trip cleanly through the OpenAPI Shop schema.
+    vendorFirstName: shop.vendorFirstName,
+    vendorLastName: shop.vendorLastName,
+    vendorImageUrl: shop.vendorImageUrl,
+    shopAddress: shop.shopAddress,
+    tinNumber: shop.tinNumber,
+    tinExpiresAt: shop.tinExpiresAt ? shop.tinExpiresAt.toISOString() : null,
+    tinCertUrl: shop.tinCertUrl,
+    tinCertMime: shop.tinCertMime,
+    termsAcceptedAt: shop.termsAcceptedAt
+      ? shop.termsAcceptedAt.toISOString()
+      : null,
     status: shop.status,
     rejectionReason: shop.rejectionReason,
     subscriptionStatus: shop.subscriptionStatus,
@@ -135,13 +290,26 @@ function formatShopSummary(shop: Shop) {
  * Centralised so both POST /shops/apply and PATCH /shops/me reject the same
  * payloads with identical messages.
  */
-function validateShopFields(input: {
-  name?: unknown;
-  bio?: unknown;
-  city?: unknown;
-  logoUrl?: unknown;
-  bannerUrl?: unknown;
-}): string | null {
+function validateShopFields(
+  input: {
+    name?: unknown;
+    bio?: unknown;
+    city?: unknown;
+    logoUrl?: unknown;
+    bannerUrl?: unknown;
+    vendorFirstName?: unknown;
+    vendorLastName?: unknown;
+    vendorImageUrl?: unknown;
+    shopAddress?: unknown;
+    tinNumber?: unknown;
+    tinExpiresAt?: unknown;
+    tinCertUrl?: unknown;
+    tinCertMime?: unknown;
+    agreedToTerms?: unknown;
+  },
+  options: { now?: Date } = {},
+): string | null {
+  const now = options.now ?? new Date();
   if (input.name !== undefined) {
     if (typeof input.name !== "string") return "name must be a string";
     const trimmed = input.name.trim();
@@ -166,6 +334,91 @@ function validateShopFields(input: {
   }
   if (input.bannerUrl !== undefined && input.bannerUrl !== null) {
     if (typeof input.bannerUrl !== "string") return "bannerUrl must be a string";
+  }
+
+  // Vendor identity (Task #238). Names are bounded so a typo doesn't write
+  // a megabyte into the row but otherwise unconstrained — this is a Namibian
+  // marketplace and we do not want to outlaw long, hyphenated, or
+  // non-Latin names.
+  if (input.vendorFirstName !== undefined && input.vendorFirstName !== null) {
+    if (typeof input.vendorFirstName !== "string") {
+      return "vendorFirstName must be a string";
+    }
+    const trimmed = input.vendorFirstName.trim();
+    if (trimmed.length < VENDOR_NAME_MIN) {
+      return `vendorFirstName must be at least ${VENDOR_NAME_MIN} characters`;
+    }
+    if (trimmed.length > VENDOR_NAME_MAX) {
+      return `vendorFirstName must be at most ${VENDOR_NAME_MAX} characters`;
+    }
+  }
+  if (input.vendorLastName !== undefined && input.vendorLastName !== null) {
+    if (typeof input.vendorLastName !== "string") {
+      return "vendorLastName must be a string";
+    }
+    const trimmed = input.vendorLastName.trim();
+    if (trimmed.length < VENDOR_NAME_MIN) {
+      return `vendorLastName must be at least ${VENDOR_NAME_MIN} characters`;
+    }
+    if (trimmed.length > VENDOR_NAME_MAX) {
+      return `vendorLastName must be at most ${VENDOR_NAME_MAX} characters`;
+    }
+  }
+  if (input.vendorImageUrl !== undefined && input.vendorImageUrl !== null) {
+    if (typeof input.vendorImageUrl !== "string") {
+      return "vendorImageUrl must be a string";
+    }
+  }
+  if (input.shopAddress !== undefined && input.shopAddress !== null) {
+    if (typeof input.shopAddress !== "string") {
+      return "shopAddress must be a string";
+    }
+    const trimmed = input.shopAddress.trim();
+    if (trimmed.length < SHOP_ADDRESS_MIN) {
+      return `shopAddress must be at least ${SHOP_ADDRESS_MIN} characters`;
+    }
+    if (trimmed.length > SHOP_ADDRESS_MAX) {
+      return `shopAddress must be at most ${SHOP_ADDRESS_MAX} characters`;
+    }
+  }
+  if (input.tinNumber !== undefined && input.tinNumber !== null) {
+    if (typeof input.tinNumber !== "string") {
+      return "tinNumber must be a string";
+    }
+    const trimmed = input.tinNumber.trim();
+    if (trimmed.length < TIN_NUMBER_MIN) {
+      return `tinNumber must be at least ${TIN_NUMBER_MIN} characters`;
+    }
+    if (trimmed.length > TIN_NUMBER_MAX) {
+      return `tinNumber must be at most ${TIN_NUMBER_MAX} characters`;
+    }
+  }
+  if (input.tinExpiresAt !== undefined && input.tinExpiresAt !== null) {
+    if (typeof input.tinExpiresAt !== "string") {
+      return "tinExpiresAt must be an ISO date string";
+    }
+    const parsed = new Date(input.tinExpiresAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return "tinExpiresAt must be a valid ISO date string";
+    }
+    if (parsed.getTime() <= now.getTime()) {
+      return "tinExpiresAt must be a future date";
+    }
+  }
+  if (input.tinCertUrl !== undefined && input.tinCertUrl !== null) {
+    if (typeof input.tinCertUrl !== "string") {
+      return "tinCertUrl must be a string";
+    }
+  }
+  if (input.tinCertMime !== undefined && input.tinCertMime !== null) {
+    if (typeof input.tinCertMime !== "string") {
+      return "tinCertMime must be a string";
+    }
+  }
+  if (input.agreedToTerms !== undefined && input.agreedToTerms !== null) {
+    if (typeof input.agreedToTerms !== "boolean") {
+      return "agreedToTerms must be a boolean";
+    }
   }
   return null;
 }
@@ -209,13 +462,53 @@ router.get("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
 
 router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const validationError = validateShopFields(req.body ?? {});
+    const now = new Date();
+    const validationError = validateShopFields(req.body ?? {}, { now });
     if (validationError) {
       res.status(400).json({ error: validationError });
       return;
     }
     if (!req.body?.name) {
       res.status(400).json({ error: "name is required" });
+      return;
+    }
+
+    // Task #238 — required vendor / compliance fields. We enforce these on
+    // top of the bounds validator so existing call-sites that only sent
+    // `{ name }` get a clear "you must include vendor identity" error
+    // instead of silently writing NULLs.
+    const requiredVendorFields: Array<{
+      field:
+        | "vendorFirstName"
+        | "vendorLastName"
+        | "shopAddress"
+        | "tinNumber"
+        | "tinExpiresAt"
+        | "tinCertUrl";
+      label: string;
+    }> = [
+      { field: "vendorFirstName", label: "vendorFirstName" },
+      { field: "vendorLastName", label: "vendorLastName" },
+      { field: "shopAddress", label: "shopAddress" },
+      { field: "tinNumber", label: "tinNumber" },
+      { field: "tinExpiresAt", label: "tinExpiresAt" },
+      { field: "tinCertUrl", label: "tinCertUrl" },
+    ];
+    for (const { field, label } of requiredVendorFields) {
+      const value = req.body?.[field];
+      if (
+        value === undefined ||
+        value === null ||
+        (typeof value === "string" && value.trim() === "")
+      ) {
+        res.status(400).json({ error: `${label} is required` });
+        return;
+      }
+    }
+    if (req.body?.agreedToTerms !== true) {
+      res
+        .status(400)
+        .json({ error: "agreedToTerms must be true to submit an application" });
       return;
     }
 
@@ -242,6 +535,20 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
       typeof req.body.bannerUrl === "string"
         ? req.body.bannerUrl || null
         : null;
+    const vendorFirstName = (req.body.vendorFirstName as string).trim();
+    const vendorLastName = (req.body.vendorLastName as string).trim();
+    const vendorImageUrl =
+      typeof req.body.vendorImageUrl === "string"
+        ? req.body.vendorImageUrl || null
+        : null;
+    const shopAddress = (req.body.shopAddress as string).trim();
+    const tinNumber = (req.body.tinNumber as string).trim();
+    const tinExpiresAt = new Date(req.body.tinExpiresAt as string);
+    const tinCertUrl = (req.body.tinCertUrl as string).trim();
+    const tinCertMime =
+      typeof req.body.tinCertMime === "string"
+        ? req.body.tinCertMime || null
+        : null;
 
     const [shop] = await db
       .insert(shopsTable)
@@ -253,6 +560,15 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
         city,
         logoUrl,
         bannerUrl,
+        vendorFirstName,
+        vendorLastName,
+        vendorImageUrl,
+        shopAddress,
+        tinNumber,
+        tinExpiresAt,
+        tinCertUrl,
+        tinCertMime,
+        termsAcceptedAt: now,
         status: "pending",
         subscriptionStatus: "none",
       })
@@ -267,7 +583,8 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
 
 router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const validationError = validateShopFields(req.body ?? {});
+    const now = new Date();
+    const validationError = validateShopFields(req.body ?? {}, { now });
     if (validationError) {
       res.status(400).json({ error: validationError });
       return;
@@ -287,7 +604,7 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
-    const updateData: Record<string, unknown> = { updatedAt: new Date() };
+    const updateData: Record<string, unknown> = { updatedAt: now };
 
     if (typeof req.body.name === "string") {
       updateData.name = req.body.name.trim();
@@ -313,6 +630,66 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
         typeof req.body.bannerUrl === "string"
           ? req.body.bannerUrl || null
           : null;
+    }
+
+    // Task #238 — vendor / compliance fields. PATCH semantics: send `null` to
+    // clear, omit to leave untouched, send a string to overwrite. Strings
+    // are trimmed and empty strings are normalised to `null` so the wire
+    // format stays uniform with the existing logo/banner handling.
+    if (req.body.vendorFirstName !== undefined) {
+      updateData.vendorFirstName =
+        typeof req.body.vendorFirstName === "string"
+          ? req.body.vendorFirstName.trim() || null
+          : null;
+    }
+    if (req.body.vendorLastName !== undefined) {
+      updateData.vendorLastName =
+        typeof req.body.vendorLastName === "string"
+          ? req.body.vendorLastName.trim() || null
+          : null;
+    }
+    if (req.body.vendorImageUrl !== undefined) {
+      updateData.vendorImageUrl =
+        typeof req.body.vendorImageUrl === "string"
+          ? req.body.vendorImageUrl || null
+          : null;
+    }
+    if (req.body.shopAddress !== undefined) {
+      updateData.shopAddress =
+        typeof req.body.shopAddress === "string"
+          ? req.body.shopAddress.trim() || null
+          : null;
+    }
+    if (req.body.tinNumber !== undefined) {
+      updateData.tinNumber =
+        typeof req.body.tinNumber === "string"
+          ? req.body.tinNumber.trim() || null
+          : null;
+    }
+    if (req.body.tinExpiresAt !== undefined) {
+      updateData.tinExpiresAt =
+        typeof req.body.tinExpiresAt === "string" && req.body.tinExpiresAt
+          ? new Date(req.body.tinExpiresAt)
+          : null;
+    }
+    if (req.body.tinCertUrl !== undefined) {
+      updateData.tinCertUrl =
+        typeof req.body.tinCertUrl === "string"
+          ? req.body.tinCertUrl || null
+          : null;
+    }
+    if (req.body.tinCertMime !== undefined) {
+      updateData.tinCertMime =
+        typeof req.body.tinCertMime === "string"
+          ? req.body.tinCertMime || null
+          : null;
+    }
+    // Re-stamp `termsAcceptedAt` whenever the caller explicitly re-confirms
+    // the T&C (resubmits send `agreedToTerms: true` from the Review step).
+    // Sending `false` is a no-op — we never silently revoke an existing
+    // acceptance from a PATCH.
+    if (req.body.agreedToTerms === true) {
+      updateData.termsAcceptedAt = now;
     }
 
     // Resubmission loop: editing a rejected shop flips it back to pending so
@@ -389,6 +766,72 @@ router.post(
     } catch (err) {
       console.error("uploadShopImage error:", err);
       res.status(500).json({ error: "Failed to upload image" });
+    }
+  },
+);
+
+/**
+ * POST /api/shops/upload-document — Task #238
+ *
+ * Auth-only multipart upload for vendor compliance documents (currently the
+ * TIN certificate). Accepts PDF / DOC / DOCX / JPEG / PNG / WebP. The bytes
+ * are sniffed for magic-byte authenticity (the client-supplied content-type
+ * is advisory) and rejected with `400` when they do not match the
+ * allow-list. Image uploads are EXIF-scrubbed before storage so phone GPS
+ * data never ships to Object Storage. Cap is enforced at 2 MB by
+ * {@link uploadShopDocumentMiddleware}; over-cap requests come back as
+ * `413`.
+ *
+ * Deliberately does NOT require an existing shop, mirroring
+ * `/shops/upload-image`: the apply form posts the document before the shop
+ * row exists, then includes `tinCertUrl` + `tinCertMime` on `POST
+ * /shops/apply`.
+ */
+router.post(
+  "/shops/upload-document",
+  authMiddleware,
+  uploadShopDocumentMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      if (!req.file?.buffer) {
+        res.status(400).json({ error: "Document file is required" });
+        return;
+      }
+
+      const sniffedMime = sniffDocumentMimeType(req.file.buffer);
+      if (!sniffedMime) {
+        res.status(400).json({
+          error:
+            "Unsupported document type. Allowed: PDF, DOC, DOCX, JPEG, PNG, WebP.",
+        });
+        return;
+      }
+
+      const fileName =
+        (req.body?.fileName as string | undefined) ||
+        req.file.originalname ||
+        "document";
+
+      // EXIF-scrub image-typed certificates before they leave the process,
+      // mirroring the image-upload route. PDF / DOC / DOCX bytes are
+      // stored as-is.
+      const buffer = IMAGE_DOC_MIMES.has(sniffedMime)
+        ? stripImageMetadata(req.file.buffer, sniffedMime as "image/jpeg")
+        : req.file.buffer;
+
+      const { objectId } = await objectStorageService.uploadBuffer({
+        buffer,
+        contentType: sniffedMime,
+      });
+
+      res.json({
+        url: buildPublicObjectPath(objectId),
+        mime: sniffedMime,
+        fileName,
+      });
+    } catch (err) {
+      console.error("uploadShopDocument error:", err);
+      res.status(500).json({ error: "Failed to upload document" });
     }
   },
 );

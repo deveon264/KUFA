@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -16,33 +17,64 @@ import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useUploadShopImage } from "@workspace/api-client-react";
+import {
+  useUploadShopImage,
+  useUploadShopDocument,
+} from "@workspace/api-client-react";
 
 import type { ColorPalette } from "@/constants/colors";
 import { useColors } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
 import { resolveImageUri } from "@/lib/imageUrl";
 import { pickShopBrandingAsset } from "@/lib/pickShopBrandingAsset";
+import { pickShopDocumentAsset } from "@/lib/pickShopDocumentAsset";
+import {
+  canSubmitApplyForm,
+  getCertReviewLabel,
+} from "@/lib/applyFormValidation";
 
-const STEPS = ["Basics", "Branding", "Location", "Review"] as const;
+const STEPS = ["Vendor", "Shop", "Branding", "Compliance", "Review"] as const;
 
 type Step = (typeof STEPS)[number];
 
 interface FormState {
+  // Vendor identity (Task #238)
+  vendorFirstName: string;
+  vendorLastName: string;
+  vendorImageUrl: string;
+  // Shop basics
   name: string;
   bio: string;
+  shopAddress: string;
+  city: string;
+  // Branding
   logoUrl: string;
   bannerUrl: string;
-  city: string;
+  // TIN compliance (Task #238)
+  tinNumber: string;
+  /** YYYY-MM-DD as the user types it. Coerced to ISO at submit time. */
+  tinExpiresAt: string;
+  tinCertUrl: string;
+  tinCertMime: string;
+  /** Picker hands back the original filename so the seller can verify the right cert is attached. */
+  tinCertFileName: string;
+  // T&C acceptance — re-affirmed on every submit
+  agreedToTerms: boolean;
 }
 
-type ImageKind = "logo" | "banner";
+type ImageKind = "logo" | "banner" | "vendor";
+
+const TIN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Multi-step shop application form. Used both for the initial application
+ * Multi-step vendor registration. Used both for the initial application
  * (no shop yet) and to edit a `pending` or `rejected` shop. The mode is
  * inferred from the current shop in `ShopContext`, not from a route param,
  * so deep-linking to /shop/apply always Just Works regardless of state.
+ *
+ * Task #238 expanded this from 4 steps to 5: Vendor identity (first/last
+ * name + headshot) → Shop basics + address → Branding → TIN compliance
+ * → Review (with explicit T&C tick gating Submit).
  */
 export default function ShopApplyScreen() {
   const colors = useColors();
@@ -55,56 +87,107 @@ export default function ShopApplyScreen() {
   const isResubmit = shop?.status === "rejected";
   const rejectionReason = isResubmit ? shop?.rejectionReason ?? null : null;
 
-  const [form, setForm] = useState<FormState>(() => ({
-    name: shop?.name ?? "",
-    bio: shop?.bio ?? "",
-    logoUrl: shop?.logoUrl ?? "",
-    bannerUrl: shop?.bannerUrl ?? "",
-    city: shop?.city ?? "",
-  }));
+  const [form, setForm] = useState<FormState>(() =>
+    formStateFromShop(shop ?? null),
+  );
   const [stepIdx, setStepIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   // Per-slot upload state so the spinner only blocks the tile being
   // uploaded — picking a banner while a logo is mid-upload is fine.
   const [uploadingKind, setUploadingKind] = useState<ImageKind | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
 
-  const uploadMutation = useUploadShopImage();
+  const uploadImageMutation = useUploadShopImage();
+  const uploadDocMutation = useUploadShopDocument();
 
   // Edit-mode hydration: ShopContext loads `shop` asynchronously, so the
   // initial useState above can run with `shop === undefined` and leave the
   // form blank. Once the shop arrives, copy its values in — but only once,
   // and only if the user hasn't started editing. Without this, a deep-link
-  // to /shop/apply while the cache is still hydrating could submit
-  // `logoUrl: null`, silently wiping the existing branding on save.
+  // to /shop/apply while the cache is still hydrating could submit empty
+  // strings, silently wiping the existing shop record.
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (hydratedRef.current) return;
     if (!shop) return;
-    setForm({
-      name: shop.name ?? "",
-      bio: shop.bio ?? "",
-      logoUrl: shop.logoUrl ?? "",
-      bannerUrl: shop.bannerUrl ?? "",
-      city: shop.city ?? "",
-    });
+    setForm(formStateFromShop(shop));
     hydratedRef.current = true;
   }, [shop]);
 
   const step: Step = STEPS[stepIdx];
 
+  // ─── Per-step validation ────────────────────────────────────────────────
+  const trimmedFirst = form.vendorFirstName.trim();
+  const trimmedLast = form.vendorLastName.trim();
   const trimmedName = form.name.trim();
+  const trimmedAddress = form.shopAddress.trim();
+  const trimmedTin = form.tinNumber.trim();
+
   const nameError = useMemo(() => {
-    if (trimmedName.length < 2) return "Name must be at least 2 characters";
-    if (trimmedName.length > 80) return "Name must be at most 80 characters";
+    if (trimmedName.length < 2) return "Shop name must be at least 2 characters";
+    if (trimmedName.length > 80) return "Shop name must be at most 80 characters";
     return null;
   }, [trimmedName]);
 
-  const canAdvance = useMemo(() => {
-    if (step === "Basics") return !nameError;
-    if (step === "Branding") return uploadingKind === null;
-    return true;
-  }, [step, nameError, uploadingKind]);
+  const tinExpiryError = useMemo(() => {
+    const raw = form.tinExpiresAt.trim();
+    if (raw.length === 0) return "Required";
+    if (!TIN_DATE_RE.test(raw)) return "Use the format YYYY-MM-DD";
+    const parsed = new Date(`${raw}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) return "That's not a real date";
+    if (parsed.getTime() <= Date.now()) return "Expiry must be in the future";
+    return null;
+  }, [form.tinExpiresAt]);
 
+  const stepValid = useMemo(() => {
+    switch (step) {
+      case "Vendor":
+        // Vendor head-shot is OPTIONAL (encouraged but not required) per
+        // Task #238 — the seller can advance past this step without one.
+        return trimmedFirst.length >= 1 && trimmedLast.length >= 1;
+      case "Shop":
+        return !nameError && trimmedAddress.length >= 4;
+      case "Branding":
+        return uploadingKind === null;
+      case "Compliance":
+        return (
+          trimmedTin.length >= 3 &&
+          tinExpiryError === null &&
+          form.tinCertUrl.length > 0 &&
+          !uploadingDoc
+        );
+      case "Review":
+        // Submit is gated separately by `canSubmit` below — Continue is
+        // not used on the last step.
+        return true;
+    }
+  }, [
+    step,
+    trimmedFirst,
+    trimmedLast,
+    nameError,
+    trimmedAddress,
+    uploadingKind,
+    trimmedTin,
+    tinExpiryError,
+    form.tinCertUrl,
+    uploadingDoc,
+  ]);
+
+  // Submit on the Review step requires every earlier-step rule (re-checked
+  // in case the user back-navigated and emptied a field) and the explicit
+  // T&C tick. The gating logic lives in `applyFormValidation` so it can be
+  // unit-tested end-to-end without rendering this whole screen.
+  const canSubmit = useMemo(
+    () =>
+      canSubmitApplyForm(form, {
+        uploadingKind,
+        uploadingDoc,
+      }),
+    [form, uploadingKind, uploadingDoc],
+  );
+
+  // ─── Image upload (vendor / logo / banner) ──────────────────────────────
   // Build a multipart-friendly Blob from a local image URI. Mirrors the
   // helper used by add-shop-product.tsx: data: URIs get a real Blob (web),
   // file:// / content:// URIs get the RN-style {uri,name,type} stub that
@@ -123,17 +206,13 @@ export default function ShopApplyScreen() {
 
   const pickImage = async (kind: ImageKind) => {
     if (uploadingKind !== null) return;
-    // The seller chooses Camera or Library inside `pickShopBrandingAsset`,
-    // which handles permission requests and aspect-ratio cropping. A
-    // `null` return means cancellation at any step — no asset to upload,
-    // no error to surface.
     const asset = await pickShopBrandingAsset(kind);
     if (!asset) return;
 
     setUploadingKind(kind);
     try {
       const blob = await buildImagePart(asset.uri);
-      const uploaded = await uploadMutation.mutateAsync({
+      const uploaded = await uploadImageMutation.mutateAsync({
         data: {
           image: blob,
           fileName: `shop_${kind}_${Date.now()}.jpg`,
@@ -143,7 +222,9 @@ export default function ShopApplyScreen() {
         ...prev,
         ...(kind === "logo"
           ? { logoUrl: uploaded.url }
-          : { bannerUrl: uploaded.url }),
+          : kind === "banner"
+            ? { bannerUrl: uploaded.url }
+            : { vendorImageUrl: uploaded.url }),
       }));
     } catch (e: unknown) {
       const msg =
@@ -157,33 +238,109 @@ export default function ShopApplyScreen() {
   const removeImage = (kind: ImageKind) => {
     setForm((prev) => ({
       ...prev,
-      ...(kind === "logo" ? { logoUrl: "" } : { bannerUrl: "" }),
+      ...(kind === "logo"
+        ? { logoUrl: "" }
+        : kind === "banner"
+          ? { bannerUrl: "" }
+          : { vendorImageUrl: "" }),
     }));
   };
 
-  const handleSubmit = async () => {
-    if (nameError) {
-      setStepIdx(0);
-      return;
+  // ─── Document upload (TIN compliance certificate) ───────────────────────
+  const buildDocPart = async (
+    uri: string,
+    mimeType: string | null,
+    fileName: string,
+  ): Promise<Blob> => {
+    if (uri.startsWith("data:")) {
+      const response = await fetch(uri);
+      return await response.blob();
     }
-    // Defence-in-depth: even though `canAdvance` blocks the Continue button
-    // during an in-flight upload on the Branding step, refuse to submit if
-    // any upload is still pending so we never race-write a blank URL into
-    // the shop record.
-    if (uploadingKind !== null) return;
+    return {
+      uri,
+      name: fileName,
+      type: mimeType ?? "application/octet-stream",
+    } as unknown as Blob;
+  };
+
+  const pickDocument = async () => {
+    if (uploadingDoc) return;
+    const asset = await pickShopDocumentAsset();
+    if (!asset) return;
+
+    setUploadingDoc(true);
+    try {
+      const blob = await buildDocPart(asset.uri, asset.mimeType, asset.name);
+      // OpenAPI declares the multipart field as `file` (see
+      // `UploadShopDocumentBody`); the response's sniffed mime is `mime`
+      // (see `DocumentUploadResponse`). Both names come straight from
+      // lib/api-spec/openapi.yaml — keep them in lockstep with the spec.
+      const uploaded = await uploadDocMutation.mutateAsync({
+        data: {
+          file: blob,
+          fileName: asset.name,
+        },
+      });
+      setForm((prev) => ({
+        ...prev,
+        tinCertUrl: uploaded.url,
+        tinCertMime: uploaded.mime ?? asset.mimeType ?? "",
+        tinCertFileName: asset.name,
+      }));
+    } catch (e: unknown) {
+      const msg =
+        e instanceof Error && e.message
+          ? e.message
+          : "Failed to upload certificate";
+      Alert.alert("Upload failed", msg);
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const removeDocument = () => {
+    setForm((prev) => ({
+      ...prev,
+      tinCertUrl: "",
+      tinCertMime: "",
+      tinCertFileName: "",
+    }));
+  };
+
+  // ─── Submit ─────────────────────────────────────────────────────────────
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
     setSubmitting(true);
     try {
+      // Coerce YYYY-MM-DD → midnight-UTC ISO. Server validates again that
+      // the timestamp is in the future.
+      const tinExpiresAtIso = new Date(
+        `${form.tinExpiresAt.trim()}T00:00:00.000Z`,
+      ).toISOString();
+
+      // Required vendor fields are sent as plain strings (not nullable);
+      // free-form optional fields go through `nullify` so the server can
+      // distinguish "user blanked this" from "user didn't touch it".
       const payload = {
         name: trimmedName,
-        bio: form.bio.trim() || null,
-        city: form.city.trim() || null,
-        logoUrl: form.logoUrl.trim() || null,
-        bannerUrl: form.bannerUrl.trim() || null,
+        bio: nullify(form.bio),
+        city: nullify(form.city),
+        logoUrl: nullify(form.logoUrl),
+        bannerUrl: nullify(form.bannerUrl),
+        vendorFirstName: trimmedFirst,
+        vendorLastName: trimmedLast,
+        vendorImageUrl: form.vendorImageUrl,
+        shopAddress: trimmedAddress,
+        tinNumber: trimmedTin,
+        tinExpiresAt: tinExpiresAtIso,
+        tinCertUrl: form.tinCertUrl,
+        tinCertMime: form.tinCertMime || null,
+        agreedToTerms: true,
       };
       if (isEdit) {
         await update(payload);
       } else {
-        await apply({ ...payload, name: trimmedName });
+        await apply(payload);
       }
       router.replace("/shop/status");
     } catch (e: unknown) {
@@ -198,6 +355,8 @@ export default function ShopApplyScreen() {
   };
 
   const isLast = stepIdx === STEPS.length - 1;
+  const continueDisabled = !stepValid;
+  const submitDisabled = !canSubmit || submitting;
 
   return (
     <KeyboardAvoidingView
@@ -271,7 +430,47 @@ export default function ShopApplyScreen() {
               </Text>
             </View>
           )}
-          {step === "Basics" && (
+
+          {step === "Vendor" && (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.sectionHint}>
+                Tell buyers (and our review team) who's running the shop. This
+                information stays visible on your storefront.
+              </Text>
+              <Field
+                colors={colors}
+                label="First name"
+                value={form.vendorFirstName}
+                onChangeText={(t) => setForm({ ...form, vendorFirstName: t })}
+                placeholder="e.g. Alice"
+                autoFocus
+              />
+              <Field
+                colors={colors}
+                label="Last name"
+                value={form.vendorLastName}
+                onChangeText={(t) => setForm({ ...form, vendorLastName: t })}
+                placeholder="e.g. Mwananyemba"
+              />
+              <ImagePickerTile
+                colors={colors}
+                label="Vendor photo (optional)"
+                kind="vendor"
+                aspect="square"
+                value={form.vendorImageUrl}
+                uploading={uploadingKind === "vendor"}
+                disabled={uploadingKind !== null && uploadingKind !== "vendor"}
+                onPick={() => void pickImage("vendor")}
+                onRemove={() => removeImage("vendor")}
+              />
+              <Text style={styles.hintText}>
+                A head-shot helps buyers trust your shop, but you can skip it
+                and add one later from your dashboard.
+              </Text>
+            </View>
+          )}
+
+          {step === "Shop" && (
             <View style={styles.fieldGroup}>
               <Field
                 colors={colors}
@@ -279,7 +478,6 @@ export default function ShopApplyScreen() {
                 value={form.name}
                 onChangeText={(t) => setForm({ ...form, name: t })}
                 placeholder="e.g. Curio Box"
-                autoFocus
               />
               {nameError && <Text style={styles.errorText}>{nameError}</Text>}
               <Field
@@ -291,6 +489,25 @@ export default function ShopApplyScreen() {
                 multiline
                 maxLength={1000}
               />
+              <Field
+                colors={colors}
+                label="Shop address"
+                value={form.shopAddress}
+                onChangeText={(t) => setForm({ ...form, shopAddress: t })}
+                placeholder="e.g. 5 Independence Ave, Windhoek"
+                multiline
+              />
+              <Field
+                colors={colors}
+                label="City (optional)"
+                value={form.city}
+                onChangeText={(t) => setForm({ ...form, city: t })}
+                placeholder="e.g. Windhoek"
+              />
+              <Text style={styles.hintText}>
+                Buyers see your address and city on your shop page so they know
+                where you ship from.
+              </Text>
             </View>
           )}
 
@@ -326,26 +543,57 @@ export default function ShopApplyScreen() {
             </View>
           )}
 
-          {step === "Location" && (
+          {step === "Compliance" && (
             <View style={styles.fieldGroup}>
+              <Text style={styles.sectionHint}>
+                We need a valid TIN compliance certificate on file for every
+                shop. Your TIN number and certificate are private — only KUFA
+                admins can see them.
+              </Text>
               <Field
                 colors={colors}
-                label="City (optional)"
-                value={form.city}
-                onChangeText={(t) => setForm({ ...form, city: t })}
-                placeholder="e.g. Windhoek"
+                label="TIN number"
+                value={form.tinNumber}
+                onChangeText={(t) => setForm({ ...form, tinNumber: t })}
+                placeholder="e.g. TIN-77-2026"
+                autoCapitalize="characters"
               />
-              <Text style={styles.hintText}>
-                Buyers see your city on your shop page so they know where you
-                ship from.
-              </Text>
+              <Field
+                colors={colors}
+                label="Expiry date"
+                value={form.tinExpiresAt}
+                onChangeText={(t) => setForm({ ...form, tinExpiresAt: t })}
+                placeholder="YYYY-MM-DD"
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+              />
+              {form.tinExpiresAt.length > 0 && tinExpiryError && (
+                <Text style={styles.errorText}>{tinExpiryError}</Text>
+              )}
+              <DocumentTile
+                colors={colors}
+                label="Certificate (PDF, Word, or photo)"
+                fileName={form.tinCertFileName}
+                hasUploaded={form.tinCertUrl.length > 0}
+                uploading={uploadingDoc}
+                onPick={() => void pickDocument()}
+                onRemove={removeDocument}
+              />
             </View>
           )}
 
           {step === "Review" && (
             <View style={styles.reviewCard}>
-              <ReviewRow label="Name" value={trimmedName} />
+              <ReviewRow label="Vendor" value={`${trimmedFirst} ${trimmedLast}`.trim() || "—"} />
+              <ReviewImageRow
+                colors={colors}
+                label="Photo"
+                value={form.vendorImageUrl}
+                aspect="square"
+              />
+              <ReviewRow label="Shop" value={trimmedName || "—"} />
               <ReviewRow label="Bio" value={form.bio.trim() || "—"} />
+              <ReviewRow label="Address" value={trimmedAddress || "—"} />
               <ReviewRow label="City" value={form.city.trim() || "—"} />
               <ReviewImageRow
                 colors={colors}
@@ -359,6 +607,59 @@ export default function ShopApplyScreen() {
                 value={form.bannerUrl}
                 aspect="wide"
               />
+              <ReviewRow label="TIN" value={trimmedTin || "—"} />
+              <ReviewRow
+                label="Expires"
+                value={form.tinExpiresAt.trim() || "—"}
+              />
+              <TinCertReviewTile
+                colors={colors}
+                url={form.tinCertUrl}
+                fileName={form.tinCertFileName}
+              />
+
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel="I agree to the KUFA Vendor Terms and Conditions"
+                accessibilityState={{ checked: form.agreedToTerms }}
+                onPress={() =>
+                  setForm((prev) => ({ ...prev, agreedToTerms: !prev.agreedToTerms }))
+                }
+                style={styles.termsRow}
+              >
+                <View
+                  style={[
+                    styles.checkbox,
+                    form.agreedToTerms && {
+                      backgroundColor: colors.primary,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  {form.agreedToTerms && (
+                    <Feather name="check" size={14} color={colors.white} />
+                  )}
+                </View>
+                <Text style={styles.termsText}>
+                  I confirm the information above is accurate and I agree to the
+                  KUFA Vendor Terms and Conditions.
+                </Text>
+              </Pressable>
+
+              {!form.agreedToTerms && (
+                // Inline hint mirrors why Submit is disabled. The checkbox
+                // is the obvious gate, but on small screens (and for
+                // screen-reader users) it's friendlier to spell out the
+                // requirement instead of letting the disabled-button state
+                // do all the talking.
+                <Text
+                  style={styles.termsHint}
+                  accessibilityLiveRegion="polite"
+                >
+                  Tick the box above to enable Submit.
+                </Text>
+              )}
+
               <Text style={styles.reviewNote}>
                 {isEdit
                   ? "Saving will resubmit your shop for admin review."
@@ -375,10 +676,10 @@ export default function ShopApplyScreen() {
           ]}
         >
           <Pressable
-            disabled={!canAdvance || submitting}
+            disabled={isLast ? submitDisabled : continueDisabled}
             style={[
               styles.primaryBtn,
-              (!canAdvance || submitting) && { opacity: 0.5 },
+              (isLast ? submitDisabled : continueDisabled) && { opacity: 0.5 },
             ]}
             onPress={() => {
               if (isLast) {
@@ -404,6 +705,57 @@ export default function ShopApplyScreen() {
       </View>
     </KeyboardAvoidingView>
   );
+}
+
+/**
+ * Pure helper: derive the editable form state from a `Shop` record (or
+ * `null` / `undefined` for the new-application case). Extracted so the
+ * initial useState and the post-hydration useEffect stay in sync.
+ */
+function formStateFromShop(
+  shop: {
+    name?: string | null;
+    bio?: string | null;
+    logoUrl?: string | null;
+    bannerUrl?: string | null;
+    city?: string | null;
+    vendorFirstName?: string | null;
+    vendorLastName?: string | null;
+    vendorImageUrl?: string | null;
+    shopAddress?: string | null;
+    tinNumber?: string | null;
+    tinExpiresAt?: string | null;
+    tinCertUrl?: string | null;
+    tinCertMime?: string | null;
+  } | null,
+): FormState {
+  // Pull just the YYYY-MM-DD prefix from the server's ISO timestamp so the
+  // text field round-trips cleanly (without re-displaying the time).
+  const expiresPrefix = (shop?.tinExpiresAt ?? "").slice(0, 10);
+  return {
+    vendorFirstName: shop?.vendorFirstName ?? "",
+    vendorLastName: shop?.vendorLastName ?? "",
+    vendorImageUrl: shop?.vendorImageUrl ?? "",
+    name: shop?.name ?? "",
+    bio: shop?.bio ?? "",
+    shopAddress: shop?.shopAddress ?? "",
+    city: shop?.city ?? "",
+    logoUrl: shop?.logoUrl ?? "",
+    bannerUrl: shop?.bannerUrl ?? "",
+    tinNumber: shop?.tinNumber ?? "",
+    tinExpiresAt: expiresPrefix,
+    tinCertUrl: shop?.tinCertUrl ?? "",
+    tinCertMime: shop?.tinCertMime ?? "",
+    tinCertFileName: "",
+    // Always start unchecked. Even on resubmit, the user must re-affirm
+    // they agree to the latest terms — that's the whole point of the gate.
+    agreedToTerms: false,
+  };
+}
+
+function nullify(s: string): string | null {
+  const trimmed = s.trim();
+  return trimmed.length === 0 ? null : trimmed;
 }
 
 function Field({
@@ -442,9 +794,10 @@ function Field({
 }
 
 /**
- * Empty/filled tile for picking a logo or banner image. Renders a square
- * (160×160) tile for logos and a wide 16:9 tile for banners so the cropper
- * preview matches what buyers will see on the storefront.
+ * Empty/filled tile for picking a logo, banner, or vendor image. Renders a
+ * square (160×160) tile for logos & vendor headshots and a wide 16:9 tile
+ * for banners so the cropper preview matches what buyers will see on the
+ * storefront.
  */
 function ImagePickerTile({
   colors,
@@ -588,6 +941,123 @@ function ImagePickerTile({
   );
 }
 
+/**
+ * Empty/filled tile for the TIN compliance certificate. Unlike the image
+ * tiles we don't preview the file (PDFs / DOCXs aren't trivially
+ * renderable in RN), so we surface the original filename instead so the
+ * seller can confirm the right cert is attached.
+ */
+function DocumentTile({
+  colors,
+  label,
+  fileName,
+  hasUploaded,
+  uploading,
+  onPick,
+  onRemove,
+}: {
+  colors: ColorPalette;
+  label: string;
+  fileName: string;
+  hasUploaded: boolean;
+  uploading: boolean;
+  onPick: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.text, fontFamily: "Inter_500Medium", fontSize: 13 }}>
+        {label}
+      </Text>
+      {hasUploaded ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            padding: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 10,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Feather name="paperclip" size={20} color={colors.primary} />
+          <Text
+            accessibilityLabel="Uploaded certificate filename"
+            style={{
+              flex: 1,
+              color: colors.text,
+              fontFamily: "Inter_500Medium",
+              fontSize: 14,
+            }}
+            numberOfLines={1}
+          >
+            {fileName || "Certificate uploaded"}
+          </Text>
+          {uploading ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <>
+              <Pressable onPress={onPick} hitSlop={8}>
+                <Text
+                  style={{
+                    color: colors.primary,
+                    fontSize: 13,
+                    fontFamily: "Inter_500Medium",
+                  }}
+                >
+                  Replace
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={onRemove}
+                hitSlop={8}
+                accessibilityLabel="Remove certificate"
+              >
+                <Feather name="x" size={18} color={colors.textMuted} />
+              </Pressable>
+            </>
+          )}
+        </View>
+      ) : (
+        <Pressable
+          accessibilityLabel="Attach TIN compliance certificate"
+          onPress={onPick}
+          disabled={uploading}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            padding: 14,
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: colors.border,
+            borderRadius: 10,
+            backgroundColor: colors.surface,
+            opacity: uploading ? 0.6 : 1,
+          }}
+        >
+          {uploading ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Feather name="upload" size={18} color={colors.primary} />
+          )}
+          <Text
+            style={{
+              color: colors.text,
+              fontFamily: "Inter_500Medium",
+              fontSize: 14,
+            }}
+          >
+            {uploading ? "Uploading…" : "Tap to attach a file"}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 function ReviewRow({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
@@ -638,6 +1108,59 @@ function ReviewImageRow({
   );
 }
 
+/**
+ * Review-step row for the TIN certificate. Shows the original filename
+ * (so the seller can verify the right document is attached at a glance)
+ * and, when a certificate is present, makes the row tappable so they can
+ * pop the file open in the system browser / PDF viewer to spot-check it
+ * before submitting. Falls back to a "—" placeholder when nothing has
+ * been uploaded yet.
+ */
+function TinCertReviewTile({
+  colors,
+  url,
+  fileName,
+}: {
+  colors: ColorPalette;
+  url: string;
+  fileName: string;
+}) {
+  const styles = createStyles(colors);
+  const label = getCertReviewLabel({ tinCertUrl: url, tinCertFileName: fileName });
+
+  if (url.length === 0) {
+    return <ReviewRow label="Cert" value={label} />;
+  }
+
+  const openCertificate = () => {
+    const target = resolveImageUri(url) || url;
+    void Linking.openURL(target).catch(() => {
+      Alert.alert(
+        "Couldn't open certificate",
+        "We weren't able to open the uploaded file. You can re-attach it from the Compliance step.",
+      );
+    });
+  };
+
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Open uploaded certificate ${label}`}
+      onPress={openCertificate}
+      style={styles.certTile}
+    >
+      <Feather name="file-text" size={18} color={colors.primary} />
+      <View style={styles.certTileBody}>
+        <Text style={styles.certTileLabel}>Cert</Text>
+        <Text style={styles.certTileValue} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+      <Feather name="external-link" size={14} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const createStyles = (c: ColorPalette) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
@@ -653,7 +1176,7 @@ const createStyles = (c: ColorPalette) =>
       flexDirection: "row",
       paddingHorizontal: 20,
       paddingVertical: 16,
-      gap: 12,
+      gap: 8,
     },
     progressItem: { flex: 1, alignItems: "center", gap: 6 },
     dot: {
@@ -664,6 +1187,12 @@ const createStyles = (c: ColorPalette) =>
     },
     dotLabel: { fontSize: 11, color: c.textMuted, fontFamily: "Inter_400Regular" },
     fieldGroup: { gap: 16 },
+    sectionHint: {
+      color: c.textMuted,
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: "Inter_400Regular",
+    },
     errorText: {
       color: c.error,
       fontSize: 12,
@@ -676,56 +1205,20 @@ const createStyles = (c: ColorPalette) =>
       lineHeight: 16,
       fontFamily: "Inter_400Regular",
     },
-    reviewCard: {
-      borderWidth: 1,
-      borderColor: c.border,
-      borderRadius: 12,
-      padding: 16,
-      backgroundColor: c.surface,
-    },
-    reviewNote: {
-      marginTop: 16,
-      color: c.textMuted,
-      fontSize: 12,
-      fontFamily: "Inter_400Regular",
-      lineHeight: 18,
-    },
-    footer: {
-      borderTopWidth: 1,
-      borderTopColor: c.border,
-      paddingHorizontal: 20,
-      paddingTop: 12,
-    },
-    primaryBtn: {
-      backgroundColor: c.primary,
-      paddingVertical: 14,
-      borderRadius: 12,
-      alignItems: "center",
-    },
-    primaryBtnText: {
-      color: c.white,
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 16,
-    },
     rejectionBanner: {
       borderWidth: 1,
       borderColor: c.error,
-      backgroundColor: c.errorMuted,
       borderRadius: 12,
       padding: 14,
-      marginBottom: 20,
-      gap: 8,
+      backgroundColor: c.surface,
+      marginBottom: 16,
+      gap: 6,
     },
-    rejectionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-    },
+    rejectionHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
     rejectionTitle: {
       color: c.error,
       fontSize: 14,
       fontFamily: "Inter_600SemiBold",
-      flexShrink: 1,
     },
     rejectionBody: {
       color: c.text,
@@ -738,5 +1231,94 @@ const createStyles = (c: ColorPalette) =>
       fontSize: 12,
       lineHeight: 16,
       fontFamily: "Inter_400Regular",
+    },
+    reviewCard: {
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 12,
+      padding: 16,
+      backgroundColor: c.surface,
+    },
+    certTile: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 8,
+    },
+    certTileBody: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    certTileLabel: {
+      color: c.textMuted,
+      width: 58,
+      fontFamily: "Inter_400Regular",
+      fontSize: 13,
+    },
+    certTileValue: {
+      flex: 1,
+      color: c.text,
+      fontFamily: "Inter_500Medium",
+      fontSize: 14,
+    },
+    reviewNote: {
+      marginTop: 16,
+      color: c.textMuted,
+      fontSize: 12,
+      fontFamily: "Inter_400Regular",
+      lineHeight: 18,
+    },
+    termsRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      marginTop: 18,
+      paddingVertical: 6,
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      justifyContent: "center",
+      alignItems: "center",
+      marginTop: 2,
+    },
+    termsText: {
+      flex: 1,
+      color: c.text,
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: "Inter_400Regular",
+    },
+    termsHint: {
+      marginTop: 8,
+      marginLeft: 30,
+      color: c.textMuted,
+      fontSize: 12,
+      lineHeight: 16,
+      fontFamily: "Inter_400Regular",
+    },
+    footer: {
+      borderTopWidth: 1,
+      borderTopColor: c.border,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+    },
+    primaryBtn: {
+      backgroundColor: c.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    primaryBtnText: {
+      color: c.white,
+      fontSize: 16,
+      fontFamily: "Inter_600SemiBold",
     },
   });

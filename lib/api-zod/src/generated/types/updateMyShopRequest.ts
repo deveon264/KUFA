@@ -7,7 +7,13 @@
  */
 
 /**
- * Fields the owner can edit while the shop is still `pending` or `rejected`. All fields are optional so the client can PATCH a single field at a time.
+ * Fields the owner can edit while the shop is still `pending` or
+`rejected`. All fields are optional so the client can PATCH a
+single field at a time. Task #238 added the vendor /
+compliance fields; resubmits of legacy rejected shops should
+send the new fields, but the endpoint will accept partial PATCHes
+too. Setting `agreedToTerms: true` re-stamps `termsAcceptedAt`.
+
  */
 export interface UpdateMyShopRequest {
   /**
@@ -20,4 +26,30 @@ export interface UpdateMyShopRequest {
   city?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorFirstName?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorLastName?: string | null;
+  vendorImageUrl?: string | null;
+  /**
+   * @minLength 2
+   * @maxLength 500
+   */
+  shopAddress?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  tinNumber?: string | null;
+  tinExpiresAt?: Date | null;
+  tinCertUrl?: string | null;
+  tinCertMime?: string | null;
+  /** When `true`, the server re-stamps `termsAcceptedAt = now`. Omitting it leaves the existing timestamp untouched. */
+  agreedToTerms?: boolean;
 }

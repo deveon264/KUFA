@@ -1322,6 +1322,43 @@ export const GetMyShopResponse = zod
         logoUrl: zod.string().nullish(),
         bannerUrl: zod.string().nullish(),
         city: zod.string().nullish(),
+        vendorFirstName: zod
+          .string()
+          .nullish()
+          .describe("Vendor's legal first name (Task"),
+        vendorLastName: zod.string().nullish(),
+        vendorImageUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+          ),
+        shopAddress: zod
+          .string()
+          .nullish()
+          .describe(
+            "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+          ),
+        tinNumber: zod.string().nullish(),
+        tinExpiresAt: zod.date().nullish(),
+        tinCertUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+          ),
+        tinCertMime: zod
+          .string()
+          .nullish()
+          .describe(
+            "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+          ),
+        termsAcceptedAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+          ),
         status: zod.enum(["pending", "approved", "rejected", "suspended"]),
         rejectionReason: zod.string().nullish(),
         subscriptionStatus: zod.enum([
@@ -1355,6 +1392,15 @@ export const updateMyShopBodyNameMax = 80;
 
 export const updateMyShopBodyBioMax = 1000;
 
+export const updateMyShopBodyVendorFirstNameMax = 80;
+
+export const updateMyShopBodyVendorLastNameMax = 80;
+
+export const updateMyShopBodyShopAddressMin = 2;
+export const updateMyShopBodyShopAddressMax = 500;
+
+export const updateMyShopBodyTinNumberMax = 64;
+
 export const UpdateMyShopBody = zod
   .object({
     name: zod
@@ -1366,9 +1412,35 @@ export const UpdateMyShopBody = zod
     city: zod.string().nullish(),
     logoUrl: zod.string().nullish(),
     bannerUrl: zod.string().nullish(),
+    vendorFirstName: zod
+      .string()
+      .min(1)
+      .max(updateMyShopBodyVendorFirstNameMax)
+      .nullish(),
+    vendorLastName: zod
+      .string()
+      .min(1)
+      .max(updateMyShopBodyVendorLastNameMax)
+      .nullish(),
+    vendorImageUrl: zod.string().nullish(),
+    shopAddress: zod
+      .string()
+      .min(updateMyShopBodyShopAddressMin)
+      .max(updateMyShopBodyShopAddressMax)
+      .nullish(),
+    tinNumber: zod.string().min(1).max(updateMyShopBodyTinNumberMax).nullish(),
+    tinExpiresAt: zod.date().nullish(),
+    tinCertUrl: zod.string().nullish(),
+    tinCertMime: zod.string().nullish(),
+    agreedToTerms: zod
+      .boolean()
+      .optional()
+      .describe(
+        "When `true`, the server re-stamps `termsAcceptedAt = now`. Omitting it leaves the existing timestamp untouched.",
+      ),
   })
   .describe(
-    "Fields the owner can edit while the shop is still `pending` or `rejected`. All fields are optional so the client can PATCH a single field at a time.",
+    "Fields the owner can edit while the shop is still `pending` or\n`rejected`. All fields are optional so the client can PATCH a\nsingle field at a time. Task #238 added the vendor \/\ncompliance fields; resubmits of legacy rejected shops should\nsend the new fields, but the endpoint will accept partial PATCHes\ntoo. Setting `agreedToTerms: true` re-stamps `termsAcceptedAt`.\n",
   );
 
 export const UpdateMyShopResponse = zod.object({
@@ -1380,6 +1452,43 @@ export const UpdateMyShopResponse = zod.object({
   logoUrl: zod.string().nullish(),
   bannerUrl: zod.string().nullish(),
   city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
   status: zod.enum(["pending", "approved", "rejected", "suspended"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum([
@@ -1395,6 +1504,38 @@ export const UpdateMyShopResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
+
+/**
+ * Auth-only multipart upload for compliance documents attached to a
+vendor application — currently the TIN certificate. Accepts PDF,
+DOC, DOCX, JPEG, PNG, or WebP. The server sniffs the magic bytes
+of the upload (the client-supplied content-type is advisory) and
+rejects anything outside the allow-list with `400`. Caps the file
+at 2 MB and returns `413` when exceeded. Image uploads are
+EXIF-scrubbed before storage just like `/shops/upload-image`.
+Does NOT require an existing shop, since the apply form uploads
+the document before the shop row exists.
+
+ * @summary Upload a vendor compliance document (TIN cert, etc.)
+ */
+export const UploadShopDocumentBody = zod
+  .object({
+    file: zod.instanceof(File),
+    fileName: zod.string().optional(),
+  })
+  .describe(
+    'Multipart payload for `POST \/shops\/upload-document`. The `file`\nfield carries the bytes (PDF \/ DOC \/ DOCX \/ JPEG \/ PNG \/ WebP);\nthe optional `fileName` is preserved so the apply-form can show\n\"<original-name>.pdf\" in the cert preview tile.\n',
+  );
+
+export const UploadShopDocumentResponse = zod
+  .object({
+    url: zod.string(),
+    mime: zod.string(),
+    fileName: zod.string().optional(),
+  })
+  .describe(
+    "Result of a successful `POST \/shops\/upload-document`. `url` is a\nhost-independent serve path the client passes back as\n`tinCertUrl`; `mime` is the magic-byte-sniffed content type so\nthe apply \/ admin UI knows whether to render an image preview or\na download tile.\n",
+  );
 
 /**
  * Mirrors `/listings/upload-image` for the shop apply / edit flow. Accepts
@@ -1427,6 +1568,15 @@ export const applyForShopBodyNameMax = 80;
 
 export const applyForShopBodyBioMax = 1000;
 
+export const applyForShopBodyVendorFirstNameMax = 80;
+
+export const applyForShopBodyVendorLastNameMax = 80;
+
+export const applyForShopBodyShopAddressMin = 2;
+export const applyForShopBodyShopAddressMax = 500;
+
+export const applyForShopBodyTinNumberMax = 64;
+
 export const ApplyForShopBody = zod
   .object({
     name: zod
@@ -1437,9 +1587,44 @@ export const ApplyForShopBody = zod
     city: zod.string().nullish(),
     logoUrl: zod.string().nullish(),
     bannerUrl: zod.string().nullish(),
+    vendorFirstName: zod
+      .string()
+      .min(1)
+      .max(applyForShopBodyVendorFirstNameMax),
+    vendorLastName: zod.string().min(1).max(applyForShopBodyVendorLastNameMax),
+    vendorImageUrl: zod
+      .string()
+      .nullish()
+      .describe(
+        "Optional vendor head-shot URL returned by `\/shops\/upload-image`.",
+      ),
+    shopAddress: zod
+      .string()
+      .min(applyForShopBodyShopAddressMin)
+      .max(applyForShopBodyShopAddressMax),
+    tinNumber: zod.string().min(1).max(applyForShopBodyTinNumberMax),
+    tinExpiresAt: zod
+      .date()
+      .describe("Must be a future date — the server returns 400 otherwise."),
+    tinCertUrl: zod
+      .string()
+      .describe(
+        "URL returned by `POST \/shops\/upload-document` (the TIN certificate).",
+      ),
+    tinCertMime: zod
+      .string()
+      .nullish()
+      .describe(
+        "Sniffed mime returned by `POST \/shops\/upload-document`. Persisted so the admin \/ owner UI knows how to render the file.",
+      ),
+    agreedToTerms: zod
+      .boolean()
+      .describe(
+        "Must be `true` for new applications. The server stamps `termsAcceptedAt = now` when set.",
+      ),
   })
   .describe(
-    "Payload submitted by a user opting in to become a shop owner. The\nownerId is implicit (taken from the JWT) and a slug is derived from\n`name` server-side, so neither field appears here. Identity \/ KYC\nfields like TIN are intentionally NOT collected in Phase 2.\n",
+    "Payload submitted by a user opting in to become a shop owner. The\nownerId is implicit (taken from the JWT) and a slug is derived from\n`name` server-side, so neither field appears here.\n\nTask #238 expanded this into a full vendor registration. The\nvendor identity fields (`vendorFirstName`, `vendorLastName`),\nthe `shopAddress`, the TIN compliance trio\n(`tinNumber`, `tinExpiresAt`, `tinCertUrl`), and the\n`agreedToTerms` flag are required for new applications. They are\nnullable in the schema only so old rows survive the migration.\n",
   );
 
 /**
@@ -1467,6 +1652,43 @@ export const AdminListShopsResponse = zod
         logoUrl: zod.string().nullish(),
         bannerUrl: zod.string().nullish(),
         city: zod.string().nullish(),
+        vendorFirstName: zod
+          .string()
+          .nullish()
+          .describe("Vendor's legal first name (Task"),
+        vendorLastName: zod.string().nullish(),
+        vendorImageUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+          ),
+        shopAddress: zod
+          .string()
+          .nullish()
+          .describe(
+            "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+          ),
+        tinNumber: zod.string().nullish(),
+        tinExpiresAt: zod.date().nullish(),
+        tinCertUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+          ),
+        tinCertMime: zod
+          .string()
+          .nullish()
+          .describe(
+            "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+          ),
+        termsAcceptedAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+          ),
         status: zod.enum(["pending", "approved", "rejected", "suspended"]),
         rejectionReason: zod.string().nullish(),
         subscriptionStatus: zod.enum([
@@ -1511,6 +1733,43 @@ export const AdminApproveShopResponse = zod.object({
   logoUrl: zod.string().nullish(),
   bannerUrl: zod.string().nullish(),
   city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
   status: zod.enum(["pending", "approved", "rejected", "suspended"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum([
@@ -1549,6 +1808,43 @@ export const AdminRejectShopResponse = zod.object({
   logoUrl: zod.string().nullish(),
   bannerUrl: zod.string().nullish(),
   city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
   status: zod.enum(["pending", "approved", "rejected", "suspended"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum([
@@ -1601,6 +1897,43 @@ export const AdminUpdateShopSubscriptionResponse = zod.object({
   logoUrl: zod.string().nullish(),
   bannerUrl: zod.string().nullish(),
   city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
   status: zod.enum(["pending", "approved", "rejected", "suspended"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum([
@@ -1633,6 +1966,43 @@ export const AdminSuspendShopResponse = zod.object({
   logoUrl: zod.string().nullish(),
   bannerUrl: zod.string().nullish(),
   city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
   status: zod.enum(["pending", "approved", "rejected", "suspended"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum([

@@ -35,6 +35,7 @@ import type {
   CreatedReview,
   DeleteAccountRequest,
   DeleteAccountResponse,
+  DocumentUploadResponse,
   ErrorResponse,
   ForgotPasswordRequest,
   ForgotPasswordResponse,
@@ -99,6 +100,7 @@ import type {
   UpdateShopSubscriptionRequest,
   UploadListingImageBody,
   UploadProfilePhotoBody,
+  UploadShopDocumentBody,
   UploadShopImageBody,
   UploadShopProductImageBody,
   User,
@@ -6668,6 +6670,113 @@ export const useUpdateMyShop = <
   TContext
 > => {
   return useMutation(getUpdateMyShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Auth-only multipart upload for compliance documents attached to a
+vendor application — currently the TIN certificate. Accepts PDF,
+DOC, DOCX, JPEG, PNG, or WebP. The server sniffs the magic bytes
+of the upload (the client-supplied content-type is advisory) and
+rejects anything outside the allow-list with `400`. Caps the file
+at 2 MB and returns `413` when exceeded. Image uploads are
+EXIF-scrubbed before storage just like `/shops/upload-image`.
+Does NOT require an existing shop, since the apply form uploads
+the document before the shop row exists.
+
+ * @summary Upload a vendor compliance document (TIN cert, etc.)
+ */
+export const getUploadShopDocumentUrl = () => {
+  return `/api/shops/upload-document`;
+};
+
+export const uploadShopDocument = async (
+  uploadShopDocumentBody: UploadShopDocumentBody,
+  options?: RequestInit,
+): Promise<DocumentUploadResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, uploadShopDocumentBody.file);
+  if (uploadShopDocumentBody.fileName !== undefined) {
+    formData.append(`fileName`, uploadShopDocumentBody.fileName);
+  }
+
+  return customFetch<DocumentUploadResponse>(getUploadShopDocumentUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadShopDocumentMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadShopDocument>>,
+    TError,
+    { data: BodyType<UploadShopDocumentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadShopDocument>>,
+  TError,
+  { data: BodyType<UploadShopDocumentBody> },
+  TContext
+> => {
+  const mutationKey = ["uploadShopDocument"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadShopDocument>>,
+    { data: BodyType<UploadShopDocumentBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadShopDocument(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadShopDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadShopDocument>>
+>;
+export type UploadShopDocumentMutationBody = BodyType<UploadShopDocumentBody>;
+export type UploadShopDocumentMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload a vendor compliance document (TIN cert, etc.)
+ */
+export const useUploadShopDocument = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadShopDocument>>,
+      TError,
+      { data: BodyType<UploadShopDocumentBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadShopDocument>>,
+  TError,
+  { data: BodyType<UploadShopDocumentBody> },
+  TContext
+> => {
+  return useMutation(
+    getUploadShopDocumentMutationOptions(options),
+    queryClient,
+  );
 };
 
 /**

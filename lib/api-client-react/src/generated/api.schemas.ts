@@ -394,6 +394,32 @@ export interface UploadShopImageBody {
   fileName?: string;
 }
 
+/**
+ * Multipart payload for `POST /shops/upload-document`. The `file`
+field carries the bytes (PDF / DOC / DOCX / JPEG / PNG / WebP);
+the optional `fileName` is preserved so the apply-form can show
+"<original-name>.pdf" in the cert preview tile.
+
+ */
+export interface UploadShopDocumentBody {
+  file: Blob;
+  fileName?: string;
+}
+
+/**
+ * Result of a successful `POST /shops/upload-document`. `url` is a
+host-independent serve path the client passes back as
+`tinCertUrl`; `mime` is the magic-byte-sniffed content type so
+the apply / admin UI knows whether to render an image preview or
+a download tile.
+
+ */
+export interface DocumentUploadResponse {
+  url: string;
+  mime: string;
+  fileName?: string;
+}
+
 export interface ImageUploadResponse {
   url: string;
   fileName?: string;
@@ -667,6 +693,21 @@ export interface Shop {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   city?: string | null;
+  /** Vendor's legal first name (Task */
+  vendorFirstName?: string | null;
+  vendorLastName?: string | null;
+  /** Square (1:1) head-shot uploaded via `POST /shops/upload-image`. */
+  vendorImageUrl?: string | null;
+  /** Free-form physical/postal address of the shop. Nullable for legacy rows; new applications require it. */
+  shopAddress?: string | null;
+  tinNumber?: string | null;
+  tinExpiresAt?: string | null;
+  /** Object Storage URL of the uploaded TIN certificate (PDF / DOC / image). */
+  tinCertUrl?: string | null;
+  /** Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile. */
+  tinCertMime?: string | null;
+  /** Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form. */
+  termsAcceptedAt?: string | null;
   status: ShopStatus;
   rejectionReason?: string | null;
   subscriptionStatus: ShopSubscriptionStatus;
@@ -882,8 +923,14 @@ export interface MyShopResponse {
 /**
  * Payload submitted by a user opting in to become a shop owner. The
 ownerId is implicit (taken from the JWT) and a slug is derived from
-`name` server-side, so neither field appears here. Identity / KYC
-fields like TIN are intentionally NOT collected in Phase 2.
+`name` server-side, so neither field appears here.
+
+Task #238 expanded this into a full vendor registration. The
+vendor identity fields (`vendorFirstName`, `vendorLastName`),
+the `shopAddress`, the TIN compliance trio
+(`tinNumber`, `tinExpiresAt`, `tinCertUrl`), and the
+`agreedToTerms` flag are required for new applications. They are
+nullable in the schema only so old rows survive the migration.
 
  */
 export interface ApplyForShopRequest {
@@ -897,10 +944,46 @@ export interface ApplyForShopRequest {
   city?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorFirstName: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorLastName: string;
+  /** Optional vendor head-shot URL returned by `/shops/upload-image`. */
+  vendorImageUrl?: string | null;
+  /**
+   * @minLength 2
+   * @maxLength 500
+   */
+  shopAddress: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  tinNumber: string;
+  /** Must be a future date — the server returns 400 otherwise. */
+  tinExpiresAt: string;
+  /** URL returned by `POST /shops/upload-document` (the TIN certificate). */
+  tinCertUrl: string;
+  /** Sniffed mime returned by `POST /shops/upload-document`. Persisted so the admin / owner UI knows how to render the file. */
+  tinCertMime?: string | null;
+  /** Must be `true` for new applications. The server stamps `termsAcceptedAt = now` when set. */
+  agreedToTerms: boolean;
 }
 
 /**
- * Fields the owner can edit while the shop is still `pending` or `rejected`. All fields are optional so the client can PATCH a single field at a time.
+ * Fields the owner can edit while the shop is still `pending` or
+`rejected`. All fields are optional so the client can PATCH a
+single field at a time. Task #238 added the vendor /
+compliance fields; resubmits of legacy rejected shops should
+send the new fields, but the endpoint will accept partial PATCHes
+too. Setting `agreedToTerms: true` re-stamps `termsAcceptedAt`.
+
  */
 export interface UpdateMyShopRequest {
   /**
@@ -913,6 +996,32 @@ export interface UpdateMyShopRequest {
   city?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorFirstName?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  vendorLastName?: string | null;
+  vendorImageUrl?: string | null;
+  /**
+   * @minLength 2
+   * @maxLength 500
+   */
+  shopAddress?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  tinNumber?: string | null;
+  tinExpiresAt?: string | null;
+  tinCertUrl?: string | null;
+  tinCertMime?: string | null;
+  /** When `true`, the server re-stamps `termsAcceptedAt = now`. Omitting it leaves the existing timestamp untouched. */
+  agreedToTerms?: boolean;
 }
 
 export interface RejectShopRequest {
