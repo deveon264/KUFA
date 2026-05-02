@@ -83,6 +83,16 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
             </Text>
           </LinearGradient>
         )}
+        {/* Bottom scrim — softens busy banner art behind the logo + card edge
+            so the logo's white ring always reads as a distinct shape and the
+            name area below has consistent contrast regardless of imagery. */}
+        <LinearGradient
+          colors={["rgba(0,0,0,0)", isDark ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.28)"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.bannerScrim}
+          pointerEvents="none"
+        />
       </View>
 
       <View style={styles.body}>
@@ -166,14 +176,22 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     banner: {
       width: "100%",
-      height: 96,
+      height: 104,
       backgroundColor: c.borderLight,
+      position: "relative",
     },
     bannerImage: {
       width: "100%",
       height: "100%",
       alignItems: "center",
       justifyContent: "center",
+    },
+    bannerScrim: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 56,
     },
     bannerFallbackText: {
       color: c.white,
@@ -183,27 +201,27 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     body: {
       padding: 12,
-      paddingTop: 0,
+      paddingTop: 12,
     },
     headerRow: {
       flexDirection: "row",
       alignItems: "flex-end",
-      gap: 10,
-      marginTop: -22,
+      gap: 12,
+      marginTop: -30,
     },
     logoWrap: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width: 60,
+      height: 60,
+      borderRadius: 30,
       position: "relative",
-      borderWidth: 3,
+      borderWidth: 4,
       borderColor: c.card,
       backgroundColor: c.card,
     },
     logo: {
       width: "100%",
       height: "100%",
-      borderRadius: 26,
+      borderRadius: 30,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: c.borderLight,
@@ -217,7 +235,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     headerText: {
       flex: 1,
-      paddingBottom: 2,
+      paddingBottom: 4,
       minWidth: 0,
     },
     name: {
