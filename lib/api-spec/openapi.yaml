@@ -4015,17 +4015,59 @@ components:
         - email
         - createdAt
 
+    ShopReviewEvent:
+      type: object
+      description: |
+        Task #248 — single audit row for a moderation action taken against
+        a shop (approve / reject / suspend / unsuspend). Returned by
+        `GET /admin/shops/{id}` newest-first so the detail screen can show
+        "who approved/rejected this shop and when".
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+          enum: [approve, reject, suspend, unsuspend]
+        reason:
+          type: string
+          nullable: true
+          description: Reviewer-supplied note. Always populated for `reject`; null for the other actions today.
+        actorId:
+          type: integer
+          nullable: true
+          description: User id of the admin who took the action. Null if that admin's account was deleted after the fact.
+        actorName:
+          type: string
+          nullable: true
+          description: Display name of the actor at read time. Null when the actor row no longer exists.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - action
+        - reason
+        - actorId
+        - actorName
+        - createdAt
+
     AdminShopDetail:
       type: object
-      description: Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review.
+      description: Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review and the moderation audit trail.
       properties:
         shop:
           $ref: "#/components/schemas/Shop"
         owner:
           $ref: "#/components/schemas/AdminShopOwner"
+        events:
+          type: array
+          description: Task #248 — moderation audit trail, newest first.
+          items:
+            $ref: "#/components/schemas/ShopReviewEvent"
       required:
         - shop
         - owner
+        - events
 
     AdminPaginatedShops:
       type: object

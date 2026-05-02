@@ -5,10 +5,12 @@ import {
   shopsTable,
   shopProductsTable,
   shopBoostsTable,
+  shopReviewEventsTable,
   usersTable,
   reviewsTable,
   type Shop,
   type ShopProduct,
+  type ShopReviewAction,
 } from "@workspace/db/schema";
 import {
   and,
@@ -1577,6 +1579,27 @@ router.get(
         return;
       }
 
+      // Task #248 — pull the moderation audit trail (newest first) so the
+      // admin detail screen can show "who approved/rejected this shop and
+      // when". Left-join the actor so we still surface an entry even if
+      // the admin's user row was later deleted (FK is `set null`).
+      const events = await db
+        .select({
+          id: shopReviewEventsTable.id,
+          action: shopReviewEventsTable.action,
+          reason: shopReviewEventsTable.reason,
+          createdAt: shopReviewEventsTable.createdAt,
+          actorId: shopReviewEventsTable.actorUserId,
+          actorName: usersTable.name,
+        })
+        .from(shopReviewEventsTable)
+        .leftJoin(
+          usersTable,
+          eq(usersTable.id, shopReviewEventsTable.actorUserId),
+        )
+        .where(eq(shopReviewEventsTable.shopId, id))
+        .orderBy(desc(shopReviewEventsTable.createdAt));
+
       res.json({
         // Task #246: stamp ownerIsAdmin so admin-side badges stay
         // consistent with the list view. Task #239: also pass the
@@ -1589,6 +1612,14 @@ router.get(
           profilePhoto: owner.profilePhoto,
           createdAt: owner.createdAt.toISOString(),
         },
+        events: events.map((e) => ({
+          id: e.id,
+          action: e.action,
+          reason: e.reason,
+          actorId: e.actorId,
+          actorName: e.actorName,
+          createdAt: e.createdAt.toISOString(),
+        })),
       });
     } catch (err) {
       console.error("adminGetShopById error:", err);
@@ -1642,6 +1673,18 @@ router.post(
         .where(eq(shopsTable.id, id))
         .returning();
 
+      // Task #248 — append an audit row. If the shop was previously
+      // `suspended`, model this as `unsuspend` so the history line reads
+      // naturally; otherwise it's a normal `approve`.
+      const action: ShopReviewAction =
+        shop.status === "suspended" ? "unsuspend" : "approve";
+      await db.insert(shopReviewEventsTable).values({
+        shopId: id,
+        actorUserId: req.userId ?? null,
+        action,
+        reason: null,
+      });
+
       res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
       console.error("adminApproveShop error:", err);
@@ -1685,6 +1728,15 @@ router.post(
         })
         .where(eq(shopsTable.id, id))
         .returning();
+
+      // Task #248 — audit row for the rejection, capturing the reason
+      // verbatim so the history shows the exact note the seller saw.
+      await db.insert(shopReviewEventsTable).values({
+        shopId: id,
+        actorUserId: req.userId ?? null,
+        action: "reject",
+        reason,
+      });
 
       res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
@@ -1845,6 +1897,15 @@ router.post(
         })
         .where(eq(shopsTable.id, id))
         .returning();
+
+      // Task #248 — audit row. Suspend currently has no body / reason,
+      // but the schema leaves room for one if we add a "reason" field.
+      await db.insert(shopReviewEventsTable).values({
+        shopId: id,
+        actorUserId: req.userId ?? null,
+        action: "suspend",
+        reason: null,
+      });
 
       res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {

@@ -500,6 +500,89 @@ describe("Admin endpoints", () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("suspended");
   });
+
+  // Task #248 — every approve/reject/suspend writes a row to
+  // `shop_review_events`, and `GET /admin/shops/:id` returns those rows
+  // newest-first with the actor's display name and (for reject) the
+  // reason. This block covers the happy path end-to-end.
+  describe("Review history audit trail (Task #248)", () => {
+    it("records reject + approve actions with actor and reason, returned newest-first", async () => {
+      const admin = await createUser("Admin");
+      await makeAdmin(admin.id);
+      const applicant = await createUser("Alice");
+      const apply = await request(app)
+        .post("/api/shops/apply")
+        .set("Authorization", `Bearer ${applicant.token}`)
+        .send(validApplyPayload("Alice's Antiques"));
+      const shopId = apply.body.id;
+
+      await request(app)
+        .post(`/api/admin/shops/${shopId}/reject`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send({ reason: "Logo too small." })
+        .expect(200);
+
+      // Bring the shop back to pending and approve it so the trail has
+      // two rows in a known order.
+      await request(app)
+        .patch("/api/shops/me")
+        .set("Authorization", `Bearer ${applicant.token}`)
+        .send({ logoUrl: "https://example.com/new-logo.png" })
+        .expect(200);
+      await request(app)
+        .post(`/api/admin/shops/${shopId}/approve`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send()
+        .expect(200);
+
+      const detail = await request(app)
+        .get(`/api/admin/shops/${shopId}`)
+        .set("Authorization", `Bearer ${admin.token}`);
+      expect(detail.status).toBe(200);
+      expect(Array.isArray(detail.body.events)).toBe(true);
+      expect(detail.body.events).toHaveLength(2);
+      // Newest-first: approve sits at index 0.
+      expect(detail.body.events[0]).toMatchObject({
+        action: "approve",
+        actorId: admin.id,
+        actorName: "Admin",
+        reason: null,
+      });
+      expect(detail.body.events[1]).toMatchObject({
+        action: "reject",
+        actorId: admin.id,
+        actorName: "Admin",
+        reason: "Logo too small.",
+      });
+      expect(typeof detail.body.events[0].createdAt).toBe("string");
+    });
+
+    it("records suspend as 'suspend' and a follow-up approve as 'unsuspend'", async () => {
+      const admin = await createUser("Admin");
+      await makeAdmin(admin.id);
+      const owner = await createUser("Alice");
+      const shopId = await seedApprovedShop(owner.id);
+
+      await request(app)
+        .post(`/api/admin/shops/${shopId}/suspend`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send()
+        .expect(200);
+      await request(app)
+        .post(`/api/admin/shops/${shopId}/approve`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send()
+        .expect(200);
+
+      const detail = await request(app)
+        .get(`/api/admin/shops/${shopId}`)
+        .set("Authorization", `Bearer ${admin.token}`);
+      expect(detail.body.events.map((e: { action: string }) => e.action)).toEqual([
+        "unsuspend",
+        "suspend",
+      ]);
+    });
+  });
 });
 
 describe("Admin subscription override (Phase 5)", () => {

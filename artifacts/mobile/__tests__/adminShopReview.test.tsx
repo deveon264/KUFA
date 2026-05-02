@@ -79,6 +79,7 @@ function makeDetail(shop: Shop): AdminShopDetail {
       profilePhoto: null,
       createdAt: new Date("2025-12-01").toISOString(),
     },
+    events: [],
   };
 }
 

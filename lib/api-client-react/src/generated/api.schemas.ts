@@ -935,12 +935,43 @@ export interface AdminShopOwner {
   createdAt: string;
 }
 
+export type ShopReviewEventAction =
+  (typeof ShopReviewEventAction)[keyof typeof ShopReviewEventAction];
+
+export const ShopReviewEventAction = {
+  approve: "approve",
+  reject: "reject",
+  suspend: "suspend",
+  unsuspend: "unsuspend",
+} as const;
+
 /**
- * Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review.
+ * Task #248 — single audit row for a moderation action taken against
+a shop (approve / reject / suspend / unsuspend). Returned by
+`GET /admin/shops/{id}` newest-first so the detail screen can show
+"who approved/rejected this shop and when".
+
+ */
+export interface ShopReviewEvent {
+  id: number;
+  action: ShopReviewEventAction;
+  /** Reviewer-supplied note. Always populated for `reject`; null for the other actions today. */
+  reason: string | null;
+  /** User id of the admin who took the action. Null if that admin's account was deleted after the fact. */
+  actorId: number | null;
+  /** Display name of the actor at read time. Null when the actor row no longer exists. */
+  actorName: string | null;
+  createdAt: string;
+}
+
+/**
+ * Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review and the moderation audit trail.
  */
 export interface AdminShopDetail {
   shop: Shop;
   owner: AdminShopOwner;
+  /** Task */
+  events: ShopReviewEvent[];
 }
 
 /**

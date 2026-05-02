@@ -29,6 +29,8 @@ import {
   useAdminGetShopById,
   useAdminRejectShop,
   type AdminShopDetail,
+  type ShopReviewEvent,
+  ShopReviewEventAction,
 } from "@workspace/api-client-react";
 
 /**
@@ -274,6 +276,10 @@ export default function AdminShopDetailScreen() {
               <Text style={styles.rejectionBody}>{shop.rejectionReason}</Text>
             </View>
           ) : null}
+        </Section>
+
+        <Section title="Review history" colors={colors}>
+          <ReviewHistoryBlock events={data.events} colors={colors} />
         </Section>
       </ScrollView>
 
@@ -620,6 +626,103 @@ function StatusBadge({
   );
 }
 
+/**
+ * Task #248 — renders the moderation audit trail returned by
+ * `GET /admin/shops/:id`. Events arrive newest-first from the server.
+ * When the actor's user row was deleted (FK is `set null`) we surface a
+ * "Removed admin" label so the row still reads coherently.
+ */
+function ReviewHistoryBlock({
+  events,
+  colors,
+}: {
+  events: ShopReviewEvent[];
+  colors: ColorPalette;
+}) {
+  const styles = createStyles(colors);
+  if (!events || events.length === 0) {
+    return (
+      <Text style={styles.historyEmpty}>
+        No moderation actions have been taken on this shop yet.
+      </Text>
+    );
+  }
+  return (
+    <View style={{ gap: 12 }}>
+      {events.map((event) => (
+        <ReviewHistoryRow key={event.id} event={event} colors={colors} />
+      ))}
+    </View>
+  );
+}
+
+function ReviewHistoryRow({
+  event,
+  colors,
+}: {
+  event: ShopReviewEvent;
+  colors: ColorPalette;
+}) {
+  const styles = createStyles(colors);
+  const tone = REVIEW_ACTION_TONES[event.action] ?? {
+    bg: colors.surfaceLight,
+    fg: colors.text,
+    icon: "activity" as const,
+    label: event.action,
+  };
+  const actorLabel = event.actorName ?? "Removed admin";
+  const when = new Date(event.createdAt).toLocaleString();
+  return (
+    <View style={styles.historyRow}>
+      <View style={[styles.historyIcon, { backgroundColor: tone.bg }]}>
+        <Feather name={tone.icon} size={14} color={tone.fg} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.historyLine}>
+          <Text style={[styles.historyAction, { color: tone.fg }]}>
+            {tone.label}
+          </Text>
+          <Text style={styles.historyMeta}>{` by ${actorLabel}`}</Text>
+        </Text>
+        <Text style={styles.historyMeta}>{when}</Text>
+        {event.reason ? (
+          <Text style={styles.historyReason}>{event.reason}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const REVIEW_ACTION_TONES: Record<
+  ShopReviewEvent["action"],
+  { bg: string; fg: string; icon: React.ComponentProps<typeof Feather>["name"]; label: string }
+> = {
+  [ShopReviewEventAction.approve]: {
+    bg: "#DCFCE7",
+    fg: "#166534",
+    icon: "check-circle",
+    label: "Approved",
+  },
+  [ShopReviewEventAction.reject]: {
+    bg: "#FEE2E2",
+    fg: "#991B1B",
+    icon: "x-circle",
+    label: "Rejected",
+  },
+  [ShopReviewEventAction.suspend]: {
+    bg: "#E0E7FF",
+    fg: "#3730A3",
+    icon: "pause-circle",
+    label: "Suspended",
+  },
+  [ShopReviewEventAction.unsuspend]: {
+    bg: "#DCFCE7",
+    fg: "#166534",
+    icon: "play-circle",
+    label: "Unsuspended",
+  },
+};
+
 const createStyles = (c: ColorPalette) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
@@ -773,6 +876,44 @@ const createStyles = (c: ColorPalette) =>
       color: "#7F1D1D",
       fontFamily: "Inter_400Regular",
       lineHeight: 20,
+    },
+    historyEmpty: {
+      fontSize: 13,
+      color: c.textMuted,
+      fontFamily: "Inter_400Regular",
+      fontStyle: "italic",
+    },
+    historyRow: {
+      flexDirection: "row",
+      gap: 12,
+      alignItems: "flex-start",
+    },
+    historyIcon: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    historyLine: {
+      fontSize: 14,
+      lineHeight: 18,
+    },
+    historyAction: {
+      fontSize: 14,
+      fontFamily: "Inter_700Bold",
+    },
+    historyMeta: {
+      fontSize: 12,
+      color: c.textMuted,
+      fontFamily: "Inter_400Regular",
+    },
+    historyReason: {
+      marginTop: 4,
+      fontSize: 13,
+      color: c.text,
+      fontFamily: "Inter_400Regular",
+      lineHeight: 18,
     },
     footer: {
       position: "absolute",

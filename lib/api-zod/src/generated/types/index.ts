@@ -107,6 +107,8 @@ export * from "./shopProductDetail";
 export * from "./shopProductDetailCondition";
 export * from "./shopProductDetailStatus";
 export * from "./shopProductStatus";
+export * from "./shopReviewEvent";
+export * from "./shopReviewEventAction";
 export * from "./shopStatus";
 export * from "./shopSubscriptionStatus";
 export * from "./shopSummary";

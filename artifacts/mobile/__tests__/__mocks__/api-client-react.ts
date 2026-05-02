@@ -58,9 +58,29 @@ export interface AdminShopOwner {
   createdAt: string;
 }
 
+export const ShopReviewEventAction = {
+  approve: "approve",
+  reject: "reject",
+  suspend: "suspend",
+  unsuspend: "unsuspend",
+} as const;
+export type ShopReviewEventAction =
+  (typeof ShopReviewEventAction)[keyof typeof ShopReviewEventAction];
+
+export interface ShopReviewEvent {
+  id: number;
+  shopId: number;
+  action: ShopReviewEventAction;
+  actorId: number | null;
+  actorName: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
 export interface AdminShopDetail {
   shop: Shop;
   owner: AdminShopOwner;
+  events: ShopReviewEvent[];
 }
 
 export interface AdminPaginatedShops {

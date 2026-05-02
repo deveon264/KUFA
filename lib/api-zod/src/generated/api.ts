@@ -1865,9 +1865,40 @@ export const AdminGetShopByIdResponse = zod
       .describe(
         "PII-bearing slice of the shop owner that the admin reviewer\nneeds (Task #239). Kept separate from `PublicUser` so we don't\naccidentally leak the email anywhere outside admin contexts.\n",
       ),
+    events: zod
+      .array(
+        zod
+          .object({
+            id: zod.number(),
+            action: zod.enum(["approve", "reject", "suspend", "unsuspend"]),
+            reason: zod
+              .string()
+              .nullable()
+              .describe(
+                "Reviewer-supplied note. Always populated for `reject`; null for the other actions today.",
+              ),
+            actorId: zod
+              .number()
+              .nullable()
+              .describe(
+                "User id of the admin who took the action. Null if that admin's account was deleted after the fact.",
+              ),
+            actorName: zod
+              .string()
+              .nullable()
+              .describe(
+                "Display name of the actor at read time. Null when the actor row no longer exists.",
+              ),
+            createdAt: zod.date(),
+          })
+          .describe(
+            'Task #248 — single audit row for a moderation action taken against\na shop (approve \/ reject \/ suspend \/ unsuspend). Returned by\n`GET \/admin\/shops\/{id}` newest-first so the detail screen can show\n\"who approved\/rejected this shop and when\".\n',
+          ),
+      )
+      .describe("Task"),
   })
   .describe(
-    "Single-shop response for `GET \/admin\/shops\/{id}` — the full `Shop` plus the owner's PII for review.",
+    "Single-shop response for `GET \/admin\/shops\/{id}` — the full `Shop` plus the owner's PII for review and the moderation audit trail.",
   );
 
 /**

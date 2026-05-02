@@ -7,11 +7,14 @@
  */
 import type { AdminShopOwner } from "./adminShopOwner";
 import type { Shop } from "./shop";
+import type { ShopReviewEvent } from "./shopReviewEvent";
 
 /**
- * Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review.
+ * Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review and the moderation audit trail.
  */
 export interface AdminShopDetail {
   shop: Shop;
   owner: AdminShopOwner;
+  /** Task */
+  events: ShopReviewEvent[];
 }
