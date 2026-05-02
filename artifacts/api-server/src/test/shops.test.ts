@@ -298,6 +298,98 @@ describe("Admin endpoints", () => {
     expect(res.status).toBe(403);
   });
 
+  // Task #243 — the admin shop review detail screen calls
+  // GET /api/admin/shops/:id to get the freshest projection of a single
+  // application (queue rows can go stale between fetch and tap). These
+  // tests pin down the auth gate, 404 behaviour, and that every Task #238
+  // vendor / TIN field flows through `formatShop` to the response.
+  describe("GET /admin/shops/:id", () => {
+    it("returns 401 when no auth header is provided", async () => {
+      const res = await request(app).get("/api/admin/shops/1");
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 403 for a non-admin user", async () => {
+      const admin = await createUser("Admin");
+      await makeAdmin(admin.id);
+      const applicant = await createUser("Alice");
+      const apply = await request(app)
+        .post("/api/shops/apply")
+        .set("Authorization", `Bearer ${applicant.token}`)
+        .send(validApplyPayload("Alice's Antiques"));
+      const shopId = apply.body.id;
+
+      const intruder = await createUser("Mallory");
+      const res = await request(app)
+        .get(`/api/admin/shops/${shopId}`)
+        .set("Authorization", `Bearer ${intruder.token}`);
+      expect(res.status).toBe(403);
+    });
+
+    it("returns 404 for an unknown shop id", async () => {
+      const admin = await createUser("Admin");
+      await makeAdmin(admin.id);
+      const res = await request(app)
+        .get("/api/admin/shops/9999999")
+        .set("Authorization", `Bearer ${admin.token}`);
+      expect(res.status).toBe(404);
+    });
+
+    it("returns the full vendor + TIN projection for an admin", async () => {
+      const admin = await createUser("Admin");
+      await makeAdmin(admin.id);
+
+      const applicant = await createUser("Alice");
+      const tinExpiresAt = new Date(
+        Date.now() + 365 * 24 * 60 * 60 * 1000,
+      ).toISOString();
+      const apply = await request(app)
+        .post("/api/shops/apply")
+        .set("Authorization", `Bearer ${applicant.token}`)
+        .send(
+          validApplyPayload("Alice's Antiques", {
+            vendorFirstName: "Alice",
+            vendorLastName: "Quinn",
+            shopAddress: "42 Curio Lane, Windhoek",
+            tinNumber: "TIN-A-42",
+            tinExpiresAt,
+            tinCertUrl: "/api/storage/objects/uploads/cert-a-42",
+            tinCertMime: "application/pdf",
+          }),
+        );
+      const shopId = apply.body.id;
+
+      const res = await request(app)
+        .get(`/api/admin/shops/${shopId}`)
+        .set("Authorization", `Bearer ${admin.token}`);
+      expect(res.status).toBe(200);
+      // Main's `adminGetShopById` (Task #239) wraps the row in
+      // `{ shop, owner }` rather than returning the raw shop projection.
+      // Assert the Task #238 vendor + TIN fields land on `shop.*`.
+      expect(res.body.shop).toMatchObject({
+        id: shopId,
+        ownerId: applicant.id,
+        name: "Alice's Antiques",
+        status: "pending",
+        vendorFirstName: "Alice",
+        vendorLastName: "Quinn",
+        shopAddress: "42 Curio Lane, Windhoek",
+        tinNumber: "TIN-A-42",
+        tinCertUrl: "/api/storage/objects/uploads/cert-a-42",
+        tinCertMime: "application/pdf",
+      });
+      expect(res.body.shop.tinExpiresAt).toBeTruthy();
+      expect(typeof res.body.shop.termsAcceptedAt).toBe("string");
+      // The owner side-channel (Task #239) carries the PII the admin
+      // needs to contact the applicant; sanity-check it's populated.
+      expect(res.body.owner).toMatchObject({
+        id: applicant.id,
+        name: "Alice",
+      });
+      expect(typeof res.body.owner.email).toBe("string");
+    });
+  });
+
   it("admin can list pending shops, approve, and the approved shop receives launch_free when fewer than 6 are approved", async () => {
     const admin = await createUser("Admin");
     await makeAdmin(admin.id);

@@ -349,6 +349,7 @@ export default function ProfileScreen() {
           </View>
           <Feather name="chevron-right" size={18} color={colors.textMuted} />
         </Pressable>
+
       </View>
 
       {/* Help & Support & About Section */}

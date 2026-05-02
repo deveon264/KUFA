@@ -1544,8 +1544,9 @@ router.get(
         res.status(400).json({ error: "Invalid shop id" });
         return;
       }
-      const shop = await loadShopOr404(id, res);
-      if (!shop) return;
+      const wrapper = await loadShopOr404(id, res);
+      if (!wrapper) return;
+      const { shop } = wrapper;
 
       // Pull the owner's PII slice the admin reviewer needs (Task #239):
       // display name + email so they can contact the applicant, profile
