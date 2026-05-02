@@ -130,7 +130,7 @@ export function computeBoostEndsAt(startsAt: Date): Date {
  * admin tool could surface `hiddenReason` to explain why a buyer can't see
  * a particular shop.
  */
-export type ShopVisibilitySource = "launch_free" | "active";
+export type ShopVisibilitySource = "launch_free" | "active" | "admin_override";
 export type ShopHiddenReason =
   | "not_approved"
   | "suspended"
@@ -236,8 +236,14 @@ export function pickPendingExpiryWarning(
   shop: ExpiryWarningCandidate,
   now: Date,
   alreadySent: ReadonlySet<number>,
+  ownerIsAdmin: boolean = false,
 ): ShopExpiryWarningDay | null {
   if (shop.status !== "approved") return null;
+  // Task #246 — admin-owned shops bypass the Phase 5 subscription gate
+  // entirely, so warning the owner that the subscription window is about
+  // to end would be noise: there is nothing for them to renew, and the
+  // shop won't drop off the marketplace either way.
+  if (ownerIsAdmin) return null;
   if (
     shop.subscriptionStatus !== "launch_free" &&
     shop.subscriptionStatus !== "active"
@@ -348,8 +354,14 @@ export function pickPendingTinExpiryWarning(
   shop: TinExpiryWarningCandidate,
   now: Date,
   alreadySent: ReadonlySet<number>,
+  ownerIsAdmin: boolean = false,
 ): ShopTinExpiryWarningDay | null {
   if (shop.status !== "approved") return null;
+  // Task #246 — admin-owned shops sit outside the vendor-compliance flow,
+  // so a TIN-cert expiry reminder for the platform's own first-party shop
+  // would be noise. Same short-circuit as the subscription-expiry helper
+  // so all "your shop is expiring" pushes stay aligned.
+  if (ownerIsAdmin) return null;
   const expiresAt = shop.tinExpiresAt;
   if (!expiresAt) return null;
 
@@ -371,12 +383,23 @@ export function pickPendingTinExpiryWarning(
 export function getEffectiveShopVisibility(
   shop: Shop,
   now: Date,
+  ownerIsAdmin: boolean = false,
 ): ShopVisibilityResult {
   if (shop.status === "suspended") {
     return { visible: false, source: null, hiddenReason: "suspended" };
   }
   if (shop.status !== "approved") {
     return { visible: false, source: null, hiddenReason: "not_approved" };
+  }
+
+  // Task #246 — admin-owned approved shops are always visible to buyers,
+  // regardless of subscription state. The platform's own first-party
+  // KUFA shop is owned by an admin and we never want it to fall off the
+  // marketplace because nobody wired it up to a paid subscription.
+  // Suspension still wins (handled above) so a misbehaving admin-owned
+  // shop can be pulled down via the existing admin tooling.
+  if (ownerIsAdmin) {
+    return { visible: true, source: "admin_override", hiddenReason: null };
   }
 
   if (shop.subscriptionStatus === "past_due") {

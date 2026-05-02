@@ -31,6 +31,7 @@ const {
   seedApprovedShop,
   ensureCategory,
   createListing,
+  makeAdmin,
 } = await import("./helpers");
 
 beforeEach(async () => {
@@ -679,6 +680,80 @@ describe("GET /api/shop-products/promoted", () => {
     const res = await request(app).get("/api/shop-products/promoted");
     expect(res.status).toBe(200);
     expect(res.body.products).toEqual([]);
+  });
+
+  it("Task #246 — surfaces boosted products on admin-owned approved shops even when the shop has NO active subscription (none / past_due / expired)", async () => {
+    // The platform's own first-party shop is owned by an admin and has
+    // subscriptionStatus='none'. Before #246 the promoted endpoint
+    // silently dropped its boosted products because of the
+    // `subscriptionStatus IN (launch_free, active) AND endsAt >= now`
+    // gate. After #246 the admin override mirrors `visibleShopSqlConditions`
+    // and these boosted products surface on the home feed regardless of
+    // subscription state.
+    const adminOwner = await createUser("Admin Promo");
+    await makeAdmin(adminOwner.id);
+    const noneSubShop = await seedApprovedShop(adminOwner.id, {
+      name: "KUFA Official",
+      subscriptionStatus: "none",
+    });
+    const pastDueShop = await seedApprovedShop(adminOwner.id, {
+      name: "KUFA Backup",
+      subscriptionStatus: "past_due",
+      subscriptionEndsAt: new Date(Date.now() - 24 * 3_600_000),
+    });
+    const categoryId = await ensureCategory();
+    const liveOnNone = await seedActiveProduct(noneSubShop, categoryId, {
+      title: "Admin Live (none)",
+    });
+    const liveOnPastDue = await seedActiveProduct(pastDueShop, categoryId, {
+      title: "Admin Live (past_due)",
+    });
+    const now = Date.now();
+    await boostProduct(
+      liveOnNone,
+      new Date(now - 60_000),
+      new Date(now + 60_000),
+    );
+    await boostProduct(
+      liveOnPastDue,
+      new Date(now - 60_000),
+      new Date(now + 60_000),
+    );
+
+    const res = await request(app).get("/api/shop-products/promoted");
+    expect(res.status).toBe(200);
+    const ids = (res.body.products as Array<{ id: number }>).map((p) => p.id);
+    expect(ids).toContain(liveOnNone);
+    expect(ids).toContain(liveOnPastDue);
+  });
+
+  it("Task #246 — admin override does NOT bypass the suspended/non-approved gate on the promoted endpoint", async () => {
+    // The override only flips the subscription gate. Admin-owned
+    // suspended shops must still be hidden (suspension is a moderation
+    // signal, not a billing signal).
+    const adminOwner = await createUser("Admin Suspended");
+    await makeAdmin(adminOwner.id);
+    const [suspendedShop] = await db
+      .insert(shopsTable)
+      .values({
+        ownerId: adminOwner.id,
+        name: "Admin Suspended Shop",
+        slug: `admin-susp-${Date.now()}`,
+        status: "suspended",
+        subscriptionStatus: "active",
+        subscriptionStartsAt: new Date(),
+        subscriptionEndsAt: new Date(Date.now() + 30 * 86_400_000),
+      })
+      .returning();
+    const categoryId = await ensureCategory();
+    const productId = await seedActiveProduct(suspendedShop.id, categoryId);
+    const now = Date.now();
+    await boostProduct(productId, new Date(now - 60_000), new Date(now + 60_000));
+
+    const res = await request(app).get("/api/shop-products/promoted");
+    expect(res.status).toBe(200);
+    const ids = (res.body.products as Array<{ id: number }>).map((p) => p.id);
+    expect(ids).not.toContain(productId);
   });
 
   it("respects ?limit= (default 10, max 20)", async () => {

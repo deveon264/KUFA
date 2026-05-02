@@ -20,6 +20,7 @@ import {
   ilike,
   inArray,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 import {
@@ -233,7 +234,7 @@ function sniffDocumentMimeType(buf: Buffer): string | null {
   return null;
 }
 
-function formatShop(shop: Shop) {
+function formatShop(shop: Shop, ownerIsAdmin: boolean) {
   return {
     id: shop.id,
     ownerId: shop.ownerId,
@@ -267,6 +268,10 @@ function formatShop(shop: Shop) {
       ? shop.subscriptionEndsAt.toISOString()
       : null,
     approvedAt: shop.approvedAt ? shop.approvedAt.toISOString() : null,
+    // Task #246 — surfaces the admin-bypass flag on the wire so the mobile
+    // dashboard can swap "No active subscription" for "Always visible"
+    // without making a second round-trip to look up the owner.
+    ownerIsAdmin,
     createdAt: shop.createdAt.toISOString(),
     updatedAt: shop.updatedAt.toISOString(),
   };
@@ -423,37 +428,54 @@ function validateShopFields(
   return null;
 }
 
-async function findShopByOwner(ownerId: number): Promise<Shop | null> {
-  const [shop] = await db
-    .select()
+/**
+ * Task #246 — every owner-side / admin shop loader returns the shop AND
+ * the owner's admin flag in a single round-trip, so the route handlers
+ * can pass `ownerIsAdmin` straight into `getEffectiveShopVisibility` /
+ * `formatShop` without a second SELECT. Co-locating the join here keeps
+ * the "did you remember to load isAdmin?" check in one place — leaving
+ * it out at a call site would surface a TypeScript error on the
+ * destructure rather than a silent visibility regression.
+ */
+type ShopWithOwnerAdmin = { shop: Shop; ownerIsAdmin: boolean };
+
+async function findShopByOwner(
+  ownerId: number,
+): Promise<ShopWithOwnerAdmin | null> {
+  const [row] = await db
+    .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
     .from(shopsTable)
+    .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
     .where(eq(shopsTable.ownerId, ownerId))
     .limit(1);
-  return shop ?? null;
+  return row ? { shop: row.shop, ownerIsAdmin: !!row.ownerIsAdmin } : null;
 }
 
 async function loadShopOr404(
   id: number,
   res: Response,
-): Promise<Shop | null> {
-  const [shop] = await db
-    .select()
+): Promise<ShopWithOwnerAdmin | null> {
+  const [row] = await db
+    .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
     .from(shopsTable)
+    .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
     .where(eq(shopsTable.id, id))
     .limit(1);
-  if (!shop) {
+  if (!row) {
     res.status(404).json({ error: "Shop not found" });
     return null;
   }
-  return shop;
+  return { shop: row.shop, ownerIsAdmin: !!row.ownerIsAdmin };
 }
 
 // ─── Owner-facing endpoints ──────────────────────────────────────────────────
 
 router.get("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const shop = await findShopByOwner(req.userId!);
-    res.json({ shop: shop ? formatShop(shop) : null });
+    const found = await findShopByOwner(req.userId!);
+    res.json({
+      shop: found ? formatShop(found.shop, found.ownerIsAdmin) : null,
+    });
   } catch (err) {
     console.error("getMyShop error:", err);
     res.status(500).json({ error: "Failed to load shop" });
@@ -521,6 +543,14 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
       res.status(409).json({ error: "You already have a shop application" });
       return;
     }
+    // Look up the owner's admin flag once so we can stamp `ownerIsAdmin`
+    // on the response without a second round-trip after the insert.
+    const [ownerRow] = await db
+      .select({ isAdmin: usersTable.isAdmin })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.userId!))
+      .limit(1);
+    const ownerIsAdmin = !!ownerRow?.isAdmin;
 
     const name = (req.body.name as string).trim();
     const slug = await generateUniqueShopSlug(name);
@@ -574,7 +604,7 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
       })
       .returning();
 
-    res.status(201).json(formatShop(shop));
+    res.status(201).json(formatShop(shop, ownerIsAdmin));
   } catch (err) {
     console.error("applyForShop error:", err);
     res.status(500).json({ error: "Failed to submit shop application" });
@@ -595,7 +625,7 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
       res.status(404).json({ error: "You have no shop yet" });
       return;
     }
-    if (existing.status !== "pending" && existing.status !== "rejected") {
+    if (existing.shop.status !== "pending" && existing.shop.status !== "rejected") {
       // Approved + suspended shops can't be edited via this Phase 2 endpoint.
       // Phase 3+ will add a separate "edit my live shop" surface.
       res
@@ -696,7 +726,7 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
     // an admin sees it in the queue again. We also clear the previous
     // rejection reason so the user does not keep seeing the old admin note
     // after they've addressed it.
-    if (existing.status === "rejected") {
+    if (existing.shop.status === "rejected") {
       updateData.status = "pending";
       updateData.rejectionReason = null;
     }
@@ -704,10 +734,10 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
     const [shop] = await db
       .update(shopsTable)
       .set(updateData)
-      .where(eq(shopsTable.id, existing.id))
+      .where(eq(shopsTable.id, existing.shop.id))
       .returning();
 
-    res.json(formatShop(shop));
+    res.json(formatShop(shop, existing.ownerIsAdmin));
   } catch (err) {
     console.error("updateMyShop error:", err);
     res.status(500).json({ error: "Failed to update shop" });
@@ -872,13 +902,22 @@ function haversineKm(
  * pagination, and ordering all see the same set.
  */
 function visibleShopSqlConditions(now: Date) {
-  return [
-    eq(shopsTable.status, "approved" as const),
+  // Task #246 — admin-owned approved shops are always visible regardless of
+  // subscription state, so the SQL filter ORs an `ownerId IN (admins)`
+  // subquery alongside the standard subscription-window predicate. The
+  // subquery is small (admins are a tiny slice of `users`) and lets us
+  // avoid restructuring every caller into a JOIN.
+  const adminOwned = sql`${shopsTable.ownerId} IN (SELECT ${usersTable.id} FROM ${usersTable} WHERE ${usersTable.isAdmin} = true)`;
+  const inSubscriptionWindow = and(
     inArray(shopsTable.subscriptionStatus, [
       "launch_free" as const,
       "active" as const,
     ]),
     gte(shopsTable.subscriptionEndsAt, now),
+  );
+  return [
+    eq(shopsTable.status, "approved" as const),
+    or(adminOwned, inSubscriptionWindow),
   ];
 }
 
@@ -1256,17 +1295,24 @@ router.get("/shops/:id", optionalAuth, async (req: AuthRequest, res) => {
       res.status(404).json({ error: "Shop not found" });
       return;
     }
-    const [shop] = await db
-      .select()
+    const [row] = await db
+      .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
       .from(shopsTable)
+      .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
       .where(eq(shopsTable.id, id))
       .limit(1);
-    if (!shop || !getEffectiveShopVisibility(shop, new Date()).visible) {
+    if (
+      !row ||
+      !getEffectiveShopVisibility(row.shop, new Date(), !!row.ownerIsAdmin)
+        .visible
+    ) {
       // Don't leak existence of pending / rejected / suspended shops, or
-      // approved shops whose subscription window has lapsed.
+      // approved shops whose subscription window has lapsed (Task #246:
+      // admin-owned approved shops always pass the visibility check).
       res.status(404).json({ error: "Shop not found" });
       return;
     }
+    const shop = row.shop;
 
     const [owner] = await db
       .select({
@@ -1330,15 +1376,21 @@ router.get(
         res.status(404).json({ error: "Shop not found" });
         return;
       }
-      const [shop] = await db
-        .select()
+      const [row] = await db
+        .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
         .from(shopsTable)
+        .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
         .where(eq(shopsTable.id, id))
         .limit(1);
-      if (!shop || !getEffectiveShopVisibility(shop, new Date()).visible) {
+      if (
+        !row ||
+        !getEffectiveShopVisibility(row.shop, new Date(), !!row.ownerIsAdmin)
+          .visible
+      ) {
         res.status(404).json({ error: "Shop not found" });
         return;
       }
+      const shop = row.shop;
 
       const pageNum = Math.max(parseInt((req.query.page as string) || "1", 10) || 1, 1);
       const limitNum = Math.min(
@@ -1431,23 +1483,29 @@ router.get(
         : await db.select({ value: count() }).from(shopsTable);
       const total = totalRow[0].value;
 
+      // Task #246 — JOIN users so each formatted row carries `ownerIsAdmin`.
+      // Admin tooling sees every shop regardless of subscription state, but
+      // it still needs to know which rows are admin-owned (and thus skip
+      // the subscription gate) to render accurate badges.
       const rows = statusFilter
         ? await db
-            .select()
+            .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
             .from(shopsTable)
+            .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
             .where(eq(shopsTable.status, statusFilter))
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset)
         : await db
-            .select()
+            .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
             .from(shopsTable)
+            .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset);
 
       res.json({
-        shops: rows.map(formatShop),
+        shops: rows.map((r) => formatShop(r.shop, !!r.ownerIsAdmin)),
         total: Number(total),
         page: pageNum,
         totalPages: Math.max(1, Math.ceil(Number(total) / limitNum)),
@@ -1470,8 +1528,9 @@ router.post(
         res.status(400).json({ error: "Invalid shop id" });
         return;
       }
-      const shop = await loadShopOr404(id, res);
-      if (!shop) return;
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+      const { shop, ownerIsAdmin } = found;
 
       const now = new Date();
       const updateData: Record<string, unknown> = {
@@ -1503,7 +1562,7 @@ router.post(
         .where(eq(shopsTable.id, id))
         .returning();
 
-      res.json(formatShop(updated));
+      res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
       console.error("adminApproveShop error:", err);
       res.status(500).json({ error: "Failed to approve shop" });
@@ -1533,8 +1592,9 @@ router.post(
         return;
       }
 
-      const shop = await loadShopOr404(id, res);
-      if (!shop) return;
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+      const { ownerIsAdmin } = found;
 
       const [updated] = await db
         .update(shopsTable)
@@ -1546,7 +1606,7 @@ router.post(
         .where(eq(shopsTable.id, id))
         .returning();
 
-      res.json(formatShop(updated));
+      res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
       console.error("adminRejectShop error:", err);
       res.status(500).json({ error: "Failed to reject shop" });
@@ -1626,8 +1686,9 @@ router.post(
         return;
       }
 
-      const shop = await loadShopOr404(id, res);
-      if (!shop) return;
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+      const { shop, ownerIsAdmin } = found;
 
       const now = new Date();
       const updateData: Record<string, unknown> = {
@@ -1673,7 +1734,7 @@ router.post(
         .where(eq(shopsTable.id, id))
         .returning();
 
-      res.json(formatShop(updated));
+      res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
       console.error("adminUpdateShopSubscription error:", err);
       res.status(500).json({ error: "Failed to update subscription" });
@@ -1692,8 +1753,9 @@ router.post(
         res.status(400).json({ error: "Invalid shop id" });
         return;
       }
-      const shop = await loadShopOr404(id, res);
-      if (!shop) return;
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+      const { ownerIsAdmin } = found;
 
       const [updated] = await db
         .update(shopsTable)
@@ -1704,7 +1766,7 @@ router.post(
         .where(eq(shopsTable.id, id))
         .returning();
 
-      res.json(formatShop(updated));
+      res.json(formatShop(updated, ownerIsAdmin));
     } catch (err) {
       console.error("adminSuspendShop error:", err);
       res.status(500).json({ error: "Failed to suspend shop" });

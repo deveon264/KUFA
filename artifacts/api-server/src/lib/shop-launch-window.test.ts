@@ -262,6 +262,22 @@ describe("pickPendingExpiryWarning", () => {
     pickPendingExpiryWarning(withEndsAt(5), NOW, sent);
     expect(Array.from(sent)).toEqual([14]);
   });
+
+  // Task #246 — admin-owned shops bypass the subscription gate, so warning
+  // their owner that the subscription is about to expire would be noise:
+  // there is nothing for them to renew and the shop will never drop off
+  // the marketplace either way.
+  it("returns null for an admin-owned shop even when it would otherwise fire a warning", () => {
+    expect(
+      pickPendingExpiryWarning(withEndsAt(7), NOW, new Set(), true),
+    ).toBeNull();
+    expect(
+      pickPendingExpiryWarning(withEndsAt(1), NOW, new Set(), true),
+    ).toBeNull();
+    expect(
+      pickPendingExpiryWarning(withEndsAt(0), NOW, new Set(), true),
+    ).toBeNull();
+  });
 });
 
 describe("pickPendingTinExpiryWarning", () => {
@@ -392,5 +408,20 @@ describe("pickPendingTinExpiryWarning", () => {
     const sent = new Set([30]);
     pickPendingTinExpiryWarning(withTinExpiresAt(10), NOW, sent);
     expect(Array.from(sent)).toEqual([30]);
+  });
+
+  // Task #246 — admin-owned shops sit outside the vendor compliance flow,
+  // so a TIN-cert reminder for the platform's own first-party shop would
+  // be noise. Same short-circuit as the subscription-expiry helper.
+  it("returns null for an admin-owned shop even when it would otherwise fire a TIN warning", () => {
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(20), NOW, new Set(), true),
+    ).toBeNull();
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(7), NOW, new Set(), true),
+    ).toBeNull();
+    expect(
+      pickPendingTinExpiryWarning(withTinExpiresAt(1), NOW, new Set(), true),
+    ).toBeNull();
   });
 });

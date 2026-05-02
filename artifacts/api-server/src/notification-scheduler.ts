@@ -340,6 +340,10 @@ async function sendSubscriptionExpiryWarnings(): Promise<void> {
       approvedAt: shopsTable.approvedAt,
       createdAt: shopsTable.createdAt,
       updatedAt: shopsTable.updatedAt,
+      // Task #246 — pulled into the projection so the picker can short-circuit
+      // for admin-owned shops; we never want to nag the platform's own
+      // first-party shop owner about renewing a subscription they bypass.
+      ownerIsAdmin: usersTable.isAdmin,
     })
     .from(shopsTable)
     .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
@@ -395,7 +399,12 @@ async function sendSubscriptionExpiryWarnings(): Promise<void> {
     if (!endsAt) continue;
     const alreadySent =
       sentByKey.get(sentKey(shop.id, endsAt.getTime())) ?? new Set<number>();
-    const window = pickPendingExpiryWarning(shop, now, alreadySent);
+    const window = pickPendingExpiryWarning(
+      shop,
+      now,
+      alreadySent,
+      !!shop.ownerIsAdmin,
+    );
     if (window === null) continue;
     pending.push({
       shopId: shop.id,
@@ -532,6 +541,11 @@ async function sendTinExpiryWarnings(): Promise<void> {
       name: shopsTable.name,
       status: shopsTable.status,
       tinExpiresAt: shopsTable.tinExpiresAt,
+      // Task #246 — admin-owned shops don't go through the vendor TIN
+      // compliance flow, so the picker uses this flag to skip the
+      // notification entirely (the platform's own shop has no TIN to
+      // renew on the same legal frame as third-party vendors).
+      ownerIsAdmin: usersTable.isAdmin,
     })
     .from(shopsTable)
     .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
@@ -588,7 +602,12 @@ async function sendTinExpiryWarnings(): Promise<void> {
     const alreadySent =
       sentByKey.get(sentKey(shop.id, expiresAt.getTime())) ??
       new Set<number>();
-    const window = pickPendingTinExpiryWarning(shop, now, alreadySent);
+    const window = pickPendingTinExpiryWarning(
+      shop,
+      now,
+      alreadySent,
+      !!shop.ownerIsAdmin,
+    );
     if (window === null) continue;
     pending.push({
       shopId: shop.id,

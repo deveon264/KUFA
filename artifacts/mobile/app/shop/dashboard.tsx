@@ -182,7 +182,14 @@ export default function ShopDashboardScreen() {
     (subStatus === "launch_free" || subStatus === "active") &&
     subEnds !== null &&
     subEnds.getTime() > Date.now();
+  // Task #246 — admin-owned approved shops bypass the Phase 5 subscription
+  // gate on the server (`getEffectiveShopVisibility` returns visible with
+  // source=admin_override), so the dashboard must mirror that bypass and
+  // never label them "hidden from buyers" or push a "renew" CTA. The wire
+  // field `ownerIsAdmin` is what the API stamps on every Shop response.
+  const isAdminShop = shop.ownerIsAdmin === true && shop.status === "approved";
   const hiddenFromBuyers =
+    !isAdminShop &&
     !inWindow &&
     (subStatus === "past_due" ||
       subStatus === "expired" ||
@@ -195,7 +202,12 @@ export default function ShopDashboardScreen() {
   let bannerSubtitle: string | null = null;
   let showRenewCta = false;
 
-  if (subStatus === "launch_free" && inWindow && daysLeft !== null) {
+  if (isAdminShop) {
+    // Admin-owned shop: visibility is unconditional (Task #246), so we show
+    // the live badge with an "always visible" subtitle and never offer a
+    // renew action — there is no subscription to renew for this shop.
+    bannerSubtitle = "Admin shop · always visible";
+  } else if (subStatus === "launch_free" && inWindow && daysLeft !== null) {
     bannerSubtitle = `Free intro period — ${daysLeft} day${
       daysLeft === 1 ? "" : "s"
     } left`;

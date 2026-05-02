@@ -714,6 +714,14 @@ export interface Shop {
   subscriptionStartsAt?: string | null;
   subscriptionEndsAt?: string | null;
   approvedAt?: string | null;
+  /** True when the shop's owner is a platform admin. Task #246 — admin-owned
+approved shops are always visible to buyers, regardless of
+subscription state, and the owner-side dashboard reads this flag to
+replace the "renew your subscription" banner with an "always visible"
+badge so the platform's own first-party shop never shows a misleading
+"no active subscription" prompt.
+ */
+  ownerIsAdmin: boolean;
   createdAt: string;
   updatedAt: string;
 }

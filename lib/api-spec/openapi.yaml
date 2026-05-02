@@ -3608,6 +3608,15 @@ components:
           type: string
           format: date-time
           nullable: true
+        ownerIsAdmin:
+          type: boolean
+          description: |
+            True when the shop's owner is a platform admin. Task #246 — admin-owned
+            approved shops are always visible to buyers, regardless of
+            subscription state, and the owner-side dashboard reads this flag to
+            replace the "renew your subscription" banner with an "always visible"
+            badge so the platform's own first-party shop never shows a misleading
+            "no active subscription" prompt.
         createdAt:
           type: string
           format: date-time
@@ -3621,6 +3630,7 @@ components:
         - slug
         - status
         - subscriptionStatus
+        - ownerIsAdmin
         - createdAt
         - updatedAt
 

@@ -22,6 +22,7 @@ import {
   ilike,
   inArray,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 import {
@@ -588,6 +589,19 @@ router.get(
       // Phase 5 — shop must be `approved` AND inside a valid subscription
       // window (launch_free / active with future endsAt). A product on a
       // past_due / expired shop is hidden even if its own boost is live.
+      // Task #246 — admin-owned approved shops bypass the subscription
+      // gate via the same `ownerId IN (admins)` subquery used by
+      // `visibleShopSqlConditions` in shops.ts. Without this branch the
+      // platform's own first-party shop would never surface promoted
+      // products, even after an admin paid to boost them.
+      const adminOwnedShop = sql`${shopsTable.ownerId} IN (SELECT ${usersTable.id} FROM ${usersTable} WHERE ${usersTable.isAdmin} = true)`;
+      const inSubscriptionWindow = and(
+        inArray(shopsTable.subscriptionStatus, [
+          "launch_free" as const,
+          "active" as const,
+        ]),
+        gte(shopsTable.subscriptionEndsAt, now),
+      );
       const boostRows = await db
         .select({
           productId: shopProductBoostsTable.shopProductId,
@@ -605,11 +619,7 @@ router.get(
         .where(
           and(
             eq(shopsTable.status, "approved"),
-            inArray(shopsTable.subscriptionStatus, [
-              "launch_free" as const,
-              "active" as const,
-            ]),
-            gte(shopsTable.subscriptionEndsAt, now),
+            or(adminOwnedShop, inSubscriptionWindow),
             eq(shopProductsTable.status, "active"),
             lte(shopProductBoostsTable.startsAt, now),
             gte(shopProductBoostsTable.endsAt, now),
@@ -727,15 +737,18 @@ router.get(
         res.status(404).json({ error: "Product not found" });
         return;
       }
-      const [shop] = await db
-        .select()
+      const [shopRow] = await db
+        .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
         .from(shopsTable)
+        .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
         .where(eq(shopsTable.id, product.shopId))
         .limit(1);
-      if (!shop) {
+      if (!shopRow) {
         res.status(404).json({ error: "Product not found" });
         return;
       }
+      const shop = shopRow.shop;
+      const ownerIsAdmin = !!shopRow.ownerIsAdmin;
 
       const isOwner =
         typeof req.userId === "number" && shop.ownerId === req.userId;
@@ -752,10 +765,11 @@ router.get(
       } else {
         // Public viewer rules: only show active products on shops that
         // pass the Phase 5 visibility check (approved + valid subscription
-        // window). Hidden shops 404 — same response shape as a non-existent
-        // product so we never leak that the shop exists but is hidden.
+        // window, OR admin-owned per Task #246). Hidden shops 404 — same
+        // response shape as a non-existent product so we never leak that
+        // the shop exists but is hidden.
         if (
-          !getEffectiveShopVisibility(shop, new Date()).visible ||
+          !getEffectiveShopVisibility(shop, new Date(), ownerIsAdmin).visible ||
           product.status !== "active"
         ) {
           res.status(404).json({ error: "Product not found" });

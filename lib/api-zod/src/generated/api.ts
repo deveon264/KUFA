@@ -1371,6 +1371,11 @@ export const GetMyShopResponse = zod
         subscriptionStartsAt: zod.date().nullish(),
         subscriptionEndsAt: zod.date().nullish(),
         approvedAt: zod.date().nullish(),
+        ownerIsAdmin: zod
+          .boolean()
+          .describe(
+            'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+          ),
         createdAt: zod.date(),
         updatedAt: zod.date(),
       })
@@ -1501,6 +1506,11 @@ export const UpdateMyShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -1701,6 +1711,11 @@ export const AdminListShopsResponse = zod
         subscriptionStartsAt: zod.date().nullish(),
         subscriptionEndsAt: zod.date().nullish(),
         approvedAt: zod.date().nullish(),
+        ownerIsAdmin: zod
+          .boolean()
+          .describe(
+            'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+          ),
         createdAt: zod.date(),
         updatedAt: zod.date(),
       }),
@@ -1782,6 +1797,11 @@ export const AdminApproveShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -1857,6 +1877,11 @@ export const AdminRejectShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -1946,6 +1971,11 @@ export const AdminUpdateShopSubscriptionResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -2015,6 +2045,11 @@ export const AdminSuspendShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });

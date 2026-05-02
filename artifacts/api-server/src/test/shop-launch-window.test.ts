@@ -146,4 +146,73 @@ describe("getEffectiveShopVisibility", () => {
     expect(r.visible).toBe(false);
     expect(r.hiddenReason).toBe("no_subscription");
   });
+
+  // Task #246 — admin-owned approved shops always pass the visibility
+  // check, regardless of subscription state. The platform's first-party
+  // KUFA shop is owned by an admin and we never want it to fall off the
+  // marketplace because nobody wired it up to a paid plan.
+  it("returns visible with source='admin_override' for an admin-owned approved shop with no subscription", () => {
+    const r = getEffectiveShopVisibility(
+      makeShop({
+        subscriptionStatus: "none",
+        subscriptionStartsAt: null,
+        subscriptionEndsAt: null,
+      }),
+      NOW,
+      true,
+    );
+    expect(r).toEqual({
+      visible: true,
+      source: "admin_override",
+      hiddenReason: null,
+    });
+  });
+
+  it("returns visible with source='admin_override' for an admin-owned approved shop whose subscription has lapsed", () => {
+    const r = getEffectiveShopVisibility(
+      makeShop({
+        subscriptionStatus: "expired",
+        subscriptionEndsAt: PAST,
+      }),
+      NOW,
+      true,
+    );
+    expect(r).toEqual({
+      visible: true,
+      source: "admin_override",
+      hiddenReason: null,
+    });
+  });
+
+  it("returns visible with source='admin_override' for an admin-owned past_due shop (admin override beats past_due gate)", () => {
+    const r = getEffectiveShopVisibility(
+      makeShop({ subscriptionStatus: "past_due" }),
+      NOW,
+      true,
+    );
+    expect(r.visible).toBe(true);
+    expect(r.source).toBe("admin_override");
+  });
+
+  // Suspension is enforced before the admin override fires — a misbehaving
+  // admin-owned shop must still be pullable via the existing tooling.
+  it("hides an admin-owned suspended shop (suspension wins over admin override)", () => {
+    const r = getEffectiveShopVisibility(
+      makeShop({ status: "suspended" }),
+      NOW,
+      true,
+    );
+    expect(r.visible).toBe(false);
+    expect(r.hiddenReason).toBe("suspended");
+  });
+
+  it("hides an admin-owned non-approved shop (approval still required)", () => {
+    const r = getEffectiveShopVisibility(
+      makeShop({ status: "pending" }),
+      NOW,
+      true,
+    );
+    expect(r.visible).toBe(false);
+    expect(r.hiddenReason).toBe("not_approved");
+  });
 });
