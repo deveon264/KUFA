@@ -9,7 +9,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -21,7 +20,6 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { ShopCard, type PublicShop } from "@/components/ShopCard";
-import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 import { useGetShops, type GetShopsParams } from "@workspace/api-client-react";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 
@@ -33,8 +31,6 @@ export default function AllShopsScreen() {
   const { isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
-  const numColumns = useResponsiveColumns();
-  const { width } = useWindowDimensions();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ featured?: string }>();
 
@@ -159,14 +155,6 @@ export default function AllShopsScreen() {
     setPage((p) => p + 1);
   }, [loadingMore, hasMore, isFetching]);
 
-  const cardWidth = useMemo(() => {
-    // Match the "two-card" gutter math used by the home grid: 16px outer
-    // padding on each side, 12px between columns.
-    const horizontalPad = 32;
-    const gutter = 12 * (numColumns - 1);
-    return (width - horizontalPad - gutter) / numColumns;
-  }, [width, numColumns]);
-
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <LinearGradient
@@ -210,16 +198,12 @@ export default function AllShopsScreen() {
       />
 
       <FlatList
-        key={`shops-grid-${numColumns}`}
+        key="shops-list"
         data={items}
         keyExtractor={(s) => s.id.toString()}
-        numColumns={numColumns}
-        columnWrapperStyle={numColumns > 1 ? styles.row : undefined}
         contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 24 }]}
         renderItem={({ item }) => (
-          <View style={{ width: cardWidth }}>
-            <ShopCard shop={item} variant="grid" />
-          </View>
+          <ShopCard shop={item} variant="grid" />
         )}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F49B4D" />
@@ -381,9 +365,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
     listContent: {
       paddingHorizontal: 16,
       paddingTop: 4,
-      gap: 12,
-    },
-    row: {
       gap: 12,
     },
     empty: {
