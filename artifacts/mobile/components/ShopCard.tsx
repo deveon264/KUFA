@@ -9,7 +9,6 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { resolveImageUri } from "@/lib/imageUrl";
 
-// Public shop card (mirrors ShopSummary from GET /shops). Used in carousels and grids.
 export interface PublicShop {
   id: number;
   name: string;
@@ -24,9 +23,6 @@ export interface PublicShop {
   ownerVerified?: boolean;
 }
 
-// "3.2 km" for short hops, "12 km" once we're past the precise-feeling
-// threshold. Keeps cards from showing "12.0 km" which reads noisier than
-// the bare integer at that distance.
 function formatDistance(km: number): string {
   if (km < 10) return `${km.toFixed(1)} km`;
   return `${Math.round(km)} km`;
@@ -46,6 +42,7 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
     [colors, isDark, variant],
   );
   const logoUri = resolveImageUri(shop.logoUrl ?? null);
+  const bannerUri = resolveImageUri(shop.bannerUrl ?? null);
 
   const handlePress = () => {
     if (onPress) {
@@ -58,77 +55,100 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
     });
   };
 
+  const ratingValue =
+    typeof shop.rating === "number" && shop.rating > 0 ? shop.rating : null;
+  const productCount = shop.productCount ?? 0;
+
   return (
     <Pressable
       onPress={handlePress}
       android_ripple={{ color: colors.borderLight }}
       style={({ pressed }) => [
         styles.card,
-        pressed && Platform.OS === "ios" ? { opacity: 0.85 } : null,
+        pressed && Platform.OS === "ios" ? { opacity: 0.9 } : null,
       ]}
     >
-      <View style={styles.logoWrap}>
-        {logoUri ? (
-          <Image source={{ uri: logoUri }} style={styles.logo} contentFit="cover" />
+      <View style={styles.banner}>
+        {bannerUri ? (
+          <Image source={{ uri: bannerUri }} style={styles.bannerImage} contentFit="cover" />
         ) : (
           <LinearGradient
             colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.logo}
+            style={styles.bannerImage}
           >
-            <Feather name="shopping-bag" size={26} color={colors.white} />
+            <Text style={styles.bannerFallbackText} numberOfLines={1}>
+              {shop.name}
+            </Text>
           </LinearGradient>
         )}
-        {shop.ownerVerified ? (
-          <View style={styles.verifiedBadge}>
-            <Ionicons name="checkmark-circle" size={16} color="#1E88E5" />
-          </View>
-        ) : null}
       </View>
 
-      <Text numberOfLines={1} style={styles.name}>
-        {shop.name}
-      </Text>
-
-      {shop.city || typeof shop.distanceKm === "number" ? (
-        <View style={styles.metaRow}>
-          <Feather name="map-pin" size={11} color={colors.textMuted} />
-          <Text numberOfLines={1} style={styles.metaText}>
-            {shop.city ?? ""}
-          </Text>
-          {typeof shop.distanceKm === "number" ? (
-            <Text
-              numberOfLines={1}
-              style={styles.distanceText}
-              accessibilityLabel={`${formatDistance(shop.distanceKm)} away from you`}
-            >
-              {shop.city ? "· " : ""}
-              {formatDistance(shop.distanceKm)} away
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={styles.statsRow}>
-        {typeof shop.rating === "number" && shop.rating > 0 ? (
-          <View style={styles.statChip}>
-            <Ionicons name="star" size={11} color="#F5A623" />
-            <Text style={styles.statChipText}>{shop.rating.toFixed(1)}</Text>
-            {typeof shop.reviewCount === "number" && shop.reviewCount > 0 ? (
-              <Text style={styles.statChipMuted}>({shop.reviewCount})</Text>
+      <View style={styles.body}>
+        <View style={styles.headerRow}>
+          <View style={styles.logoWrap}>
+            {logoUri ? (
+              <Image source={{ uri: logoUri }} style={styles.logo} contentFit="cover" />
+            ) : (
+              <LinearGradient
+                colors={isDark ? (["#4A8C8A", "#B8896A"] as const) : colors.gradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.logo}
+              >
+                <Feather name="shopping-bag" size={22} color={colors.white} />
+              </LinearGradient>
+            )}
+            {shop.ownerVerified ? (
+              <View style={styles.verifiedBadge}>
+                <Ionicons name="checkmark-circle" size={14} color="#1E88E5" />
+              </View>
             ) : null}
           </View>
-        ) : (
-          <View style={styles.statChip}>
-            <Ionicons name="star-outline" size={11} color={colors.textMuted} />
-            <Text style={styles.statChipMuted}>New</Text>
+
+          <View style={styles.headerText}>
+            <Text numberOfLines={1} style={styles.name}>
+              {shop.name}
+            </Text>
+            {shop.city || typeof shop.distanceKm === "number" ? (
+              <View style={styles.metaRow}>
+                <Feather name="map-pin" size={11} color={colors.primary} />
+                <Text numberOfLines={1} style={styles.metaText}>
+                  {shop.city ?? ""}
+                  {typeof shop.distanceKm === "number"
+                    ? `${shop.city ? " · " : ""}${formatDistance(shop.distanceKm)} away`
+                    : ""}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        )}
-        <Text style={styles.productCount}>
-          {(shop.productCount ?? 0).toLocaleString()} item
-          {(shop.productCount ?? 0) === 1 ? "" : "s"}
-        </Text>
+        </View>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statPill}>
+            {ratingValue !== null ? (
+              <>
+                <Ionicons name="star" size={12} color="#F5A623" />
+                <Text style={styles.statPillText}>{ratingValue.toFixed(1)}</Text>
+                {typeof shop.reviewCount === "number" && shop.reviewCount > 0 ? (
+                  <Text style={styles.statPillMuted}>({shop.reviewCount})</Text>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Ionicons name="star-outline" size={12} color={colors.textMuted} />
+                <Text style={styles.statPillMuted}>New</Text>
+              </>
+            )}
+          </View>
+          <View style={styles.statPill}>
+            <Text style={styles.statPillAccent}>{productCount.toLocaleString()}</Text>
+            <Text style={styles.statPillText}>
+              {productCount === 1 ? "Product" : "Products"}
+            </Text>
+          </View>
+        </View>
       </View>
     </Pressable>
   );
@@ -138,25 +158,52 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
   StyleSheet.create({
     card: {
       backgroundColor: c.card,
-      borderRadius: 14,
-      padding: 12,
+      borderRadius: 16,
       borderWidth: 1,
       borderColor: c.borderLight,
-      // The carousel form is sized by a wrapping View (so the home screen can
-      // adjust width per breakpoint); the grid form fills its column slot.
+      overflow: "hidden",
       width: variant === "grid" ? "100%" : undefined,
     },
+    banner: {
+      width: "100%",
+      height: 96,
+      backgroundColor: c.borderLight,
+    },
+    bannerImage: {
+      width: "100%",
+      height: "100%",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    bannerFallbackText: {
+      color: c.white,
+      fontSize: 18,
+      fontFamily: "Inter_700Bold",
+      paddingHorizontal: 12,
+    },
+    body: {
+      padding: 12,
+      paddingTop: 0,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 10,
+      marginTop: -22,
+    },
     logoWrap: {
-      width: 56,
-      height: 56,
-      borderRadius: 14,
-      marginBottom: 10,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
       position: "relative",
+      borderWidth: 3,
+      borderColor: c.card,
+      backgroundColor: c.card,
     },
     logo: {
-      width: 56,
-      height: 56,
-      borderRadius: 14,
+      width: "100%",
+      height: "100%",
+      borderRadius: 26,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: c.borderLight,
@@ -168,13 +215,18 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       backgroundColor: c.card,
       borderRadius: 10,
     },
+    headerText: {
+      flex: 1,
+      paddingBottom: 2,
+      minWidth: 0,
+    },
     name: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: "Inter_700Bold",
       color: c.text,
     },
     metaRow: {
-      marginTop: 4,
+      marginTop: 2,
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
@@ -185,37 +237,36 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       color: c.textMuted,
       flexShrink: 1,
     },
-    distanceText: {
-      fontSize: 11,
-      fontFamily: "Inter_600SemiBold",
-      color: c.text,
-      flexShrink: 0,
-    },
     statsRow: {
-      marginTop: 8,
+      marginTop: 12,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      gap: 6,
+      gap: 8,
     },
-    statChip: {
+    statPill: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
-      gap: 3,
+      justifyContent: "center",
+      gap: 4,
+      backgroundColor: isDark ? c.borderLight : "#F3F4F6",
+      borderRadius: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
     },
-    statChipText: {
-      fontSize: 11,
+    statPillText: {
+      fontSize: 12,
       fontFamily: "Inter_600SemiBold",
       color: c.text,
     },
-    statChipMuted: {
-      fontSize: 11,
+    statPillMuted: {
+      fontSize: 12,
       fontFamily: "Inter_400Regular",
       color: c.textMuted,
     },
-    productCount: {
-      fontSize: 11,
-      fontFamily: "Inter_500Medium",
-      color: c.textMuted,
+    statPillAccent: {
+      fontSize: 13,
+      fontFamily: "Inter_700Bold",
+      color: c.primary,
     },
   });

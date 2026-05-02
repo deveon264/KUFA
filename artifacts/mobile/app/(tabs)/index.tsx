@@ -462,7 +462,7 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
             renderItem={({ item }: { item: PublicShop }) => (
-              <View style={{ width: 160 }}>
+              <View style={{ width: Math.min(width * 0.78, 320) }}>
                 <ShopCard shop={item} />
               </View>
             )}
