@@ -214,6 +214,13 @@ export interface User {
   city?: string;
   profilePhoto?: string | null;
   isVerified: boolean;
+  /** True when the user is a marketplace administrator. Used by the
+mobile app to gate the in-app admin section (Task #239) — the
+server still re-checks via `adminMiddleware` on every admin
+endpoint, this flag is purely a UI convenience so non-admins
+never see the admin entry point.
+ */
+  isAdmin: boolean;
   rating?: number | null;
   reviewCount: number;
   listingsCount: number;
@@ -722,6 +729,8 @@ badge so the platform's own first-party shop never shows a misleading
 "no active subscription" prompt.
  */
   ownerIsAdmin: boolean;
+  /** Owner display name. Only populated by the admin shops list (`GET /admin/shops`) so the row can show who applied without a second request; omitted from public shop responses. */
+  ownerName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -909,6 +918,29 @@ export interface PaginatedShops {
   total: number;
   page: number;
   totalPages: number;
+}
+
+/**
+ * PII-bearing slice of the shop owner that the admin reviewer
+needs (Task #239). Kept separate from `PublicUser` so we don't
+accidentally leak the email anywhere outside admin contexts.
+
+ */
+export interface AdminShopOwner {
+  id: number;
+  name: string;
+  email: string;
+  profilePhoto?: string | null;
+  /** When this user account was created — surfaced as "account-created-at" so reviewers can see how new the applicant is. */
+  createdAt: string;
+}
+
+/**
+ * Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review.
+ */
+export interface AdminShopDetail {
+  shop: Shop;
+  owner: AdminShopOwner;
 }
 
 /**

@@ -12,6 +12,16 @@ export const router = {
 // Alias kept for tests that imported it under the explicit `__routerMock` name.
 export const __routerMock = router;
 
+// `<Redirect />` from expo-router fires `router.replace(href)` on mount.
+// Mirroring that here lets gate-style layouts (e.g. /admin) be tested
+// by asserting `router.replace` was called with the destination.
+export const Redirect = ({ href }: { href: string }) => {
+  React.useEffect(() => {
+    router.replace(href);
+  }, [href]);
+  return null;
+};
+
 export const useRouter = () => router;
 export const useLocalSearchParams = vi.fn(() => ({}));
 export const useSegments = vi.fn(() => [] as string[]);
@@ -40,6 +50,7 @@ export const __resetRouter = __resetExpoRouter;
 
 export default {
   router,
+  Redirect,
   useRouter,
   useLocalSearchParams,
   useSegments,

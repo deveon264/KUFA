@@ -322,6 +322,25 @@ export default function ProfileScreen() {
           )}
         </Pressable>
 
+        {/* Admin entry — only rendered for marketplace admins (Task #239).
+            The server still re-checks on every admin endpoint, so this is
+            purely a UX gate so non-admins never see the entry point. */}
+        {user.isAdmin ? (
+          <Pressable
+            style={styles.menuItem}
+            // expo-router typed routes haven't been regenerated to include
+            // /admin yet (typegen runs on `expo start`); cast keeps the
+            // call site honest until the next typegen pass picks it up.
+            onPress={() => router.push("/admin" as never)}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="shield" size={20} color={colors.primary} />
+              <Text style={styles.menuText}>Admin</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+
         {/* Settings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/settings")}>
           <View style={styles.menuLeft}>

@@ -234,12 +234,21 @@ function sniffDocumentMimeType(buf: Buffer): string | null {
   return null;
 }
 
-function formatShop(shop: Shop, ownerIsAdmin: boolean) {
+function formatShop(
+  shop: Shop,
+  ownerIsAdmin: boolean,
+  ownerName?: string | null,
+) {
   return {
     id: shop.id,
     ownerId: shop.ownerId,
     name: shop.name,
     slug: shop.slug,
+    // Only the admin shops list passes `ownerName` so the review row
+    // can show the applicant's display name without a second request.
+    // Public endpoints omit it (PII not needed there); the field is
+    // optional + nullable on the OpenAPI Shop schema.
+    ownerName: ownerName ?? null,
     bio: shop.bio,
     logoUrl: shop.logoUrl,
     bannerUrl: shop.bannerUrl,
@@ -1483,29 +1492,36 @@ router.get(
         : await db.select({ value: count() }).from(shopsTable);
       const total = totalRow[0].value;
 
-      // Task #246 — JOIN users so each formatted row carries `ownerIsAdmin`.
-      // Admin tooling sees every shop regardless of subscription state, but
-      // it still needs to know which rows are admin-owned (and thus skip
-      // the subscription gate) to render accurate badges.
-      const rows = statusFilter
-        ? await db
-            .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
-            .from(shopsTable)
-            .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
+      // Task #246 — carry `ownerIsAdmin` so admin-owned rows still render
+      // the right subscription badges. Task #239 — also surface the owner's
+      // display name so the admin review row can show "<applicant> — <city>"
+      // without a follow-up request. Use leftJoin defensively: a hard-deleted
+      // owner shouldn't make the whole list disappear (ownerIsAdmin then
+      // collapses to false, which is the safe default).
+      const baseSelect = db
+        .select({
+          shop: shopsTable,
+          ownerIsAdmin: usersTable.isAdmin,
+          ownerName: usersTable.name,
+        })
+        .from(shopsTable)
+        .leftJoin(usersTable, eq(usersTable.id, shopsTable.ownerId));
+
+      const joined = statusFilter
+        ? await baseSelect
             .where(eq(shopsTable.status, statusFilter))
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset)
-        : await db
-            .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
-            .from(shopsTable)
-            .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
+        : await baseSelect
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset);
 
       res.json({
-        shops: rows.map((r) => formatShop(r.shop, !!r.ownerIsAdmin)),
+        shops: joined.map(({ shop, ownerIsAdmin, ownerName }) =>
+          formatShop(shop, !!ownerIsAdmin, ownerName),
+        ),
         total: Number(total),
         page: pageNum,
         totalPages: Math.max(1, Math.ceil(Number(total) / limitNum)),
@@ -1513,6 +1529,69 @@ router.get(
     } catch (err) {
       console.error("adminListShops error:", err);
       res.status(500).json({ error: "Failed to list shops" });
+    }
+  },
+);
+
+router.get(
+  "/admin/shops/:id",
+  authMiddleware,
+  adminMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(400).json({ error: "Invalid shop id" });
+        return;
+      }
+      const shop = await loadShopOr404(id, res);
+      if (!shop) return;
+
+      // Pull the owner's PII slice the admin reviewer needs (Task #239):
+      // display name + email so they can contact the applicant, profile
+      // photo so the reviewer can sanity-check identity, and createdAt
+      // so they can see how new the account is. Anything else stays out
+      // of the response — admins don't need the password hash, the full
+      // address, etc., and the smaller payload keeps the wire format
+      // tight.
+      const [owner] = await db
+        .select({
+          id: usersTable.id,
+          name: usersTable.name,
+          email: usersTable.email,
+          profilePhoto: usersTable.profilePhoto,
+          createdAt: usersTable.createdAt,
+          isAdmin: usersTable.isAdmin,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, shop.ownerId))
+        .limit(1);
+
+      if (!owner) {
+        // Defensive: shop rows have a FK to users so this should be
+        // impossible, but if the owner row is missing for any reason
+        // (e.g. a hard-delete that bypassed cascades) we'd rather 404
+        // than return half a payload that breaks the client.
+        res.status(404).json({ error: "Shop owner not found" });
+        return;
+      }
+
+      res.json({
+        // Task #246: stamp ownerIsAdmin so admin-side badges stay
+        // consistent with the list view. Task #239: also pass the
+        // owner display name so the detail row shows "<applicant>".
+        shop: formatShop(shop, !!owner.isAdmin, owner.name),
+        owner: {
+          id: owner.id,
+          name: owner.name,
+          email: owner.email,
+          profilePhoto: owner.profilePhoto,
+          createdAt: owner.createdAt.toISOString(),
+        },
+      });
+    } catch (err) {
+      console.error("adminGetShopById error:", err);
+      res.status(500).json({ error: "Failed to load shop" });
     }
   },
 );

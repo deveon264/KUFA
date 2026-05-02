@@ -14,6 +14,13 @@ export interface User {
   city?: string;
   profilePhoto?: string | null;
   isVerified: boolean;
+  /** True when the user is a marketplace administrator. Used by the
+mobile app to gate the in-app admin section (Task #239) — the
+server still re-checks via `adminMiddleware` on every admin
+endpoint, this flag is purely a UI convenience so non-admins
+never see the admin entry point.
+ */
+  isAdmin: boolean;
   rating?: number | null;
   reviewCount: number;
   listingsCount: number;

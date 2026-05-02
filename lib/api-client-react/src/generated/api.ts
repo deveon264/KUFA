@@ -24,6 +24,7 @@ import type {
 import type {
   AdminListShopsParams,
   AdminPaginatedShops,
+  AdminShopDetail,
   ApplyForShopRequest,
   AuthResponse,
   Category,
@@ -7119,6 +7120,182 @@ export function useAdminListShops<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getAdminListShopsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns a single shop record (any status) plus the lightweight
+owner projection the admin shop-review screen needs (Task #239):
+the owner's display name, email, and account creation date.
+These three fields aren't on the public `Shop` shape because
+they are PII, but the admin reviewer needs them to make the
+approve / reject decision and to contact the applicant if
+anything is unclear.
+
+ * @summary Get a single shop with vendor / owner detail (admin)
+ */
+export const getAdminGetShopByIdUrl = (id: number) => {
+  return `/api/admin/shops/${id}`;
+};
+
+export const adminGetShopById = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AdminShopDetail> => {
+  return customFetch<AdminShopDetail>(getAdminGetShopByIdUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminGetShopByIdQueryKey = (id: number) => {
+  return [`/api/admin/shops/${id}`] as const;
+};
+
+export const getAdminGetShopByIdQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminGetShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof adminGetShopById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAdminGetShopByIdQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminGetShopById>>
+  > = ({ signal }) => adminGetShopById(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminGetShopById>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AdminGetShopByIdQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminGetShopById>>
+>;
+export type AdminGetShopByIdQueryError = ErrorType<ErrorResponse>;
+
+export function useAdminGetShopById<
+  TData = Awaited<ReturnType<typeof adminGetShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof adminGetShopById>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetShopById>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetShopById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAdminGetShopById<
+  TData = Awaited<ReturnType<typeof adminGetShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof adminGetShopById>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetShopById>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetShopById>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAdminGetShopById<
+  TData = Awaited<ReturnType<typeof adminGetShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof adminGetShopById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get a single shop with vendor / owner detail (admin)
+ */
+
+export function useAdminGetShopById<
+  TData = Awaited<ReturnType<typeof adminGetShopById>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof adminGetShopById>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getAdminGetShopByIdQueryOptions(id, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

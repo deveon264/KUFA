@@ -45,6 +45,11 @@ export const LoginResponse = zod.object({
     city: zod.string().optional(),
     profilePhoto: zod.string().nullish(),
     isVerified: zod.boolean(),
+    isAdmin: zod
+      .boolean()
+      .describe(
+        "True when the user is a marketplace administrator. Used by the\nmobile app to gate the in-app admin section (Task #239) — the\nserver still re-checks via `adminMiddleware` on every admin\nendpoint, this flag is purely a UI convenience so non-admins\nnever see the admin entry point.\n",
+      ),
     rating: zod.number().nullish(),
     reviewCount: zod.number(),
     listingsCount: zod.number(),
@@ -119,6 +124,11 @@ export const GetMyProfileResponse = zod.object({
   city: zod.string().optional(),
   profilePhoto: zod.string().nullish(),
   isVerified: zod.boolean(),
+  isAdmin: zod
+    .boolean()
+    .describe(
+      "True when the user is a marketplace administrator. Used by the\nmobile app to gate the in-app admin section (Task #239) — the\nserver still re-checks via `adminMiddleware` on every admin\nendpoint, this flag is purely a UI convenience so non-admins\nnever see the admin entry point.\n",
+    ),
   rating: zod.number().nullish(),
   reviewCount: zod.number(),
   listingsCount: zod.number(),
@@ -149,6 +159,11 @@ export const UpdateMyProfileResponse = zod.object({
   city: zod.string().optional(),
   profilePhoto: zod.string().nullish(),
   isVerified: zod.boolean(),
+  isAdmin: zod
+    .boolean()
+    .describe(
+      "True when the user is a marketplace administrator. Used by the\nmobile app to gate the in-app admin section (Task #239) — the\nserver still re-checks via `adminMiddleware` on every admin\nendpoint, this flag is purely a UI convenience so non-admins\nnever see the admin entry point.\n",
+    ),
   rating: zod.number().nullish(),
   reviewCount: zod.number(),
   listingsCount: zod.number(),
@@ -1376,6 +1391,12 @@ export const GetMyShopResponse = zod
           .describe(
             'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
           ),
+        ownerName: zod
+          .string()
+          .nullish()
+          .describe(
+            "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+          ),
         createdAt: zod.date(),
         updatedAt: zod.date(),
       })
@@ -1510,6 +1531,12 @@ export const UpdateMyShopResponse = zod.object({
     .boolean()
     .describe(
       'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
     ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
@@ -1716,6 +1743,12 @@ export const AdminListShopsResponse = zod
           .describe(
             'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
           ),
+        ownerName: zod
+          .string()
+          .nullish()
+          .describe(
+            "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+          ),
         createdAt: zod.date(),
         updatedAt: zod.date(),
       }),
@@ -1726,6 +1759,115 @@ export const AdminListShopsResponse = zod
   })
   .describe(
     "Same shape as `PaginatedShops` but returns full `Shop` rows so admins can see status, rejection reason, and subscription window.",
+  );
+
+/**
+ * Returns a single shop record (any status) plus the lightweight
+owner projection the admin shop-review screen needs (Task #239):
+the owner's display name, email, and account creation date.
+These three fields aren't on the public `Shop` shape because
+they are PII, but the admin reviewer needs them to make the
+approve / reject decision and to contact the applicant if
+anything is unclear.
+
+ * @summary Get a single shop with vendor / owner detail (admin)
+ */
+export const AdminGetShopByIdParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminGetShopByIdResponse = zod
+  .object({
+    shop: zod.object({
+      id: zod.number(),
+      ownerId: zod.number(),
+      name: zod.string(),
+      slug: zod.string(),
+      bio: zod.string().nullish(),
+      logoUrl: zod.string().nullish(),
+      bannerUrl: zod.string().nullish(),
+      city: zod.string().nullish(),
+      vendorFirstName: zod
+        .string()
+        .nullish()
+        .describe("Vendor's legal first name (Task"),
+      vendorLastName: zod.string().nullish(),
+      vendorImageUrl: zod
+        .string()
+        .nullish()
+        .describe(
+          "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+        ),
+      shopAddress: zod
+        .string()
+        .nullish()
+        .describe(
+          "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+        ),
+      tinNumber: zod.string().nullish(),
+      tinExpiresAt: zod.date().nullish(),
+      tinCertUrl: zod
+        .string()
+        .nullish()
+        .describe(
+          "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+        ),
+      tinCertMime: zod
+        .string()
+        .nullish()
+        .describe(
+          "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+        ),
+      termsAcceptedAt: zod
+        .date()
+        .nullish()
+        .describe(
+          "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+        ),
+      status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+      rejectionReason: zod.string().nullish(),
+      subscriptionStatus: zod.enum([
+        "none",
+        "launch_free",
+        "active",
+        "past_due",
+        "expired",
+      ]),
+      subscriptionStartsAt: zod.date().nullish(),
+      subscriptionEndsAt: zod.date().nullish(),
+      approvedAt: zod.date().nullish(),
+      ownerIsAdmin: zod
+        .boolean()
+        .describe(
+          'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+        ),
+      ownerName: zod
+        .string()
+        .nullish()
+        .describe(
+          "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+        ),
+      createdAt: zod.date(),
+      updatedAt: zod.date(),
+    }),
+    owner: zod
+      .object({
+        id: zod.number(),
+        name: zod.string(),
+        email: zod.string(),
+        profilePhoto: zod.string().nullish(),
+        createdAt: zod
+          .date()
+          .describe(
+            'When this user account was created — surfaced as \"account-created-at\" so reviewers can see how new the applicant is.',
+          ),
+      })
+      .describe(
+        "PII-bearing slice of the shop owner that the admin reviewer\nneeds (Task #239). Kept separate from `PublicUser` so we don't\naccidentally leak the email anywhere outside admin contexts.\n",
+      ),
+  })
+  .describe(
+    "Single-shop response for `GET \/admin\/shops\/{id}` — the full `Shop` plus the owner's PII for review.",
   );
 
 /**
@@ -1801,6 +1943,12 @@ export const AdminApproveShopResponse = zod.object({
     .boolean()
     .describe(
       'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
     ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
@@ -1881,6 +2029,12 @@ export const AdminRejectShopResponse = zod.object({
     .boolean()
     .describe(
       'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
     ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
@@ -1976,6 +2130,12 @@ export const AdminUpdateShopSubscriptionResponse = zod.object({
     .describe(
       'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
     ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+    ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
@@ -2049,6 +2209,12 @@ export const AdminSuspendShopResponse = zod.object({
     .boolean()
     .describe(
       'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
     ),
   createdAt: zod.date(),
   updatedAt: zod.date(),

@@ -5,6 +5,305 @@ export interface User {
   id: number;
   email: string;
   name?: string;
+  isAdmin?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Admin shop-review hooks (Task #239)
+// ---------------------------------------------------------------------------
+
+export const AdminListShopsStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+  suspended: "suspended",
+} as const;
+export type AdminListShopsStatus =
+  (typeof AdminListShopsStatus)[keyof typeof AdminListShopsStatus];
+
+export interface Shop {
+  id: number;
+  ownerId: number;
+  name: string;
+  slug: string;
+  bio?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  city?: string | null;
+  vendorFirstName?: string | null;
+  vendorLastName?: string | null;
+  vendorImageUrl?: string | null;
+  shopAddress?: string | null;
+  tinNumber?: string | null;
+  tinExpiresAt?: string | null;
+  tinCertUrl?: string | null;
+  tinCertMime?: string | null;
+  termsAcceptedAt?: string | null;
+  status: AdminListShopsStatus;
+  rejectionReason?: string | null;
+  subscriptionStatus: string;
+  subscriptionStartsAt?: string | null;
+  subscriptionEndsAt?: string | null;
+  approvedAt?: string | null;
+  ownerName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminShopOwner {
+  id: number;
+  name: string;
+  email: string;
+  profilePhoto?: string | null;
+  createdAt: string;
+}
+
+export interface AdminShopDetail {
+  shop: Shop;
+  owner: AdminShopOwner;
+}
+
+export interface AdminPaginatedShops {
+  shops: Shop[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+interface AdminListBucketState {
+  total: number;
+  shops: Shop[];
+}
+
+const adminBuckets: Record<AdminListShopsStatus, AdminListBucketState> = {
+  pending: { total: 0, shops: [] },
+  approved: { total: 0, shops: [] },
+  rejected: { total: 0, shops: [] },
+  suspended: { total: 0, shops: [] },
+};
+
+// Memoization cache for `useAdminListShops` results. Real react-query
+// returns stable references for unchanged data, but our naive mock
+// recomputes on every render — without this cache, the consuming
+// screen's `useEffect([data])` would loop forever (new object each
+// render → setState → re-render → new object …) and OOM the test.
+const adminListResultCache = new Map<string, AdminPaginatedShops>();
+
+function getCachedAdminListResult(
+  status: AdminListShopsStatus,
+  page: number,
+  limit: number,
+): AdminPaginatedShops {
+  const bucket = adminBuckets[status];
+  const start = (page - 1) * limit;
+  const slice = bucket.shops.slice(start, start + limit);
+  const totalPages = Math.max(1, Math.ceil(bucket.total / limit));
+  // Key includes the bucket's shop ids + total so we return the same
+  // reference until the underlying bucket actually changes.
+  const key = JSON.stringify({
+    status,
+    page,
+    limit,
+    total: bucket.total,
+    ids: slice.map((s) => s.id),
+  });
+  const cached = adminListResultCache.get(key);
+  if (cached) return cached;
+  const value: AdminPaginatedShops = {
+    shops: slice,
+    total: bucket.total,
+    page,
+    totalPages,
+  };
+  adminListResultCache.set(key, value);
+  return value;
+}
+
+export function __setAdminBucket(
+  status: AdminListShopsStatus,
+  shops: Shop[],
+  total?: number,
+): void {
+  adminBuckets[status] = {
+    shops,
+    total: total ?? shops.length,
+  };
+  adminListResultCache.clear();
+}
+
+const adminShopDetailById: Record<number, AdminShopDetail> = {};
+export function __setAdminShopDetail(detail: AdminShopDetail): void {
+  adminShopDetailById[detail.shop.id] = detail;
+}
+
+export const getAdminListShopsQueryKey = (params?: {
+  status?: AdminListShopsStatus;
+  page?: number;
+  limit?: number;
+}): readonly unknown[] => ["/api/admin/shops", params];
+
+export const getAdminGetShopByIdQueryKey = (id: number): readonly unknown[] => [
+  "/api/admin/shops",
+  id,
+];
+
+const adminListRefetchById = new Map<string, () => Promise<unknown>>();
+
+export const useAdminListShops = vi.fn(
+  (params: {
+    status?: AdminListShopsStatus;
+    page?: number;
+    limit?: number;
+  }) => {
+    const status = params?.status ?? "pending";
+    const limit = params?.limit ?? 20;
+    const page = params?.page ?? 1;
+    const data = getCachedAdminListResult(status, page, limit);
+    const refetchKey = `${status}|${page}|${limit}`;
+    let refetch = adminListRefetchById.get(refetchKey);
+    if (!refetch) {
+      refetch = vi.fn(async () => ({ data }));
+      adminListRefetchById.set(refetchKey, refetch);
+    }
+    return {
+      data,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch,
+    };
+  },
+);
+
+const adminDetailRefetchById = new Map<number, () => Promise<unknown>>();
+
+export const useAdminGetShopById = vi.fn(
+  (id: number, _opts?: { query?: { enabled?: boolean } }) => {
+    const detail = adminShopDetailById[id];
+    let refetch = adminDetailRefetchById.get(id);
+    if (!refetch) {
+      refetch = vi.fn(async () => ({ data: detail }));
+      adminDetailRefetchById.set(id, refetch);
+    }
+    return {
+      data: detail,
+      isLoading: false,
+      isFetching: false,
+      isError: !detail,
+      refetch,
+    };
+  },
+);
+
+interface AdminApproveArgs {
+  id: number;
+}
+interface AdminRejectArgs {
+  id: number;
+  data: { reason: string };
+}
+
+let adminApproveImpl: (args: AdminApproveArgs) => Promise<unknown> = async () => ({});
+let adminRejectImpl: (args: AdminRejectArgs) => Promise<unknown> = async () => ({});
+
+export function __setAdminApproveImpl(
+  fn: (args: AdminApproveArgs) => Promise<unknown>,
+): void {
+  adminApproveImpl = fn;
+}
+export function __setAdminRejectImpl(
+  fn: (args: AdminRejectArgs) => Promise<unknown>,
+): void {
+  adminRejectImpl = fn;
+}
+
+export const adminApproveMutateAsync = vi.fn(
+  async (args: AdminApproveArgs) => adminApproveImpl(args),
+);
+export const adminRejectMutateAsync = vi.fn(
+  async (args: AdminRejectArgs) => adminRejectImpl(args),
+);
+
+interface AdminMutationLike<TArgs> {
+  mutate: (
+    args: TArgs,
+    options?: {
+      onSuccess?: (data: unknown) => void;
+      onError?: (err: Error) => void;
+    },
+  ) => void;
+  mutateAsync: (args: TArgs) => Promise<unknown>;
+  isPending: boolean;
+}
+
+let adminApprovePending = false;
+let adminRejectPending = false;
+
+export function __setAdminApprovePending(value: boolean): void {
+  adminApprovePending = value;
+}
+export function __setAdminRejectPending(value: boolean): void {
+  adminRejectPending = value;
+}
+
+export const useAdminApproveShop = vi.fn(
+  (): AdminMutationLike<AdminApproveArgs> => ({
+    // Route through the spy so tests can assert call args via
+    // `adminApproveMutateAsync.toHaveBeenCalledWith(...)`. The spy
+    // delegates to `adminApproveImpl`, which tests can override via
+    // `__setAdminApproveImpl` to simulate success / failure.
+    mutate: (args, options) => {
+      void (async () => {
+        try {
+          const result = await adminApproveMutateAsync(args);
+          options?.onSuccess?.(result);
+        } catch (err) {
+          options?.onError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      })();
+    },
+    mutateAsync: adminApproveMutateAsync,
+    isPending: adminApprovePending,
+  }),
+);
+
+export const useAdminRejectShop = vi.fn(
+  (): AdminMutationLike<AdminRejectArgs> => ({
+    mutate: (args, options) => {
+      void (async () => {
+        try {
+          const result = await adminRejectMutateAsync(args);
+          options?.onSuccess?.(result);
+        } catch (err) {
+          options?.onError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      })();
+    },
+    mutateAsync: adminRejectMutateAsync,
+    isPending: adminRejectPending,
+  }),
+);
+
+export function __resetAdminMocks(): void {
+  for (const key of Object.keys(adminBuckets) as AdminListShopsStatus[]) {
+    adminBuckets[key] = { total: 0, shops: [] };
+  }
+  for (const key of Object.keys(adminShopDetailById)) {
+    delete adminShopDetailById[Number(key)];
+  }
+  adminListResultCache.clear();
+  adminListRefetchById.clear();
+  adminDetailRefetchById.clear();
+  adminApproveImpl = async () => ({});
+  adminRejectImpl = async () => ({});
+  adminApprovePending = false;
+  adminRejectPending = false;
+  adminApproveMutateAsync.mockClear();
+  adminRejectMutateAsync.mockClear();
+  useAdminListShops.mockClear();
+  useAdminGetShopById.mockClear();
+  useAdminApproveShop.mockClear();
+  useAdminRejectShop.mockClear();
 }
 
 export type RecordNotificationPermissionEventRequestEventType =
@@ -487,4 +786,5 @@ export function __resetApiClientReactMock(): void {
   deleteConversationMutateAsync.mockClear();
   markConversationReadMutateAsync.mockClear();
   createReviewMutateAsync.mockClear();
+  __resetAdminMocks();
 }

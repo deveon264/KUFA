@@ -46,6 +46,8 @@ badge so the platform's own first-party shop never shows a misleading
 "no active subscription" prompt.
  */
   ownerIsAdmin: boolean;
+  /** Owner display name. Only populated by the admin shops list (`GET /admin/shops`) so the row can show who applied without a second request; omitted from public shop responses. */
+  ownerName?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

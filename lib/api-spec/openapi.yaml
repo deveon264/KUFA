@@ -1720,6 +1720,47 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/shops/{id}:
+    get:
+      operationId: adminGetShopById
+      tags: [shops]
+      summary: Get a single shop with vendor / owner detail (admin)
+      description: |
+        Returns a single shop record (any status) plus the lightweight
+        owner projection the admin shop-review screen needs (Task #239):
+        the owner's display name, email, and account creation date.
+        These three fields aren't on the public `Shop` shape because
+        they are PII, but the admin reviewer needs them to make the
+        approve / reject decision and to contact the applicant if
+        anything is unclear.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Shop with owner detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminShopDetail"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Shop not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/shops/{id}/approve:
     post:
       operationId: adminApproveShop
@@ -2693,6 +2734,14 @@ components:
           nullable: true
         isVerified:
           type: boolean
+        isAdmin:
+          type: boolean
+          description: |
+            True when the user is a marketplace administrator. Used by the
+            mobile app to gate the in-app admin section (Task #239) — the
+            server still re-checks via `adminMiddleware` on every admin
+            endpoint, this flag is purely a UI convenience so non-admins
+            never see the admin entry point.
         rating:
           type: number
           nullable: true
@@ -2712,6 +2761,7 @@ components:
         - email
         - phone
         - isVerified
+        - isAdmin
         - listingsCount
         - reviewCount
         - createdAt
@@ -3617,6 +3667,10 @@ components:
             replace the "renew your subscription" banner with an "always visible"
             badge so the platform's own first-party shop never shows a misleading
             "no active subscription" prompt.
+        ownerName:
+          type: string
+          nullable: true
+          description: Owner display name. Only populated by the admin shops list (`GET /admin/shops`) so the row can show who applied without a second request; omitted from public shop responses.
         createdAt:
           type: string
           format: date-time
@@ -3934,6 +3988,44 @@ components:
         - total
         - page
         - totalPages
+
+    AdminShopOwner:
+      type: object
+      description: |
+        PII-bearing slice of the shop owner that the admin reviewer
+        needs (Task #239). Kept separate from `PublicUser` so we don't
+        accidentally leak the email anywhere outside admin contexts.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        profilePhoto:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          description: When this user account was created — surfaced as "account-created-at" so reviewers can see how new the applicant is.
+      required:
+        - id
+        - name
+        - email
+        - createdAt
+
+    AdminShopDetail:
+      type: object
+      description: Single-shop response for `GET /admin/shops/{id}` — the full `Shop` plus the owner's PII for review.
+      properties:
+        shop:
+          $ref: "#/components/schemas/Shop"
+        owner:
+          $ref: "#/components/schemas/AdminShopOwner"
+      required:
+        - shop
+        - owner
 
     AdminPaginatedShops:
       type: object
