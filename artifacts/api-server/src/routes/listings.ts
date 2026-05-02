@@ -9,6 +9,12 @@ import { getCityCoordinates } from "../city-coordinates";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
+import {
+  INVALID_CONDITION,
+  conditionErrorMessage,
+  isAllowedCondition,
+  validateConditionInput,
+} from "../lib/conditions";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -22,34 +28,6 @@ const imageUpload = multer({
 });
 
 const router: IRouter = Router();
-
-// Mirrors the `condition` enum in `lib/api-spec/openapi.yaml` (Listing,
-// CreateListingRequest, UpdateListingRequest, plus the `GET /listings`
-// query parameter). Keep this list, the spec, and
-// `routes/shop-products.ts` ALLOWED_CONDITIONS in lockstep — the same
-// nine values must be valid everywhere a `condition` flows through the
-// API.
-const ALLOWED_CONDITIONS = [
-  "new",
-  "good",
-  "used",
-  "fair",
-  "poor",
-  "fresh",
-  "frozen",
-  "warm",
-  "cold",
-] as const;
-const ALLOWED_CONDITIONS_SET = new Set<string>(ALLOWED_CONDITIONS);
-
-function validateConditionInput(value: unknown): string | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null || value === "") return null;
-  if (typeof value !== "string" || !ALLOWED_CONDITIONS_SET.has(value)) {
-    return "__INVALID__";
-  }
-  return value;
-}
 
 interface CategoryRow {
   id: number;
@@ -266,10 +244,8 @@ router.get("/listings", optionalAuth, async (req: AuthRequest, res) => {
       // documents for both request bodies and the listings query
       // parameter. An unknown value would silently match nothing —
       // prefer a loud 400 so typos surface as contract errors.
-      if (typeof condition !== "string" || !ALLOWED_CONDITIONS_SET.has(condition)) {
-        res.status(400).json({
-          error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
-        });
+      if (!isAllowedCondition(condition)) {
+        res.status(400).json({ error: conditionErrorMessage() });
         return;
       }
       conditions.push(eq(listingsTable.condition, condition));
@@ -414,10 +390,8 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
     // spec documents. The shop-products route applies the same guard so
     // both endpoints reject the same shapes.
     const validatedCondition = validateConditionInput(condition);
-    if (validatedCondition === "__INVALID__") {
-      res.status(400).json({
-        error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
-      });
+    if (validatedCondition === INVALID_CONDITION) {
+      res.status(400).json({ error: conditionErrorMessage() });
       return;
     }
 
@@ -533,10 +507,8 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
     if (categoryId) updateData.categoryId = parseInt(categoryId);
     if (condition !== undefined) {
       const validatedCondition = validateConditionInput(condition);
-      if (validatedCondition === "__INVALID__") {
-        res.status(400).json({
-          error: `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
-        });
+      if (validatedCondition === INVALID_CONDITION) {
+        res.status(400).json({ error: conditionErrorMessage() });
         return;
       }
       updateData.condition = validatedCondition ?? null;

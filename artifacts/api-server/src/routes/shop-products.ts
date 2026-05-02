@@ -33,6 +33,11 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
 import { getEffectiveShopVisibility } from "../lib/shop-launch-window";
+import {
+  INVALID_CONDITION,
+  conditionErrorMessage,
+  validateConditionInput,
+} from "../lib/conditions";
 
 /**
  * Shop product CRUD (Phase 3).
@@ -62,23 +67,6 @@ const imageUpload = multer({
 const router: IRouter = Router();
 
 // ─── Validation helpers ──────────────────────────────────────────────────────
-
-// Mirrors the `condition` enum in `lib/api-spec/openapi.yaml` (Listing,
-// CreateListingRequest, ShopProduct, etc.). Keep this list and the spec
-// in lockstep — the existing five plus the four temperature options
-// (fresh/frozen/warm/cold) used for food, livestock, and similar SKUs.
-const ALLOWED_CONDITIONS = [
-  "new",
-  "good",
-  "used",
-  "fair",
-  "poor",
-  "fresh",
-  "frozen",
-  "warm",
-  "cold",
-] as const;
-const ALLOWED_CONDITIONS_SET = new Set<string>(ALLOWED_CONDITIONS);
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 5000;
@@ -177,20 +165,14 @@ function validateProductInput(
     return badRequest(res, "categoryId is required");
   }
 
-  // ── condition (optional, nullable)
+  // ── condition (optional, nullable). Delegated to the shared helper so
+  // listings and shop-products accept/reject the exact same shapes.
   if (input.condition !== undefined) {
-    if (input.condition === null || input.condition === "") {
-      out.condition = null;
-    } else if (typeof input.condition !== "string") {
-      return badRequest(res, "condition must be a string");
-    } else if (!ALLOWED_CONDITIONS_SET.has(input.condition)) {
-      return badRequest(
-        res,
-        `condition must be one of ${ALLOWED_CONDITIONS.join(", ")}`,
-      );
-    } else {
-      out.condition = input.condition;
+    const validated = validateConditionInput(input.condition);
+    if (validated === INVALID_CONDITION) {
+      return badRequest(res, conditionErrorMessage());
     }
+    out.condition = validated ?? null;
   }
 
   // ── city
