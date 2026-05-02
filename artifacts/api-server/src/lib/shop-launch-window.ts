@@ -3,6 +3,8 @@ import {
   LAUNCH_FREE_SHOP_LIMIT,
   LAUNCH_FREE_DURATION_DAYS,
   BOOST_DURATION_DAYS,
+  SHOP_EXPIRY_WARNING_DAYS,
+  type ShopExpiryWarningDay,
 } from "@workspace/api-zod";
 
 /**
@@ -17,6 +19,8 @@ export {
   LAUNCH_FREE_SHOP_LIMIT,
   LAUNCH_FREE_DURATION_DAYS,
   BOOST_DURATION_DAYS,
+  SHOP_EXPIRY_WARNING_DAYS,
+  type ShopExpiryWarningDay,
 };
 
 /**
@@ -134,6 +138,111 @@ export interface ShopVisibilityResult {
   visible: boolean;
   source: ShopVisibilitySource | null;
   hiddenReason: ShopHiddenReason | null;
+}
+
+/**
+ * Decide whether a given shop+now pair is currently inside one of the
+ * configured expiry-warning windows, and if so which one is most relevant.
+ *
+ * Rules (kept pure so the scheduler test can drive them with fixed
+ * timestamps and an in-memory `alreadySent` set):
+ *
+ *   - Only `launch_free` and `active` subscriptions are considered. A
+ *     shop with status `none` / `past_due` / `expired` doesn't have an
+ *     "ends at" worth warning about — past_due/expired are already
+ *     surfaced on the dashboard, and `none` was never paid for.
+ *   - The shop must be `approved`. Pending/rejected/suspended shops
+ *     don't show to buyers anyway, so warning the owner about the
+ *     subscription window is noise.
+ *   - For each warning window D ∈ {14, 7, 1}, the zone "the shop is
+ *     currently inside it" is `(D_lower, D] days` where `D_lower` is
+ *     the next-smaller window (or 0 for D=1). This means once a shop
+ *     enters a tighter zone, the looser windows stop being chosen even
+ *     if they were missed earlier — the scheduler always surfaces the
+ *     most-actionable warning.
+ *   - For D=0 (the post-expiry final notification), the zone is
+ *     `(-1, 0]` days — i.e. the subscription has just elapsed and the
+ *     shop has been hidden in the last 24h. Beyond that we go quiet so
+ *     a long-dormant expired shop doesn't get a stale final notice.
+ *   - `alreadySent` is the set of windows that have already been
+ *     stamped in `shop_subscription_warnings` for this (shop,
+ *     subscriptionEndsAt) pair, so the helper never returns a window
+ *     that's already been delivered.
+ */
+/**
+ * The (lower, upper] zone for each warning window in
+ * `SHOP_EXPIRY_WARNING_DAYS`, derived rather than hard-coded so adding
+ * or removing a window in the api-zod constant automatically updates
+ * the scheduler logic and SQL pre-filter without code drift.
+ *
+ * Construction rule:
+ *   - Sort the configured windows ascending → [0, 1, 7, 14].
+ *   - For each positive window D, `lower` is the next-smaller positive
+ *     window (or 0 if D is the smallest positive). So 1 → (0, 1],
+ *     7 → (1, 7], 14 → (7, 14].
+ *   - The 0-day final-notification window has zone `(-1, 0]` — fires
+ *     once within the 24h after expiry, then goes quiet.
+ *
+ * Returned tightest-first so callers can iterate to surface the most
+ * urgent unfired warning.
+ */
+export const SHOP_EXPIRY_WARNING_ZONES: ReadonlyArray<{
+  window: ShopExpiryWarningDay;
+  lower: number;
+  upper: number;
+}> = (() => {
+  const ascending = [...SHOP_EXPIRY_WARNING_DAYS].sort((a, b) => a - b);
+  const positives = ascending.filter((d) => d > 0);
+  return ascending.map((window) => {
+    if (window === 0) return { window, lower: -1, upper: 0 };
+    const idx = positives.indexOf(window);
+    const lower = idx === 0 ? 0 : positives[idx - 1]!;
+    return { window, lower, upper: window };
+  }).sort((a, b) => a.upper - b.upper); // tightest-first
+})();
+
+/**
+ * Tightest lower bound and widest upper bound across every warning
+ * zone, used by the scheduler to bound the SQL candidate set.
+ *
+ * Concretely with the default windows: lower = -1 day, upper = 14 days.
+ */
+export const SHOP_EXPIRY_WARNING_DAYS_RANGE: {
+  earliestDays: number;
+  latestDays: number;
+} = {
+  earliestDays: Math.min(...SHOP_EXPIRY_WARNING_ZONES.map((z) => z.lower)),
+  latestDays: Math.max(...SHOP_EXPIRY_WARNING_ZONES.map((z) => z.upper)),
+};
+
+export function pickPendingExpiryWarning(
+  shop: Shop,
+  now: Date,
+  alreadySent: ReadonlySet<number>,
+): ShopExpiryWarningDay | null {
+  if (shop.status !== "approved") return null;
+  if (
+    shop.subscriptionStatus !== "launch_free" &&
+    shop.subscriptionStatus !== "active"
+  ) {
+    return null;
+  }
+  const endsAt = shop.subscriptionEndsAt;
+  if (!endsAt) return null;
+
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  const daysUntil = (endsAt.getTime() - now.getTime()) / ONE_DAY_MS;
+
+  for (const zone of SHOP_EXPIRY_WARNING_ZONES) {
+    if (
+      daysUntil > zone.lower &&
+      daysUntil <= zone.upper &&
+      !alreadySent.has(zone.window)
+    ) {
+      return zone.window;
+    }
+  }
+  return null;
 }
 
 export function getEffectiveShopVisibility(

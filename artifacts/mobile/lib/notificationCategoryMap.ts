@@ -35,6 +35,13 @@ export const NOTIFICATION_TYPE_TO_NAVIGATE_CATEGORY: Record<string, string> = {
   safety: "safety_tips",
   admin: "admin",
   system: "account",
+  // Subscription-expiry warnings ride the always-on `account` category
+  // (mirrors the server's `NOTIFICATION_TYPE_TO_CATEGORY`). The mobile
+  // PushNotificationHandler routes the OS tap to the dashboard renew
+  // flow rather than the preferences row, but the category mapping is
+  // still required so the cross-package contract test passes and so a
+  // user opening the in-app notification feed sees it grouped sensibly.
+  "shop:subscription_expiry": "account",
 };
 
 /**

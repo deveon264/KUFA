@@ -11,6 +11,7 @@ interface NotificationData {
   reviewerId?: number | string;
   listingId?: number | string;
   listingIds?: Array<number | string>;
+  shopId?: number | string;
   /**
    * Server-supplied deep-link to a notification-preferences row, e.g.
    * `/notification-preferences?category=admin`. Used as the fallback
@@ -116,6 +117,19 @@ export function navigateForNotification(
         return;
       }
       fallbackToSettingsOrNotifications();
+      return;
+    }
+    case "shop:subscription_expiry": {
+      // Owner-side subscription warning — always route to the dashboard
+      // where the renew CTA lives. The hero card on the dashboard
+      // already handles every subscription state (in-window, past_due,
+      // expired, none, window-elapsed) so the same destination works
+      // for every D in SHOP_EXPIRY_WARNING_DAYS. We deliberately do
+      // NOT consult `data.url`: this type lives under the always-on
+      // `account` category so that fallback would point at a
+      // non-mutable preferences row, which is a confusing dead-end
+      // when the user actually needs to renew.
+      router.push("/shop/dashboard");
       return;
     }
     case "rating": {

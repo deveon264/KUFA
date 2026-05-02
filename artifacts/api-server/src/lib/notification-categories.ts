@@ -86,6 +86,12 @@ export const NOTIFICATION_TYPE_TO_CATEGORY: Record<string, string> = {
   safety: "safety_tips",
   admin: "admin",
   system: "account",
+  // Subscription-expiry warnings live under the always-on `account`
+  // category so a shop owner can never accidentally mute the only
+  // proactive heads-up they get before their shop is hidden from
+  // buyers. The dedicated tap destination (the dashboard renew flow)
+  // is wired in PushNotificationHandler, not via the deep-link `url`.
+  "shop:subscription_expiry": "account",
 };
 
 /**

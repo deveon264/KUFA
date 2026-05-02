@@ -10,11 +10,19 @@ import {
   messagesTable,
   conversationPinsTable,
   reviewsTable,
+  shopsTable,
+  shopSubscriptionWarningsTable,
 } from "@workspace/db/schema";
-import { eq, and, gt, lt, inArray, ne, isNull, sql, desc } from "drizzle-orm";
+import { eq, and, gt, lt, lte, inArray, ne, isNull, sql, desc } from "drizzle-orm";
 import { recomputeSellerRating } from "./lib/seller-rating";
 import { sendPushesForNotifications } from "./routes/notifications";
 import { getUserIdsWithPushTokens, yieldToEventLoop } from "./lib/push";
+import {
+  pickPendingExpiryWarning,
+  SHOP_EXPIRY_WARNING_DAYS,
+  SHOP_EXPIRY_WARNING_DAYS_RANGE,
+  type ShopExpiryWarningDay,
+} from "./lib/shop-launch-window";
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -248,6 +256,214 @@ async function sendSafetyReminders() {
   );
 }
 
+/**
+ * Phase 5+ — proactive subscription-expiry notifications. Without these,
+ * an owner only finds out their shop has gone dark when they open the
+ * dashboard or a buyer tells them they can't be found. The job runs on
+ * the same scheduler tick as the others; the per-(shop, endsAt, window)
+ * row in `shop_subscription_warnings` provides idempotency so re-running
+ * (every 6h) does NOT spam owners. Only one warning is fired per shop
+ * per tick — the most urgent unfired window — so a shop racing through
+ * multiple zones still gets a single push at a time.
+ */
+function expiryWarningPushPayload(
+  daysBefore: ShopExpiryWarningDay,
+  shopName: string,
+): { title: string; body: string } {
+  // Copy is intentionally action-oriented so the OS-level push preview
+  // (which truncates aggressively) still communicates urgency.
+  if (daysBefore === 14) {
+    return {
+      title: "Your shop subscription ends in 2 weeks",
+      body: `${shopName} will be hidden from buyers in 14 days. Renew to keep selling.`,
+    };
+  }
+  if (daysBefore === 7) {
+    return {
+      title: "Your shop subscription ends in 1 week",
+      body: `${shopName} will be hidden from buyers in 7 days. Tap to renew.`,
+    };
+  }
+  if (daysBefore === 1) {
+    return {
+      title: "Your shop subscription ends tomorrow",
+      body: `${shopName} will be hidden from buyers within 24 hours. Renew now to avoid downtime.`,
+    };
+  }
+  return {
+    title: "Your shop is no longer visible to buyers",
+    body: `${shopName}'s subscription has expired and the shop is hidden. Tap to renew.`,
+  };
+}
+
+async function sendSubscriptionExpiryWarnings(): Promise<void> {
+  const now = new Date();
+
+  // Bound the candidate set with a SQL WHERE clause so a future shop
+  // table with tens of thousands of rows doesn't get pulled in full
+  // every tick. The bounds derive from
+  // `SHOP_EXPIRY_WARNING_DAYS_RANGE` so adding a new window in the
+  // api-zod constant automatically widens the candidate set without
+  // touching this scheduler. With the default windows that's
+  // `(now - 1 day, now + 14 days]`. We use `gt` on the lower side to
+  // match the half-open semantics of the zone definitions, and `lte`
+  // (rather than `lt`) on the upper side so a shop sitting exactly
+  // at the widest boundary isn't silently excluded.
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  const earliest = new Date(
+    now.getTime() + SHOP_EXPIRY_WARNING_DAYS_RANGE.earliestDays * ONE_DAY_MS,
+  );
+  const latest = new Date(
+    now.getTime() + SHOP_EXPIRY_WARNING_DAYS_RANGE.latestDays * ONE_DAY_MS,
+  );
+
+  const candidates = await db
+    .select({
+      id: shopsTable.id,
+      ownerId: shopsTable.ownerId,
+      name: shopsTable.name,
+      slug: shopsTable.slug,
+      bio: shopsTable.bio,
+      logoUrl: shopsTable.logoUrl,
+      bannerUrl: shopsTable.bannerUrl,
+      city: shopsTable.city,
+      status: shopsTable.status,
+      rejectionReason: shopsTable.rejectionReason,
+      subscriptionStatus: shopsTable.subscriptionStatus,
+      subscriptionStartsAt: shopsTable.subscriptionStartsAt,
+      subscriptionEndsAt: shopsTable.subscriptionEndsAt,
+      approvedAt: shopsTable.approvedAt,
+      createdAt: shopsTable.createdAt,
+      updatedAt: shopsTable.updatedAt,
+    })
+    .from(shopsTable)
+    .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
+    .where(
+      and(
+        eq(shopsTable.status, "approved"),
+        inArray(shopsTable.subscriptionStatus, ["launch_free", "active"]),
+        gt(shopsTable.subscriptionEndsAt, earliest),
+        lte(shopsTable.subscriptionEndsAt, latest),
+        // Skip shops whose owner has been deleted — there's nobody to
+        // notify and the in-app row would FK-fail anyway.
+        isNull(usersTable.deletedAt),
+      ),
+    );
+
+  if (candidates.length === 0) return;
+
+  // One bulk lookup of every existing warning row for this candidate
+  // set, indexed by (shopId, endsAtMs) so the helper's `alreadySent`
+  // check is O(1) per shop.
+  const shopIds = candidates.map((c) => c.id);
+  const existing = await db
+    .select({
+      shopId: shopSubscriptionWarningsTable.shopId,
+      subscriptionEndsAt: shopSubscriptionWarningsTable.subscriptionEndsAt,
+      daysBefore: shopSubscriptionWarningsTable.daysBefore,
+    })
+    .from(shopSubscriptionWarningsTable)
+    .where(inArray(shopSubscriptionWarningsTable.shopId, shopIds));
+
+  const sentByKey = new Map<string, Set<number>>();
+  const sentKey = (shopId: number, endsAtMs: number) => `${shopId}:${endsAtMs}`;
+  for (const row of existing) {
+    const key = sentKey(row.shopId, row.subscriptionEndsAt.getTime());
+    let bucket = sentByKey.get(key);
+    if (!bucket) {
+      bucket = new Set();
+      sentByKey.set(key, bucket);
+    }
+    bucket.add(row.daysBefore);
+  }
+
+  type Pending = {
+    shopId: number;
+    ownerId: number;
+    shopName: string;
+    daysBefore: ShopExpiryWarningDay;
+    subscriptionEndsAt: Date;
+  };
+  const pending: Pending[] = [];
+  for (const shop of candidates) {
+    const endsAt = shop.subscriptionEndsAt;
+    if (!endsAt) continue;
+    const alreadySent =
+      sentByKey.get(sentKey(shop.id, endsAt.getTime())) ?? new Set<number>();
+    const window = pickPendingExpiryWarning(shop, now, alreadySent);
+    if (window === null) continue;
+    pending.push({
+      shopId: shop.id,
+      ownerId: shop.ownerId,
+      shopName: shop.name,
+      daysBefore: window,
+      subscriptionEndsAt: endsAt,
+    });
+  }
+
+  if (pending.length === 0) return;
+
+  // Stamp the warning rows BEFORE delivery so a crash mid-fan-out
+  // can't cause a re-notification on the next tick. The unique index
+  // on `(shopId, subscriptionEndsAt, daysBefore)` keeps us safe even
+  // if two scheduler instances race (e.g. during a deploy overlap):
+  // one INSERT wins, the other surfaces a duplicate-key error which
+  // we swallow so the tick can continue with the rest of the batch.
+  const inserted: Pending[] = [];
+  for (const p of pending) {
+    try {
+      await db.insert(shopSubscriptionWarningsTable).values({
+        shopId: p.shopId,
+        subscriptionEndsAt: p.subscriptionEndsAt,
+        daysBefore: p.daysBefore,
+      });
+      inserted.push(p);
+    } catch (err) {
+      // Duplicate-key on the unique index means another tick already
+      // claimed this window — silently move on. Anything else is
+      // surfaced so we don't lose visibility into real failures.
+      const code = (err as { code?: string } | null)?.code;
+      if (code === "23505") {
+        continue;
+      }
+      console.error(
+        "[Scheduler] Failed to stamp shop_subscription_warnings row:",
+        err,
+      );
+    }
+  }
+
+  if (inserted.length === 0) return;
+
+  // Build the in-app + push notifications. We pipe through
+  // `sendPushesForNotifications` so the warnings benefit from the same
+  // batched fan-out, per-device preferences, and quiet-hours filtering
+  // as the rest of the notification surface — though the `account`
+  // category is non-mutable so the only behavioural difference is
+  // batching.
+  const notifications: ScheduledNotification[] = inserted.map((p) => {
+    const { title, body } = expiryWarningPushPayload(p.daysBefore, p.shopName);
+    return {
+      userId: p.ownerId,
+      type: "shop:subscription_expiry",
+      title,
+      body,
+      metadata: {
+        shopId: p.shopId,
+        daysBefore: p.daysBefore,
+        subscriptionEndsAt: p.subscriptionEndsAt.toISOString(),
+      },
+    };
+  });
+
+  await insertNotificationsBatched(notifications);
+  await sendPushesForNotifications(notifications);
+
+  console.log(
+    `[Scheduler] Sent ${inserted.length} shop subscription expiry warning(s) (windows: ${SHOP_EXPIRY_WARNING_DAYS.join("/")})`,
+  );
+}
+
 async function runScheduledTasks() {
   if (isRunning) {
     console.log("[Scheduler] Previous run still in progress, skipping");
@@ -267,6 +483,12 @@ async function runScheduledTasks() {
     await sendSafetyReminders();
   } catch (error) {
     console.error("[Scheduler] Safety reminder error:", error);
+  }
+
+  try {
+    await sendSubscriptionExpiryWarnings();
+  } catch (error) {
+    console.error("[Scheduler] Subscription expiry warning error:", error);
   }
 
   try {
