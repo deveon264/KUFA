@@ -28,7 +28,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
-import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import {
+  CONDITION_LABELS,
+  NAMIBIAN_CITIES,
+  getConditionsForCategory,
+} from "@/constants/categories";
 import DraggableImageGrid from "@/components/DraggableImageGrid";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
 import { resolveImageUri } from "@/lib/imageUrl";
@@ -69,13 +73,32 @@ export default function EditListingScreen() {
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const initializedRef = useRef<number | null>(null);
 
-  const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const FOOD_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
-  const conditionRequired = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+  const allowedConditions = getConditionsForCategory(selectedCategoryName);
+  const conditionRequired = categoryId !== null && allowedConditions.length > 0;
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
   const showFoodPrice = categoryId !== null && FOOD_PRICE_CATEGORIES.includes(selectedCategoryName);
+
+  // After hydration, drop any condition value that isn't part of the
+  // category's allowed set so a hidden stale chip can't be submitted.
+  // This covers both fresh category switches and the round-trip case
+  // (Electronics → Food → Electronics) where remembering the previous
+  // category alone would let an invisible value persist. Detail screens
+  // still render legacy values via CONDITION_LABELS, so existing rows
+  // continue to display correctly there.
+  React.useEffect(() => {
+    const isInitialized = initializedRef.current === listingId;
+    if (!isInitialized) return;
+    if (
+      categoryId !== null &&
+      condition &&
+      !allowedConditions.includes(condition)
+    ) {
+      setCondition("");
+    }
+  }, [categoryId, condition, allowedConditions, listingId]);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -376,28 +399,30 @@ export default function EditListingScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
-            <View style={styles.chipRow}>
-              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => {
-                    if (!conditionRequired && condition === key) {
-                      setCondition("");
-                    } else {
-                      setCondition(key as CreateListingRequestCondition);
-                    }
-                  }}
-                >
-                  <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+          {allowedConditions.length > 0 && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
+              <View style={styles.chipRow}>
+                {allowedConditions.map((key) => (
+                  <Pressable
+                    key={key}
+                    style={[styles.chip, condition === key && styles.chipActive]}
+                    onPress={() => {
+                      if (!conditionRequired && condition === key) {
+                        setCondition("");
+                      } else {
+                        setCondition(key as CreateListingRequestCondition);
+                      }
+                    }}
+                  >
+                    <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
+                      {CONDITION_LABELS[key] ?? key}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Location *</Text>

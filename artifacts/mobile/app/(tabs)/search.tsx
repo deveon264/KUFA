@@ -25,7 +25,12 @@ import type { ColorPalette } from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
 import { SkeletonGrid } from "@/components/SkeletonCard";
-import { NAMIBIAN_CITIES, CONDITION_LABELS, RADIUS_OPTIONS } from "@/constants/categories";
+import {
+  NAMIBIAN_CITIES,
+  CONDITION_LABELS,
+  RADIUS_OPTIONS,
+  getConditionsForCategory,
+} from "@/constants/categories";
 import { getCityCoordinates } from "@/constants/city-coordinates";
 import { useAuth } from "@/context/AuthContext";
 import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
@@ -99,6 +104,27 @@ export default function SearchScreen() {
 
   const { data: rawCategories } = useGetCategories();
   const categories = rawCategories ?? [];
+
+  const selectedCategoryName = selectedCategory
+    ? categories.find((c) => c.id === selectedCategory)?.name
+    : undefined;
+  const allowedConditions = getConditionsForCategory(selectedCategoryName);
+
+  // When the user picks a category that no longer permits the current
+  // condition filter (e.g. switching from Electronics → Food while
+  // "Good" is selected), drop the stale selection so the filter chip
+  // doesn't silently keep narrowing the result set with an invisible
+  // value.
+  useEffect(() => {
+    if (
+      selectedCategory &&
+      selectedCondition &&
+      !allowedConditions.includes(selectedCondition)
+    ) {
+      setSelectedCondition(undefined);
+      setPage(1);
+    }
+  }, [selectedCategory, selectedCondition, allowedConditions]);
 
   const queryParams = useMemo((): GetListingsParams => {
     const p: GetListingsParams = {
@@ -436,27 +462,31 @@ export default function SearchScreen() {
                 ))}
               </View>
 
-              <Text style={styles.filterLabel}>Condition</Text>
-              <View style={styles.filterChipRow}>
-                {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                  <Pressable
-                    key={key}
-                    style={[styles.filterChip, selectedCondition === key && styles.chipActive]}
-                    onPress={() =>
-                      setSelectedCondition(selectedCondition === key ? undefined : key)
-                    }
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        selectedCondition === key && styles.chipTextActive,
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              {allowedConditions.length > 0 && (
+                <>
+                  <Text style={styles.filterLabel}>Condition</Text>
+                  <View style={styles.filterChipRow}>
+                    {allowedConditions.map((key) => (
+                      <Pressable
+                        key={key}
+                        style={[styles.filterChip, selectedCondition === key && styles.chipActive]}
+                        onPress={() =>
+                          setSelectedCondition(selectedCondition === key ? undefined : key)
+                        }
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            selectedCondition === key && styles.chipTextActive,
+                          ]}
+                        >
+                          {CONDITION_LABELS[key] ?? key}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
             </ScrollView>
 
             <View style={styles.filterActions}>

@@ -29,7 +29,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ColorPalette } from "@/constants/colors";
 import { useColors, useTheme } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
-import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import {
+  CONDITION_LABELS,
+  NAMIBIAN_CITIES,
+  getConditionsForCategory,
+} from "@/constants/categories";
 import PhotoAdjustModal, {
   type PendingAsset,
 } from "@/components/PhotoAdjustModal";
@@ -71,6 +75,23 @@ export default function AddShopProductScreen() {
   const [showCities, setShowCities] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingAssets, setPendingAssets] = useState<PendingAsset[]>([]);
+
+  const selectedCategoryName =
+    categories.find((c) => c.id === categoryId)?.name ?? "";
+  const allowedConditions = getConditionsForCategory(selectedCategoryName);
+
+  // Reset condition when the selected category no longer permits the
+  // current chip — e.g. the seller picked "Good", then switched to a Food
+  // category that only exposes Fresh/Frozen/Warm/Cold.
+  React.useEffect(() => {
+    if (
+      categoryId !== null &&
+      condition &&
+      !allowedConditions.includes(condition)
+    ) {
+      setCondition("");
+    }
+  }, [categoryId, condition, allowedConditions]);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -329,33 +350,35 @@ export default function AddShopProductScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition (optional)</Text>
-            <View style={styles.chipRow}>
-              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() =>
-                    setCondition(
-                      condition === key
-                        ? ""
-                        : (key as CreateShopProductRequestCondition),
-                    )
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      condition === key && styles.chipTextActive,
-                    ]}
+          {allowedConditions.length > 0 && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Condition (optional)</Text>
+              <View style={styles.chipRow}>
+                {allowedConditions.map((key) => (
+                  <Pressable
+                    key={key}
+                    style={[styles.chip, condition === key && styles.chipActive]}
+                    onPress={() =>
+                      setCondition(
+                        condition === key
+                          ? ""
+                          : (key as CreateShopProductRequestCondition),
+                      )
+                    }
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={[
+                        styles.chipText,
+                        condition === key && styles.chipTextActive,
+                      ]}
+                    >
+                      {CONDITION_LABELS[key] ?? key}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Location *</Text>

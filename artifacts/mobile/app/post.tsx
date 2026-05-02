@@ -23,7 +23,11 @@ import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useNotificationPermission } from "@/context/NotificationPermissionContext";
-import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import {
+  CONDITION_LABELS,
+  NAMIBIAN_CITIES,
+  getConditionsForCategory,
+} from "@/constants/categories";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
 
 export default function PostScreen() {
@@ -50,13 +54,26 @@ export default function PostScreen() {
   const [showCities, setShowCities] = useState(false);
   const [pendingAssets, setPendingAssets] = useState<PendingAsset[]>([]);
 
-  const NO_CONDITION_CATEGORIES = ["Jobs", "Services", "Other"];
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const WEIGHT_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
-  const conditionRequired = categoryId !== null && !NO_CONDITION_CATEGORIES.includes(selectedCategoryName);
+  const allowedConditions = getConditionsForCategory(selectedCategoryName);
+  const conditionRequired = categoryId !== null && allowedConditions.length > 0;
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
   const showWeightPrice = categoryId !== null && WEIGHT_PRICE_CATEGORIES.includes(selectedCategoryName);
+
+  // Reset condition when the category changes and the current value is no
+  // longer in the allowed set, so the user can't submit a stale chip that
+  // isn't visible anymore (e.g. picked "Good", then switched to Food).
+  React.useEffect(() => {
+    if (
+      categoryId !== null &&
+      condition &&
+      !allowedConditions.includes(condition)
+    ) {
+      setCondition("");
+    }
+  }, [categoryId, condition, allowedConditions]);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
@@ -335,28 +352,30 @@ export default function PostScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
-            <View style={styles.chipRow}>
-              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() => {
-                    if (!conditionRequired && condition === key) {
-                      setCondition("");
-                    } else {
-                      setCondition(key as CreateListingRequestCondition);
-                    }
-                  }}
-                >
-                  <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+          {allowedConditions.length > 0 && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Condition{conditionRequired ? " *" : " (optional)"}</Text>
+              <View style={styles.chipRow}>
+                {allowedConditions.map((key) => (
+                  <Pressable
+                    key={key}
+                    style={[styles.chip, condition === key && styles.chipActive]}
+                    onPress={() => {
+                      if (!conditionRequired && condition === key) {
+                        setCondition("");
+                      } else {
+                        setCondition(key as CreateListingRequestCondition);
+                      }
+                    }}
+                  >
+                    <Text style={[styles.chipText, condition === key && styles.chipTextActive]}>
+                      {CONDITION_LABELS[key] ?? key}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Location *</Text>

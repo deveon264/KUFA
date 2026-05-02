@@ -30,7 +30,11 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import type { ColorPalette } from "@/constants/colors";
 import { useColors, useTheme } from "@/context/ThemeContext";
-import { CONDITION_LABELS, NAMIBIAN_CITIES } from "@/constants/categories";
+import {
+  CONDITION_LABELS,
+  NAMIBIAN_CITIES,
+  getConditionsForCategory,
+} from "@/constants/categories";
 import PhotoAdjustModal, {
   type PendingAsset,
 } from "@/components/PhotoAdjustModal";
@@ -96,6 +100,28 @@ export default function EditShopProductScreen() {
     );
 
   const product = productQuery.data;
+
+  const selectedCategoryName =
+    categories.find((c) => c.id === categoryId)?.name ?? "";
+  const allowedConditions = getConditionsForCategory(selectedCategoryName);
+
+  // After hydration, drop any condition value that isn't part of the
+  // category's allowed set so a hidden stale chip can't be submitted.
+  // This also handles the round-trip case (Electronics → Food →
+  // Electronics) where remembering only the previous category would let
+  // an invisible value persist. The shop detail screen still renders
+  // legacy values via CONDITION_LABELS, so existing rows keep displaying
+  // correctly there.
+  React.useEffect(() => {
+    if (!hydrated) return;
+    if (
+      categoryId !== null &&
+      condition &&
+      !allowedConditions.includes(condition)
+    ) {
+      setCondition("");
+    }
+  }, [categoryId, condition, allowedConditions, hydrated]);
 
   // One-shot hydration from the server payload. Subsequent refetches are
   // ignored so they don't clobber unsaved edits.
@@ -453,33 +479,35 @@ export default function EditShopProductScreen() {
             </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Condition (optional)</Text>
-            <View style={styles.chipRow}>
-              {Object.entries(CONDITION_LABELS).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  style={[styles.chip, condition === key && styles.chipActive]}
-                  onPress={() =>
-                    setCondition(
-                      condition === key
-                        ? ""
-                        : (key as UpdateShopProductRequestCondition),
-                    )
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      condition === key && styles.chipTextActive,
-                    ]}
+          {allowedConditions.length > 0 && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Condition (optional)</Text>
+              <View style={styles.chipRow}>
+                {allowedConditions.map((key) => (
+                  <Pressable
+                    key={key}
+                    style={[styles.chip, condition === key && styles.chipActive]}
+                    onPress={() =>
+                      setCondition(
+                        condition === key
+                          ? ""
+                          : (key as UpdateShopProductRequestCondition),
+                      )
+                    }
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={[
+                        styles.chipText,
+                        condition === key && styles.chipTextActive,
+                      ]}
+                    >
+                      {CONDITION_LABELS[key] ?? key}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Location *</Text>
