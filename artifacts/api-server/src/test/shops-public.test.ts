@@ -394,6 +394,54 @@ describe("GET /api/shops (public)", () => {
     expect(page3.body.shops).toHaveLength(1);
   });
 
+  it("returns distanceKm on every row whenever lat+lng are supplied, even on sort=recent", async () => {
+    // Task #230: cards should display "X km away" on the Recent and Top
+    // Rated tabs too — not just on Nearest. The backend must therefore
+    // populate `distanceKm` whenever both query params are valid numbers,
+    // independent of the chosen sort mode.
+    const cities = ["Windhoek", "Walvis Bay"];
+    const futureEnds = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    for (let i = 0; i < cities.length; i += 1) {
+      const owner = await createUser(`Recent Distance Owner ${i}`);
+      await db.insert(shopsTable).values({
+        ownerId: owner.id,
+        name: `Recent Distance Shop ${i}`,
+        slug: `recent-distance-${i}-${Date.now()}`,
+        status: "approved",
+        subscriptionStatus: "launch_free",
+        subscriptionStartsAt: new Date(),
+        subscriptionEndsAt: futureEnds,
+        city: cities[i],
+        approvedAt: new Date(),
+      });
+    }
+
+    const res = await request(app).get(
+      "/api/shops?sort=recent&lat=-22.5609&lng=17.0658",
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.shops.length).toBeGreaterThanOrEqual(2);
+    for (const shop of res.body.shops as Array<{
+      city: string | null;
+      distanceKm: number | null;
+    }>) {
+      // Cities used in the seed above are all in the lookup table, so the
+      // backend must produce a finite kilometre value (not null).
+      expect(typeof shop.distanceKm).toBe("number");
+      expect(shop.distanceKm).toBeGreaterThanOrEqual(0);
+    }
+    // Sanity: order is still recency-based (not nearest-first), proving
+    // distanceKm was populated *without* re-ordering the feed.
+    const seededRows = (
+      res.body.shops as Array<{
+        name: string;
+        distanceKm: number | null;
+      }>
+    ).filter((s) => s.name.startsWith("Recent Distance Shop "));
+    expect(seededRows[0].name).toBe("Recent Distance Shop 1");
+    expect(seededRows[1].name).toBe("Recent Distance Shop 0");
+  });
+
   it("paginates correctly when sort=distance (no overlap, no missing rows beyond page 1)", async () => {
     const cities = ["Windhoek", "Swakopmund", "Walvis Bay", "Oshakati", "Rundu"];
     const seeded: number[] = [];
@@ -438,9 +486,9 @@ describe("GET /api/shops (public)", () => {
     expect(seenSeeded).toHaveLength(seeded.length);
 
     const distances: number[] = [
-      ...page1.body.shops.map((s: { distance: number }) => s.distance),
-      ...page2.body.shops.map((s: { distance: number }) => s.distance),
-      ...page3.body.shops.map((s: { distance: number }) => s.distance),
+      ...page1.body.shops.map((s: { distanceKm: number }) => s.distanceKm),
+      ...page2.body.shops.map((s: { distanceKm: number }) => s.distanceKm),
+      ...page3.body.shops.map((s: { distanceKm: number }) => s.distanceKm),
     ];
     for (let i = 1; i < distances.length; i += 1) {
       expect(distances[i]).toBeGreaterThanOrEqual(distances[i - 1]);

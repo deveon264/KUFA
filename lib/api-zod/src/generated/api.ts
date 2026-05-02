@@ -1134,7 +1134,7 @@ export const CreateReportBody = zod.object({
  * Public, paginated listing of shops in `approved` status. Suspended,
 pending, and rejected shops are never returned. Each row includes the
 owner-derived rating + review count, an active product count, and an
-optional distance when `lat`/`lng` are supplied.
+optional `distanceKm` when `lat`/`lng` are supplied.
 
 Phase 5 visibility rule: a shop only surfaces here when its
 `subscription_status` is `launch_free` or `active` and its
@@ -1212,17 +1212,17 @@ export const GetShopsResponse = zod.object({
           .describe(
             "Number of `active` products currently listed in the shop.",
           ),
-        distance: zod
+        distanceKm: zod
           .number()
           .nullish()
           .describe(
-            "Distance in km from the supplied lat\/lng, when provided.",
+            "Approximate distance in kilometres from the supplied `lat`\/`lng`\nto the shop's city centroid. Populated by `GET \/shops` whenever\nboth `lat` and `lng` query parameters are present (regardless of\n`sort` mode), so cards can display the distance even on\nnon-distance sorts. `null` when the shop has no city or the\ncity is not in the lookup table.\n",
           ),
         ownerName: zod.string().nullish(),
         ownerVerified: zod.boolean().optional(),
       })
       .describe(
-        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
+        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distanceKm`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
       ),
   ),
   total: zod.number(),
@@ -1834,17 +1834,17 @@ export const GetPromotedShopProductsResponse = zod.object({
               .describe(
                 "Number of `active` products currently listed in the shop.",
               ),
-            distance: zod
+            distanceKm: zod
               .number()
               .nullish()
               .describe(
-                "Distance in km from the supplied lat\/lng, when provided.",
+                "Approximate distance in kilometres from the supplied `lat`\/`lng`\nto the shop's city centroid. Populated by `GET \/shops` whenever\nboth `lat` and `lng` query parameters are present (regardless of\n`sort` mode), so cards can display the distance even on\nnon-distance sorts. `null` when the shop has no city or the\ncity is not in the lookup table.\n",
               ),
             ownerName: zod.string().nullish(),
             ownerVerified: zod.boolean().optional(),
           })
           .describe(
-            "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
+            "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distanceKm`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
           ),
       })
       .describe(
@@ -1925,17 +1925,17 @@ export const GetShopProductByIdResponse = zod
           .describe(
             "Number of `active` products currently listed in the shop.",
           ),
-        distance: zod
+        distanceKm: zod
           .number()
           .nullish()
           .describe(
-            "Distance in km from the supplied lat\/lng, when provided.",
+            "Approximate distance in kilometres from the supplied `lat`\/`lng`\nto the shop's city centroid. Populated by `GET \/shops` whenever\nboth `lat` and `lng` query parameters are present (regardless of\n`sort` mode), so cards can display the distance even on\nnon-distance sorts. `null` when the shop has no city or the\ncity is not in the lookup table.\n",
           ),
         ownerName: zod.string().nullish(),
         ownerVerified: zod.boolean().optional(),
       })
       .describe(
-        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distance`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
+        "Lightweight shop projection used in lists, cards, and product\nresponses. The optional `rating`, `reviewCount`, `productCount`,\n`distanceKm`, `ownerName`, and `ownerVerified` fields are populated by\nthe public list endpoint (`GET \/shops`) and the embedded shop on a\npublic shop-product detail (`GET \/shop-products\/{id}`); other usages\nmay leave them unset.\n",
       ),
   })
   .describe(

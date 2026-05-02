@@ -20,8 +20,16 @@ export interface PublicShop {
   rating?: number | null;
   reviewCount?: number;
   productCount?: number;
-  distance?: number | null;
+  distanceKm?: number | null;
   ownerVerified?: boolean;
+}
+
+// "3.2 km" for short hops, "12 km" once we're past the precise-feeling
+// threshold. Keeps cards from showing "12.0 km" which reads noisier than
+// the bare integer at that distance.
+function formatDistance(km: number): string {
+  if (km < 10) return `${km.toFixed(1)} km`;
+  return `${Math.round(km)} km`;
 }
 
 interface ShopCardProps {
@@ -83,13 +91,22 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
         {shop.name}
       </Text>
 
-      {shop.city ? (
+      {shop.city || typeof shop.distanceKm === "number" ? (
         <View style={styles.metaRow}>
           <Feather name="map-pin" size={11} color={colors.textMuted} />
           <Text numberOfLines={1} style={styles.metaText}>
-            {shop.city}
-            {typeof shop.distance === "number" ? ` · ${shop.distance} km` : ""}
+            {shop.city ?? ""}
           </Text>
+          {typeof shop.distanceKm === "number" ? (
+            <Text
+              numberOfLines={1}
+              style={styles.distanceText}
+              accessibilityLabel={`${formatDistance(shop.distanceKm)} away from you`}
+            >
+              {shop.city ? "· " : ""}
+              {formatDistance(shop.distanceKm)} away
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -167,6 +184,12 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       fontFamily: "Inter_400Regular",
       color: c.textMuted,
       flexShrink: 1,
+    },
+    distanceText: {
+      fontSize: 11,
+      fontFamily: "Inter_600SemiBold",
+      color: c.text,
+      flexShrink: 0,
     },
     statsRow: {
       marginTop: 8,

@@ -678,7 +678,7 @@ export const ShopSummaryStatus = {
 /**
  * Lightweight shop projection used in lists, cards, and product
 responses. The optional `rating`, `reviewCount`, `productCount`,
-`distance`, `ownerName`, and `ownerVerified` fields are populated by
+`distanceKm`, `ownerName`, and `ownerVerified` fields are populated by
 the public list endpoint (`GET /shops`) and the embedded shop on a
 public shop-product detail (`GET /shop-products/{id}`); other usages
 may leave them unset.
@@ -703,8 +703,14 @@ from the public list endpoint and on the embedded `shop` returned by
   reviewCount?: number;
   /** Number of `active` products currently listed in the shop. */
   productCount?: number;
-  /** Distance in km from the supplied lat/lng, when provided. */
-  distance?: number | null;
+  /** Approximate distance in kilometres from the supplied `lat`/`lng`
+to the shop's city centroid. Populated by `GET /shops` whenever
+both `lat` and `lng` query parameters are present (regardless of
+`sort` mode), so cards can display the distance even on
+non-distance sorts. `null` when the shop has no city or the
+city is not in the lookup table.
+ */
+  distanceKm?: number | null;
   ownerName?: string | null;
   ownerVerified?: boolean;
 }

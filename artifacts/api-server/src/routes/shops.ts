@@ -452,7 +452,10 @@ interface PublicShopRow {
   rating: number | null;
   reviewCount: number;
   productCount: number;
-  distance?: number | null;
+  /** Distance in km from the supplied lat/lng to the shop's city centroid.
+   * Populated whenever both query params were valid numbers (regardless of
+   * sort mode), so cards can render "X km away" on Recent / Top Rated too. */
+  distanceKm?: number | null;
   ownerName: string | null;
   ownerVerified: boolean;
 }
@@ -556,11 +559,16 @@ function formatPublicShopRow(
   userLat?: number,
   userLng?: number,
 ): PublicShopRow {
-  let distance: number | null = null;
+  let distanceKm: number | null = null;
   if (typeof userLat === "number" && typeof userLng === "number") {
     const cityCoords = shop.city ? getCityCoordinates(shop.city) : null;
     if (cityCoords) {
-      distance = haversineKm(userLat, userLng, cityCoords.lat, cityCoords.lng);
+      distanceKm = haversineKm(
+        userLat,
+        userLng,
+        cityCoords.lat,
+        cityCoords.lng,
+      );
     }
   }
   return {
@@ -575,7 +583,7 @@ function formatPublicShopRow(
     rating: meta.owner.rating,
     reviewCount: meta.owner.reviewCount,
     productCount: meta.productCount,
-    distance,
+    distanceKm,
     ownerName: meta.owner.ownerName,
     ownerVerified: meta.owner.ownerVerified,
   };
@@ -747,8 +755,8 @@ router.get("/shops", optionalAuth, async (req: AuthRequest, res) => {
         ),
       }));
       withDistance.sort((a, b) => {
-        const da = a.row.distance ?? Number.POSITIVE_INFINITY;
-        const db_ = b.row.distance ?? Number.POSITIVE_INFINITY;
+        const da = a.row.distanceKm ?? Number.POSITIVE_INFINITY;
+        const db_ = b.row.distanceKm ?? Number.POSITIVE_INFINITY;
         if (da !== db_) return da - db_;
         return b.shop.id - a.shop.id;
       });

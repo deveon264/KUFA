@@ -62,7 +62,10 @@ export default function AllShopsScreen() {
     };
     if (search.trim()) p.q = search.trim();
     if (onlyFeatured) p.featured = true;
-    if (sort === "distance" && coords) {
+    // Send coords whenever we have them — the backend includes a `distanceKm`
+    // on every row regardless of sort, so cards can show "X km away" on the
+    // Recent and Top Rated tabs too, not just on Nearest.
+    if (coords) {
       p.lat = coords.lat;
       p.lng = coords.lng;
     }
@@ -118,6 +121,18 @@ export default function AllShopsScreen() {
       setSort("recent");
     }
   }, [user?.city]);
+
+  // If the signed-in user has set their city, derive coords silently on mount
+  // so every card can show "X km away" without triggering a location prompt.
+  // The prompt is reserved for an explicit "Nearest" tap, where it's expected.
+  useEffect(() => {
+    if (coords) return;
+    if (!user?.city) return;
+    const cityCoords = getCityCoordinates(user.city);
+    if (cityCoords) {
+      setCoords({ lat: cityCoords.lat, lng: cityCoords.lng });
+    }
+  }, [user?.city, coords]);
 
   const onSelectSort = useCallback(
     (next: SortKey) => {

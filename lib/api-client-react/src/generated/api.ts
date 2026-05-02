@@ -6272,7 +6272,7 @@ export const useCreateReport = <
  * Public, paginated listing of shops in `approved` status. Suspended,
 pending, and rejected shops are never returned. Each row includes the
 owner-derived rating + review count, an active product count, and an
-optional distance when `lat`/`lng` are supplied.
+optional `distanceKm` when `lat`/`lng` are supplied.
 
 Phase 5 visibility rule: a shop only surfaces here when its
 `subscription_status` is `launch_free` or `active` and its

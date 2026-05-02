@@ -1429,7 +1429,7 @@ paths:
         Public, paginated listing of shops in `approved` status. Suspended,
         pending, and rejected shops are never returned. Each row includes the
         owner-derived rating + review count, an active product count, and an
-        optional distance when `lat`/`lng` are supplied.
+        optional `distanceKm` when `lat`/`lng` are supplied.
 
         Phase 5 visibility rule: a shop only surfaces here when its
         `subscription_status` is `launch_free` or `active` and its
@@ -3509,7 +3509,7 @@ components:
       description: |
         Lightweight shop projection used in lists, cards, and product
         responses. The optional `rating`, `reviewCount`, `productCount`,
-        `distance`, `ownerName`, and `ownerVerified` fields are populated by
+        `distanceKm`, `ownerName`, and `ownerVerified` fields are populated by
         the public list endpoint (`GET /shops`) and the embedded shop on a
         public shop-product detail (`GET /shop-products/{id}`); other usages
         may leave them unset.
@@ -3548,10 +3548,16 @@ components:
         productCount:
           type: integer
           description: Number of `active` products currently listed in the shop.
-        distance:
+        distanceKm:
           type: number
           nullable: true
-          description: Distance in km from the supplied lat/lng, when provided.
+          description: |
+            Approximate distance in kilometres from the supplied `lat`/`lng`
+            to the shop's city centroid. Populated by `GET /shops` whenever
+            both `lat` and `lng` query parameters are present (regardless of
+            `sort` mode), so cards can display the distance even on
+            non-distance sorts. `null` when the shop has no city or the
+            city is not in the lookup table.
         ownerName:
           type: string
           nullable: true
