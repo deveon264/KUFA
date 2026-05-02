@@ -83,9 +83,6 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
             </Text>
           </LinearGradient>
         )}
-        {/* Bottom scrim — softens busy banner art behind the logo + card edge
-            so the logo's white ring always reads as a distinct shape and the
-            name area below has consistent contrast regardless of imagery. */}
         <LinearGradient
           colors={["rgba(0,0,0,0)", isDark ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.28)"]}
           start={{ x: 0, y: 0 }}
@@ -176,7 +173,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     banner: {
       width: "100%",
-      height: 104,
+      height: 96,
       backgroundColor: c.borderLight,
       position: "relative",
     },
