@@ -16,13 +16,13 @@ import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as ImagePicker from "expo-image-picker";
 import { useUploadShopImage } from "@workspace/api-client-react";
 
 import type { ColorPalette } from "@/constants/colors";
 import { useColors } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
 import { resolveImageUri } from "@/lib/imageUrl";
+import { pickShopBrandingAsset } from "@/lib/pickShopBrandingAsset";
 
 const STEPS = ["Basics", "Branding", "Location", "Review"] as const;
 
@@ -123,18 +123,12 @@ export default function ShopApplyScreen() {
 
   const pickImage = async (kind: ImageKind) => {
     if (uploadingKind !== null) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: false,
-      // Logos are square, banners are 3:1 (wide). We let the picker enforce
-      // the aspect so what the seller sees in the cropper matches what buyers
-      // see on the storefront banner strip.
-      allowsEditing: true,
-      aspect: kind === "logo" ? [1, 1] : [3, 1],
-      quality: 0.85,
-    });
-    if (result.canceled || result.assets.length === 0) return;
-    const asset = result.assets[0];
+    // The seller chooses Camera or Library inside `pickShopBrandingAsset`,
+    // which handles permission requests and aspect-ratio cropping. A
+    // `null` return means cancellation at any step — no asset to upload,
+    // no error to surface.
+    const asset = await pickShopBrandingAsset(kind);
+    if (!asset) return;
 
     setUploadingKind(kind);
     try {
