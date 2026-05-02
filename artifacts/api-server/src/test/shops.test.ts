@@ -278,13 +278,16 @@ describe("PATCH /api/shops/me — resubmission loop", () => {
     expect(edit.body.logoUrl).toBe("https://example.com/new-logo.png");
   });
 
-  it("returns 403 when trying to edit an approved shop", async () => {
+  it("returns 403 when an approved shop tries to edit a non-bio field", async () => {
+    // Task #250 relaxed the approved-shop gate for `bio`; everything else
+    // (here: name) still has to go through its own dedicated flow and
+    // continues to 403 from this endpoint.
     const user = await createUser("Alice");
     await seedApprovedShop(user.id);
     const res = await request(app)
       .patch("/api/shops/me")
       .set("Authorization", `Bearer ${user.token}`)
-      .send({ bio: "new bio" });
+      .send({ name: "Renamed Shop" });
     expect(res.status).toBe(403);
   });
 });
@@ -713,5 +716,94 @@ describe("Admin subscription override (Phase 5)", () => {
     expect(after.body.shops.map((s: { id: number }) => s.id)).not.toContain(
       shopId,
     );
+  });
+});
+
+// Task #250 — owners need to keep their public bio fresh after approval
+// without re-applying. The PATCH endpoint stays locked for everything
+// else (name / logo / banner / vendor / TIN), and stays fully locked for
+// suspended shops.
+describe("PATCH /api/shops/me — bio editing for approved shops", () => {
+  it("allows an approved owner to PATCH bio-only and persists it", async () => {
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "Now serving fresh kapana every Friday." });
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(shopId);
+    expect(res.body.bio).toBe("Now serving fresh kapana every Friday.");
+    expect(res.body.status).toBe("approved");
+
+    const verify = await request(app)
+      .get("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(verify.body.shop.bio).toBe(
+      "Now serving fresh kapana every Friday.",
+    );
+  });
+
+  it("normalises an empty-string bio to null on an approved shop", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "   " });
+    expect(res.status).toBe(200);
+    expect(res.body.bio).toBeNull();
+  });
+
+  it("returns 403 when an approved owner mixes bio with another field", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "new", name: "Renamed Shop" });
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 403 for a suspended shop even on bio-only", async () => {
+    const { db } = await import("@workspace/db");
+    const { shopsTable } = await import("@workspace/db/schema");
+    const { eq } = await import("drizzle-orm");
+
+    const owner = await createUser("Owner");
+    const shopId = await seedApprovedShop(owner.id);
+    await db
+      .update(shopsTable)
+      .set({ status: "suspended" })
+      .where(eq(shopsTable.id, shopId));
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "trying anyway" });
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 401 when no auth header is provided", async () => {
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .send({ bio: "anonymous edit" });
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects a bio over 1000 characters with 400", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+
+    const tooLong = "a".repeat(1001);
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: tooLong });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/bio/);
   });
 });

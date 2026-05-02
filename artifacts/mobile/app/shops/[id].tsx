@@ -20,12 +20,15 @@ import type { ColorPalette } from "@/constants/colors";
 import { useAuth } from "@/context/AuthContext";
 import { useResponsiveColumns } from "@/hooks/useResponsiveColumns";
 import {
+  getGetShopByIdQueryKey,
   useGetShopById,
   useGetShopProducts,
   type ShopProduct,
 } from "@workspace/api-client-react";
 import { resolveImageUri } from "@/lib/imageUrl";
 import { PromotedProductCard } from "@/components/PromotedProductCard";
+import { ShopBioEditor } from "@/components/ShopBioEditor";
+import { useQueryClient } from "@tanstack/react-query";
 
 // Public storefront for a single approved shop. Owner sees a "Manage shop"
 // CTA; shoppers contact the shop via per-product Call/WhatsApp on the
@@ -40,6 +43,8 @@ export default function ShopDetailScreen() {
   const { user } = useAuth();
   const params = useLocalSearchParams<{ id: string }>();
   const shopId = Number(params.id ?? 0);
+  const queryClient = useQueryClient();
+  const [bioEditorOpen, setBioEditorOpen] = useState(false);
 
   const {
     data: shop,
@@ -245,9 +250,33 @@ export default function ShopDetailScreen() {
         ) : null}
 
         {shop.bio ? (
-          <View style={styles.bioBlock}>
-            <Text style={styles.bioText}>{shop.bio}</Text>
-          </View>
+          isOwner ? (
+            <Pressable
+              style={styles.bioBlock}
+              onPress={() => setBioEditorOpen(true)}
+              accessibilityLabel="Edit shop bio"
+            >
+              <Text style={styles.bioText}>{shop.bio}</Text>
+              <View style={styles.bioEditBadge}>
+                <Feather name="edit-2" size={12} color={colors.textMuted} />
+              </View>
+            </Pressable>
+          ) : (
+            <View style={styles.bioBlock}>
+              <Text style={styles.bioText}>{shop.bio}</Text>
+            </View>
+          )
+        ) : isOwner ? (
+          <Pressable
+            style={[styles.bioBlock, styles.bioBlockEmpty]}
+            onPress={() => setBioEditorOpen(true)}
+            accessibilityLabel="Add shop bio"
+          >
+            <Feather name="edit-2" size={14} color={colors.textMuted} />
+            <Text style={styles.bioEmptyText}>
+              Add a bio so buyers know what your shop sells.
+            </Text>
+          </Pressable>
         ) : null}
 
         <Text style={styles.sectionTitle}>Products</Text>
@@ -323,6 +352,22 @@ export default function ShopDetailScreen() {
           ) : null
         }
       />
+
+      {isOwner ? (
+        <ShopBioEditor
+          visible={bioEditorOpen}
+          initialBio={shop.bio ?? null}
+          onClose={() => setBioEditorOpen(false)}
+          onSaved={(newBio) => {
+            queryClient.setQueryData(
+              getGetShopByIdQueryKey(shopId),
+              (prev: any) => (prev ? { ...prev, bio: newBio } : prev),
+            );
+            void refetchShop();
+            setBioEditorOpen(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -530,12 +575,34 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       padding: 12,
       borderWidth: 1,
       borderColor: c.borderLight,
+      paddingRight: 32,
+    },
+    bioBlockEmpty: {
+      backgroundColor: "transparent",
+      borderStyle: "dashed",
+      borderColor: c.border,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingRight: 12,
     },
     bioText: {
       color: c.text,
       fontSize: 13,
       fontFamily: "Inter_400Regular",
       lineHeight: 19,
+    },
+    bioEditBadge: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      padding: 4,
+    },
+    bioEmptyText: {
+      flex: 1,
+      color: c.textMuted,
+      fontSize: 13,
+      fontFamily: "Inter_500Medium",
     },
     sectionTitle: {
       fontSize: 18,
