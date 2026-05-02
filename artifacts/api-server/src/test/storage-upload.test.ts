@@ -374,6 +374,38 @@ describe("POST /api/shops/upload-image", () => {
     expect(res.status).toBe(200);
     expect(res.body.url).toMatch(URL_RE);
   });
+
+  it("rejects an oversized upload with HTTP 413 before writing to storage", async () => {
+    // multer is configured with a 25MB cap on this route. We send 26MB so
+    // multer's `LIMIT_FILE_SIZE` triggers; the route's wrapper middleware
+    // must translate that into a deterministic 413 with a human-readable
+    // message instead of letting it bubble up as a generic 500. The bytes
+    // start with a real PNG signature so a future "sniff first" change
+    // would still hit the size guard before reading the magic bytes.
+    const user = await createUser("Oversize");
+
+    const oversize = Buffer.alloc(26 * 1024 * 1024, 0x00);
+    // Real PNG signature so the rejection is unambiguously about size,
+    // not about MIME sniffing.
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(
+      oversize,
+      0,
+    );
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", oversize, {
+        filename: "huge.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatch(/too large/i);
+    // Critical: nothing got persisted. If multer ever switches to disk
+    // storage or the wrapper forgets to short-circuit, this would flip.
+    expect(fakeStorage.files.size).toBe(0);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -535,6 +567,54 @@ describe("EXIF / GPS metadata is stripped from uploads", () => {
     expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
       false,
     );
+  });
+
+  it("removes EXIF + GPS bytes from a shop branding upload (logo / banner)", async () => {
+    // Mirrors the listing-image case: a seller's phone often embeds GPS
+    // coordinates in the EXIF segment. The shop upload route must scrub
+    // that before bytes reach Object Storage so the seller's home address
+    // never ships to the public storefront.
+    const user = await createUser("ExifShop");
+
+    const jpegWithGps = buildJpegWithGpsExif();
+    expect(jpegWithGps.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(true);
+    expect(
+      jpegWithGps.includes(Buffer.from([0x25, 0x88, 0x04, 0x00])),
+    ).toBe(true);
+    expect(jpegWithGps.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      true,
+    );
+
+    const res = await request(app)
+      .post("/api/shops/upload-image")
+      .set("Authorization", `Bearer ${user.token}`)
+      .attach("image", jpegWithGps, {
+        filename: "banner.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(res.status).toBe(200);
+    expect(fakeStorage.files.size).toBe(1);
+
+    const [stored] = Array.from(fakeStorage.files.values());
+    expect(stored.contentType).toBe("image/jpeg");
+    // Still a JPEG (SOI…EOI), just without the APP1 segment.
+    expect(stored.buffer[0]).toBe(0xff);
+    expect(stored.buffer[1]).toBe(0xd8);
+    expect(stored.buffer[stored.buffer.length - 2]).toBe(0xff);
+    expect(stored.buffer[stored.buffer.length - 1]).toBe(0xd9);
+    // No EXIF header, no GPS IFD pointer, no GPS payload bytes,
+    // no surviving APP1 marker.
+    expect(stored.buffer.includes(Buffer.from("Exif\0\0", "ascii"))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0x25, 0x88, 0x04, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xfb, 0x07, 0x00, 0x00]))).toBe(
+      false,
+    );
+    expect(stored.buffer.includes(Buffer.from([0xff, 0xe1]))).toBe(false);
   });
 });
 

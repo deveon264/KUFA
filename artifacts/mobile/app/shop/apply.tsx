@@ -126,11 +126,11 @@ export default function ShopApplyScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsMultipleSelection: false,
-      // Logos are square, banners are wide. We let the picker enforce the
-      // aspect so what the seller sees in the cropper matches what buyers
-      // see on the storefront.
+      // Logos are square, banners are 3:1 (wide). We let the picker enforce
+      // the aspect so what the seller sees in the cropper matches what buyers
+      // see on the storefront banner strip.
       allowsEditing: true,
-      aspect: kind === "logo" ? [1, 1] : [16, 9],
+      aspect: kind === "logo" ? [1, 1] : [3, 1],
       quality: 0.85,
     });
     if (result.canceled || result.assets.length === 0) return;
@@ -476,7 +476,7 @@ function ImagePickerTile({
   const tileStyle =
     aspect === "square"
       ? { width: 160, height: 160 }
-      : { width: "100%" as const, aspectRatio: 16 / 9 };
+      : { width: "100%" as const, aspectRatio: 3 };
   const display = resolveImageUri(value);
   const hasImage = !!display;
 
@@ -623,7 +623,7 @@ function ReviewImageRow({
   const tileStyle =
     aspect === "square"
       ? { width: 64, height: 64 }
-      : { width: 120, aspectRatio: 16 / 9 };
+      : { width: 120, aspectRatio: 3 };
   return (
     <View style={{ flexDirection: "row", paddingVertical: 6, gap: 12, alignItems: "center" }}>
       <Text style={{ color: colors.textMuted, width: 70, fontFamily: "Inter_400Regular", fontSize: 13 }}>

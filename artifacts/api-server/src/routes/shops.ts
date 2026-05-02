@@ -47,10 +47,46 @@ function buildPublicObjectPath(objectId: string): string {
   return `/api/storage/objects/uploads/${objectId}`;
 }
 
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+
 const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: MAX_IMAGE_BYTES },
 });
+
+/**
+ * Wraps `imageUpload.single("image")` so that multer's
+ * `LIMIT_FILE_SIZE` error becomes a deterministic `413 Payload Too Large`
+ * with a human-readable message. Without this, multer's error would bubble
+ * up to Express's default error handler and surface as an opaque 500 — the
+ * mobile client would have no way to tell "you picked a huge photo" apart
+ * from a real server crash.
+ */
+function uploadShopImageMiddleware(
+  req: AuthRequest,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) {
+  imageUpload.single("image")(req, res, (err: unknown) => {
+    if (err && err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({
+          error: `Image too large. Maximum size is ${Math.round(
+            MAX_IMAGE_BYTES / (1024 * 1024),
+          )}MB.`,
+        });
+        return;
+      }
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    if (err) {
+      next(err as Error);
+      return;
+    }
+    next();
+  });
+}
 
 const NAME_MIN = 2;
 const NAME_MAX = 80;
@@ -317,7 +353,7 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
 router.post(
   "/shops/upload-image",
   authMiddleware,
-  imageUpload.single("image"),
+  uploadShopImageMiddleware,
   async (req: AuthRequest, res) => {
     try {
       if (!req.file?.buffer) {
