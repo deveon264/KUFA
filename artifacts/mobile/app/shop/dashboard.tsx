@@ -46,6 +46,13 @@ export default function ShopDashboardScreen() {
   }, [shopIdParam]);
   React.useEffect(() => {
     setTargetShopId(targetShopId);
+    // Clear the global pin when leaving the Manage flow so other entry
+    // points (Profile tab "Switch to Shop", auth-state refresh, etc.)
+    // fall back to the historical "latest owned shop" default. The
+    // seq-guard inside ShopContext.refresh() prevents the brief
+    // unscoped refresh during a Manage→Manage hop from clobbering the
+    // next scoped one.
+    return () => setTargetShopId(null);
   }, [targetShopId, setTargetShopId]);
 
   // We pull the first page only; per-status counts come from separate

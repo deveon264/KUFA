@@ -107,6 +107,10 @@ export default function ShopApplyScreen() {
   }, [params.shopId]);
   React.useEffect(() => {
     setTargetShopId(targetShopIdParam);
+    // Clear the pin on unmount so leaving the Manage flow restores the
+    // default "latest owned shop" behaviour everywhere else. See
+    // dashboard.tsx for the full rationale.
+    return () => setTargetShopId(null);
   }, [targetShopIdParam, setTargetShopId]);
   // Task #256 — admins can own multiple shops. When the profile screen
   // routes here with ?fresh=1 we ignore the existing shop entirely and

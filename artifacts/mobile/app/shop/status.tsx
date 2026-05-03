@@ -43,6 +43,11 @@ export default function ShopStatusScreen() {
   }, [shopIdParam]);
   React.useEffect(() => {
     setTargetShopId(targetShopId);
+    // Clear on unmount — see dashboard.tsx for the rationale. Without
+    // this, navigating from the Manage flow back to the Profile tab
+    // would leave ShopContext pinned to the managed shop, mis-routing
+    // the "Switch to Shop" CTA to the wrong storefront.
+    return () => setTargetShopId(null);
   }, [targetShopId, setTargetShopId]);
 
   const onRefresh = useCallback(async () => {
