@@ -15,7 +15,12 @@ import { Feather } from "@expo/vector-icons";
 
 import { useColors } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
-import { useUpdateMyShop } from "@workspace/api-client-react";
+import {
+  ApiError,
+  useUpdateMyShop,
+  type ErrorResponse,
+  type Shop,
+} from "@workspace/api-client-react";
 
 export const SHOP_BIO_MAX = 1000;
 
@@ -24,6 +29,20 @@ interface ShopBioEditorProps {
   initialBio: string | null | undefined;
   onClose: () => void;
   onSaved: (newBio: string | null) => void;
+}
+
+function extractServerMessage(err: unknown): {
+  status?: number;
+  message?: string;
+} {
+  if (err instanceof ApiError) {
+    const data = err.data as ErrorResponse | null;
+    return {
+      status: err.status,
+      message: typeof data?.error === "string" ? data.error : undefined,
+    };
+  }
+  return {};
 }
 
 export function ShopBioEditor({
@@ -44,19 +63,18 @@ export function ShopBioEditor({
 
   const handleSave = async () => {
     const trimmed = value.trim();
-    const nextBio = trimmed.length === 0 ? null : trimmed;
+    const nextBio: string | null = trimmed.length === 0 ? null : trimmed;
     try {
-      const updated = await updateMutation.mutateAsync({
-        data: { bio: nextBio } as any,
+      const updated: Shop = await updateMutation.mutateAsync({
+        data: { bio: nextBio },
       });
-      onSaved((updated as any)?.bio ?? nextBio);
-    } catch (e: any) {
-      const status = e?.status ?? e?.response?.status;
-      const serverMessage = e?.data?.error || e?.response?.data?.error;
+      onSaved(updated.bio ?? nextBio);
+    } catch (err) {
+      const { status, message: serverMessage } = extractServerMessage(err);
       let message: string;
       if (status === 403) {
         message = "Bio can't be edited right now.";
-      } else if (serverMessage && typeof serverMessage === "string") {
+      } else if (serverMessage) {
         message = serverMessage;
       } else {
         message = "Couldn't save bio, try again.";

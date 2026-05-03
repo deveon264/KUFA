@@ -637,13 +637,12 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
     if (existing.shop.status === "approved") {
-      // Task #250 — approved shops are otherwise locked from this Phase 2
-      // endpoint, but owners need a way to keep their public bio fresh
-      // without re-applying. Allow a `bio`-only PATCH through; any other
-      // mutated field falls back to the legacy 403 so name/logo/banner/
-      // vendor / TIN edits still go through their dedicated flows.
+      // Approved shops can edit `bio` only; everything else still has to
+      // go through its dedicated flow. `updatedAt` is permitted because
+      // the server stamps it on every PATCH.
+      const allowed = new Set(["bio", "updatedAt"]);
       const submittedKeys = Object.keys(req.body ?? {});
-      const disallowed = submittedKeys.filter((k) => k !== "bio");
+      const disallowed = submittedKeys.filter((k) => !allowed.has(k));
       if (disallowed.length > 0) {
         res
           .status(403)
@@ -654,9 +653,7 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
       existing.shop.status !== "pending" &&
       existing.shop.status !== "rejected"
     ) {
-      // Suspended shops can't be edited at all (covers the bio path too —
-      // a suspended owner must not be able to refresh public copy until
-      // the suspension is lifted).
+      // Suspended shops are fully locked, including the bio path.
       res
         .status(403)
         .json({ error: "Shop is not in an editable state" });

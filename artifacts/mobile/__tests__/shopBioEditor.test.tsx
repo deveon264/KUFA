@@ -2,21 +2,26 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 
-vi.mock("@workspace/api-client-react", () => {
-  const mutateAsync = vi.fn(async ({ data }: { data: { bio: string | null } }) => ({
+const mutateAsyncMock = vi.fn(
+  async ({ data }: { data: { bio: string | null } }) => ({
     id: 1,
     bio: data.bio,
-  }));
-  return {
-    useUpdateMyShop: () => ({ mutateAsync, isPending: false }),
-    __mutateAsync: mutateAsync,
-  };
-});
+  }),
+);
+
+vi.mock("@workspace/api-client-react", () => ({
+  ApiError: class ApiError extends Error {
+    status = 0;
+    data: unknown = null;
+  },
+  useUpdateMyShop: () => ({ mutateAsync: mutateAsyncMock, isPending: false }),
+}));
 
 import { ShopBioEditor, SHOP_BIO_MAX } from "@/components/ShopBioEditor";
-import * as apiMock from "@workspace/api-client-react";
 
-function renderEditor(props: Partial<React.ComponentProps<typeof ShopBioEditor>> = {}) {
+function renderEditor(
+  props: Partial<React.ComponentProps<typeof ShopBioEditor>> = {},
+) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
   const utils = render(
@@ -51,32 +56,30 @@ describe("ShopBioEditor", () => {
   });
 
   it("calls the update mutation with trimmed text and reports the new bio", async () => {
-    const mutateAsync = (apiMock as any).__mutateAsync as ReturnType<typeof vi.fn>;
-    mutateAsync.mockClear();
-
+    mutateAsyncMock.mockClear();
     const { getByLabelText } = renderEditor({ initialBio: "" });
     const input = getByLabelText("Shop bio") as HTMLTextAreaElement;
-    fireEvent.change(input, { target: { value: "  Fresh kapana every Friday  " } });
+    fireEvent.change(input, {
+      target: { value: "  Fresh kapana every Friday  " },
+    });
     fireEvent.click(getByLabelText("Save shop bio"));
 
     await waitFor(() => {
-      expect(mutateAsync).toHaveBeenCalledWith({
+      expect(mutateAsyncMock).toHaveBeenCalledWith({
         data: { bio: "Fresh kapana every Friday" },
       });
     });
   });
 
   it("sends null when saving an empty bio", async () => {
-    const mutateAsync = (apiMock as any).__mutateAsync as ReturnType<typeof vi.fn>;
-    mutateAsync.mockClear();
-
+    mutateAsyncMock.mockClear();
     const { getByLabelText } = renderEditor({ initialBio: "old bio" });
     const input = getByLabelText("Shop bio") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "   " } });
     fireEvent.click(getByLabelText("Save shop bio"));
 
     await waitFor(() => {
-      expect(mutateAsync).toHaveBeenCalledWith({ data: { bio: null } });
+      expect(mutateAsyncMock).toHaveBeenCalledWith({ data: { bio: null } });
     });
   });
 });

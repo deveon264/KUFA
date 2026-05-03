@@ -23,6 +23,7 @@ import {
   getGetShopByIdQueryKey,
   useGetShopById,
   useGetShopProducts,
+  type Shop,
   type ShopProduct,
 } from "@workspace/api-client-react";
 import { resolveImageUri } from "@/lib/imageUrl";
@@ -359,9 +360,9 @@ export default function ShopDetailScreen() {
           initialBio={shop.bio ?? null}
           onClose={() => setBioEditorOpen(false)}
           onSaved={(newBio) => {
-            queryClient.setQueryData(
+            queryClient.setQueryData<Shop | undefined>(
               getGetShopByIdQueryKey(shopId),
-              (prev: any) => (prev ? { ...prev, bio: newBio } : prev),
+              (prev) => (prev ? { ...prev, bio: newBio } : prev),
             );
             void refetchShop();
             setBioEditorOpen(false);

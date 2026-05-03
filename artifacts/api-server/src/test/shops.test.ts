@@ -279,9 +279,7 @@ describe("PATCH /api/shops/me — resubmission loop", () => {
   });
 
   it("returns 403 when an approved shop tries to edit a non-bio field", async () => {
-    // Task #250 relaxed the approved-shop gate for `bio`; everything else
-    // (here: name) still has to go through its own dedicated flow and
-    // continues to 403 from this endpoint.
+    // Approved shops can only PATCH bio; non-bio mutations still 403.
     const user = await createUser("Alice");
     await seedApprovedShop(user.id);
     const res = await request(app)
@@ -719,10 +717,6 @@ describe("Admin subscription override (Phase 5)", () => {
   });
 });
 
-// Task #250 — owners need to keep their public bio fresh after approval
-// without re-applying. The PATCH endpoint stays locked for everything
-// else (name / logo / banner / vendor / TIN), and stays fully locked for
-// suspended shops.
 describe("PATCH /api/shops/me — bio editing for approved shops", () => {
   it("allows an approved owner to PATCH bio-only and persists it", async () => {
     const owner = await createUser("Owner");
@@ -755,6 +749,18 @@ describe("PATCH /api/shops/me — bio editing for approved shops", () => {
       .send({ bio: "   " });
     expect(res.status).toBe(200);
     expect(res.body.bio).toBeNull();
+  });
+
+  it("accepts an approved owner sending bio alongside an updatedAt no-op", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "fresh", updatedAt: new Date().toISOString() });
+    expect(res.status).toBe(200);
+    expect(res.body.bio).toBe("fresh");
   });
 
   it("returns 403 when an approved owner mixes bio with another field", async () => {
