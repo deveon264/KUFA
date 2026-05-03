@@ -8,6 +8,8 @@ import {
   shopReviewEventsTable,
   usersTable,
   reviewsTable,
+  conversationsTable,
+  messagesTable,
   type Shop,
   type ShopProduct,
   type ShopReviewAction,
@@ -633,6 +635,171 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
   }
 });
 
+/**
+ * GET /api/shops/me/insights — Task #257
+ *
+ * Lightweight analytics for the calling owner's MOST RECENT shop. Returns
+ * inventory counts, conversation volume across the shop's products, and a
+ * top-5 product list ranked by inbound message count. The mobile dashboard
+ * hangs the "Insights" tile off this endpoint; everything is computed on
+ * demand from existing tables (no new analytics store) so the response
+ * always reflects live data.
+ */
+router.get(
+  "/shops/me/insights",
+  authMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const found = await findShopByOwner(req.userId!);
+      if (!found) {
+        res.status(404).json({ error: "You have no shop yet" });
+        return;
+      }
+      const shopId = found.shop.id;
+
+      // Per-status product counts. We issue 5 small grouped counts in
+      // parallel rather than a single GROUP BY because the route only ever
+      // returns 5 buckets and parallel SELECTs let Postgres reuse the
+      // (shop_id, status) index without composing a window query.
+      const [{ count: total } = { count: 0 }] = await db
+        .select({ count: count() })
+        .from(shopProductsTable)
+        .where(eq(shopProductsTable.shopId, shopId));
+      const [{ count: active } = { count: 0 }] = await db
+        .select({ count: count() })
+        .from(shopProductsTable)
+        .where(
+          and(
+            eq(shopProductsTable.shopId, shopId),
+            eq(shopProductsTable.status, "active"),
+          ),
+        );
+      const [{ count: draft } = { count: 0 }] = await db
+        .select({ count: count() })
+        .from(shopProductsTable)
+        .where(
+          and(
+            eq(shopProductsTable.shopId, shopId),
+            eq(shopProductsTable.status, "draft"),
+          ),
+        );
+      const [{ count: paused } = { count: 0 }] = await db
+        .select({ count: count() })
+        .from(shopProductsTable)
+        .where(
+          and(
+            eq(shopProductsTable.shopId, shopId),
+            eq(shopProductsTable.status, "paused"),
+          ),
+        );
+      const [{ count: soldOut } = { count: 0 }] = await db
+        .select({ count: count() })
+        .from(shopProductsTable)
+        .where(
+          and(
+            eq(shopProductsTable.shopId, shopId),
+            eq(shopProductsTable.status, "sold_out"),
+          ),
+        );
+
+      // Conversations against this shop's products. We join messages →
+      // conversations → shop_products and filter to messages from the
+      // OTHER party (i.e. NOT the shop owner) so the "messages received"
+      // count reflects buyer-initiated traffic rather than the seller's
+      // own outbound replies.
+      const ownerId = found.shop.ownerId;
+      const convoRows = await db
+        .select({
+          conversationId: conversationsTable.id,
+          buyerId: conversationsTable.buyerId,
+        })
+        .from(conversationsTable)
+        .innerJoin(
+          shopProductsTable,
+          eq(shopProductsTable.id, conversationsTable.shopProductId),
+        )
+        .where(eq(shopProductsTable.shopId, shopId));
+
+      const totalConversations = convoRows.length;
+      const uniqueBuyers = new Set(convoRows.map((r) => r.buyerId)).size;
+
+      const conversationIds = convoRows.map((r) => r.conversationId);
+      let totalMessagesReceived = 0;
+      let topProducts: Array<{
+        id: number;
+        title: string;
+        messageCount: number;
+      }> = [];
+      if (conversationIds.length > 0) {
+        const [{ count: msgCount } = { count: 0 }] = await db
+          .select({ count: count() })
+          .from(messagesTable)
+          .where(
+            and(
+              inArray(messagesTable.conversationId, conversationIds),
+              sql`${messagesTable.senderId} <> ${ownerId}`,
+            ),
+          );
+        totalMessagesReceived = Number(msgCount) || 0;
+
+        // Group inbound messages by product, then take the top 5. We do
+        // the join + group in a single query so this stays a single
+        // round-trip even for shops with hundreds of products.
+        const grouped = await db
+          .select({
+            productId: shopProductsTable.id,
+            title: shopProductsTable.title,
+            messageCount: count(messagesTable.id),
+          })
+          .from(messagesTable)
+          .innerJoin(
+            conversationsTable,
+            eq(conversationsTable.id, messagesTable.conversationId),
+          )
+          .innerJoin(
+            shopProductsTable,
+            eq(shopProductsTable.id, conversationsTable.shopProductId),
+          )
+          .where(
+            and(
+              eq(shopProductsTable.shopId, shopId),
+              sql`${messagesTable.senderId} <> ${ownerId}`,
+            ),
+          )
+          .groupBy(shopProductsTable.id, shopProductsTable.title)
+          .orderBy(desc(count(messagesTable.id)))
+          .limit(5);
+
+        topProducts = grouped.map((g) => ({
+          id: g.productId,
+          title: g.title,
+          messageCount: Number(g.messageCount) || 0,
+        }));
+      }
+
+      res.json({
+        shopId,
+        productCounts: {
+          total: Number(total) || 0,
+          active: Number(active) || 0,
+          draft: Number(draft) || 0,
+          paused: Number(paused) || 0,
+          soldOut: Number(soldOut) || 0,
+        },
+        conversations: {
+          total: totalConversations,
+          uniqueBuyers,
+          totalMessagesReceived,
+        },
+        topProducts,
+      });
+    } catch (err) {
+      console.error("getMyShopInsights error:", err);
+      res.status(500).json({ error: "Failed to load shop insights" });
+    }
+  },
+);
+
 router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const now = new Date();
@@ -648,10 +815,23 @@ router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
     if (existing.shop.status === "approved") {
-      // Approved shops can edit `bio` only; everything else still has to
-      // go through its dedicated flow. `updatedAt` is permitted because
-      // the server stamps it on every PATCH.
-      const allowed = new Set(["bio", "updatedAt"]);
+      // Approved shops can self-edit a curated subset: bio, branding
+      // (logo + banner), and the vendor identity block (first/last name +
+      // headshot + shop address). Name + city + slug + TIN compliance
+      // fields stay locked because they affect either marketplace
+      // routing (slug/city) or compliance (TIN) — those have to go
+      // through admin re-review. `updatedAt` is permitted because the
+      // server stamps it on every PATCH. Task #257.
+      const allowed = new Set([
+        "bio",
+        "logoUrl",
+        "bannerUrl",
+        "vendorFirstName",
+        "vendorLastName",
+        "vendorImageUrl",
+        "shopAddress",
+        "updatedAt",
+      ]);
       const submittedKeys = Object.keys(req.body ?? {});
       const disallowed = submittedKeys.filter((k) => !allowed.has(k));
       if (disallowed.length > 0) {

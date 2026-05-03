@@ -1056,6 +1056,59 @@ export interface ApplyForShopRequest {
   agreedToTerms: boolean;
 }
 
+export type MyShopInsightsProductCounts = {
+  total: number;
+  active: number;
+  draft: number;
+  paused: number;
+  soldOut: number;
+};
+
+/**
+ * Buyer-initiated conversation stats across all products in
+the shop. `totalMessagesReceived` only counts messages from
+non-owner senders so the seller's outbound replies don't
+inflate the number.
+
+ */
+export type MyShopInsightsConversations = {
+  /** Total conversations against any product in this shop. */
+  total: number;
+  /** Distinct buyer users across those conversations. */
+  uniqueBuyers: number;
+  /** Inbound (non-owner) messages across those conversations. */
+  totalMessagesReceived: number;
+};
+
+export type MyShopInsightsTopProductsItem = {
+  id: number;
+  title: string;
+  messageCount: number;
+};
+
+/**
+ * Live analytics for the calling owner's shop. Computed on demand
+from existing tables (no analytics store) so values always
+reflect the current state of the marketplace.
+
+ */
+export interface MyShopInsights {
+  /** ID of the shop these insights belong to. */
+  shopId: number;
+  productCounts: MyShopInsightsProductCounts;
+  /** Buyer-initiated conversation stats across all products in
+the shop. `totalMessagesReceived` only counts messages from
+non-owner senders so the seller's outbound replies don't
+inflate the number.
+ */
+  conversations: MyShopInsightsConversations;
+  /** Up to 5 products ranked by the number of inbound messages
+received, descending. Empty when no buyer has ever messaged
+the shop.
+ */
+  topProducts: MyShopInsightsTopProductsItem[];
+}
+
 /**
  * Fields the owner can edit while the shop is still `pending` or
 `rejected`. All fields are optional so the client can PATCH a

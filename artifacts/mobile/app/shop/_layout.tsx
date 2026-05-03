@@ -20,6 +20,9 @@ export default function ShopStackLayout() {
       <Stack.Screen name="manage-products" />
       <Stack.Screen name="add-shop-product" />
       <Stack.Screen name="edit-shop-product" />
+      <Stack.Screen name="edit" />
+      <Stack.Screen name="insights" />
+      <Stack.Screen name="settings" />
     </Stack>
   );
 }

@@ -1518,11 +1518,19 @@ paths:
     patch:
       operationId: updateMyShop
       tags: [shops]
-      summary: Edit the current user's shop application
+      summary: Edit the current user's shop
       description: |
-        Allowed only while the shop's `status` is `pending` or `rejected`.
-        When the shop was previously `rejected`, a successful edit flips the
-        status back to `pending` so an admin can review the resubmission.
+        Field-level allow-list depends on the shop's `status`:
+
+        * `pending` / `rejected` — every field on `UpdateMyShopRequest` is
+          editable. A successful edit on a `rejected` shop flips it back to
+          `pending` so an admin can review the resubmission.
+        * `approved` — owners can self-edit `bio`, `logoUrl`, `bannerUrl`,
+          `vendorFirstName`, `vendorLastName`, `vendorImageUrl`, and
+          `shopAddress`. Sending any other field returns `403`. The shop
+          name + city + TIN compliance fields require admin re-review,
+          so they are deliberately locked outside the apply flow.
+        * `suspended` — every field is locked; returns `403`.
       security:
         - bearerAuth: []
       requestBody:
@@ -1546,6 +1554,40 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Shop is not in an editable state (already approved or suspended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Caller has no shop yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shops/me/insights:
+    get:
+      operationId: getMyShopInsights
+      tags: [shops]
+      summary: Get analytics for the current user's shop
+      description: |
+        Lightweight on-demand analytics for the calling owner's most recent
+        shop. Returns inventory counts (per status), total
+        buyer-initiated conversations across the shop's products, the
+        number of unique buyers who have messaged in, total inbound
+        messages, and the top 5 products ranked by inbound message
+        volume. Computed live from existing tables, no analytics store.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Insights payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyShopInsights"
+        "401":
+          description: Authentication required
           content:
             application/json:
               schema:
@@ -4195,6 +4237,71 @@ components:
         - tinExpiresAt
         - tinCertUrl
         - agreedToTerms
+
+    MyShopInsights:
+      type: object
+      description: |
+        Live analytics for the calling owner's shop. Computed on demand
+        from existing tables (no analytics store) so values always
+        reflect the current state of the marketplace.
+      required:
+        - shopId
+        - productCounts
+        - conversations
+        - topProducts
+      properties:
+        shopId:
+          type: integer
+          format: int64
+          description: ID of the shop these insights belong to.
+        productCounts:
+          type: object
+          required: [total, active, draft, paused, soldOut]
+          properties:
+            total:
+              type: integer
+            active:
+              type: integer
+            draft:
+              type: integer
+            paused:
+              type: integer
+            soldOut:
+              type: integer
+        conversations:
+          type: object
+          description: |
+            Buyer-initiated conversation stats across all products in
+            the shop. `totalMessagesReceived` only counts messages from
+            non-owner senders so the seller's outbound replies don't
+            inflate the number.
+          required: [total, uniqueBuyers, totalMessagesReceived]
+          properties:
+            total:
+              type: integer
+              description: Total conversations against any product in this shop.
+            uniqueBuyers:
+              type: integer
+              description: Distinct buyer users across those conversations.
+            totalMessagesReceived:
+              type: integer
+              description: Inbound (non-owner) messages across those conversations.
+        topProducts:
+          type: array
+          description: |
+            Up to 5 products ranked by the number of inbound messages
+            received, descending. Empty when no buyer has ever messaged
+            the shop.
+          items:
+            type: object
+            required: [id, title, messageCount]
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              messageCount:
+                type: integer
 
     UpdateMyShopRequest:
       type: object

@@ -359,25 +359,42 @@ export default function ShopDashboardScreen() {
           <ActionTile
             icon="bar-chart-2"
             label="Insights"
-            sub="Coming soon"
-            disabled
+            sub="Sales & messages"
+            onPress={() => router.push("/shop/insights")}
             colors={colors}
           />
           <ActionTile
             icon="edit-3"
             label="Edit shop"
-            sub="Coming soon"
-            disabled
+            sub="Bio, branding, vendor"
+            onPress={() => router.push("/shop/edit")}
             colors={colors}
           />
           <ActionTile
             icon="settings"
             label="Settings"
-            sub="Coming soon"
-            disabled
+            sub="Notifications & more"
+            onPress={() => router.push("/shop/settings")}
             colors={colors}
           />
         </View>
+
+        {shop.ownerIsAdmin ? (
+          <Pressable
+            onPress={() => router.push("/shop/apply?fresh=1")}
+            style={({ pressed }) => [
+              styles.adminPill,
+              pressed && { opacity: 0.7 },
+            ]}
+            accessibilityLabel="Apply for another shop (admin)"
+          >
+            <Feather name="plus-circle" size={16} color={colors.white} />
+            <Text style={styles.adminPillText}>
+              Admin: apply for another shop
+            </Text>
+            <Feather name="chevron-right" size={16} color={colors.white} />
+          </Pressable>
+        ) : null}
 
         <View style={styles.summaryCard}>
           <SummaryRow label="Bio" value={shop.bio || "—"} />
@@ -400,18 +417,22 @@ function ActionTile({
   icon,
   label,
   sub,
+  onPress,
   disabled,
   colors,
 }: {
   icon: keyof typeof Feather.glyphMap;
   label: string;
   sub: string;
+  onPress?: () => void;
   disabled?: boolean;
   colors: ColorPalette;
 }) {
   return (
-    <View
-      style={{
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || !onPress}
+      style={({ pressed }) => ({
         flexBasis: "48%",
         borderWidth: 1,
         borderColor: colors.border,
@@ -419,8 +440,8 @@ function ActionTile({
         padding: 14,
         backgroundColor: colors.surface,
         gap: 6,
-        opacity: disabled ? 0.55 : 1,
-      }}
+        opacity: disabled ? 0.55 : pressed ? 0.7 : 1,
+      })}
     >
       <Feather name={icon} size={20} color={colors.primary} />
       <Text
@@ -437,7 +458,7 @@ function ActionTile({
       >
         {sub}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -556,6 +577,21 @@ const createStyles = (c: ColorPalette) =>
       flexWrap: "wrap",
       gap: 12,
       justifyContent: "space-between",
+    },
+    adminPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: c.accent,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    adminPillText: {
+      flex: 1,
+      color: c.white,
+      fontFamily: "Inter_700Bold",
+      fontSize: 13,
     },
     summaryCard: {
       borderWidth: 1,

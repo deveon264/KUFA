@@ -846,3 +846,166 @@ describe("PATCH /api/shops/me — bio editing for approved shops", () => {
     expect(res.body.error).toMatch(/bio/);
   });
 });
+
+// ─── Task #257: expanded approved-state PATCH allow-list ───────────────────
+describe("PATCH /api/shops/me — expanded approved-state allow-list", () => {
+  it("allows logoUrl, bannerUrl, vendorImageUrl, vendor names, and shopAddress", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        logoUrl: "/api/storage/objects/logo.png",
+        bannerUrl: "/api/storage/objects/banner.png",
+        vendorImageUrl: "/api/storage/objects/vendor.png",
+        vendorFirstName: "Vendor",
+        vendorLastName: "Updated",
+        shopAddress: "42 New Street, Windhoek",
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.logoUrl).toBe("/api/storage/objects/logo.png");
+    expect(res.body.bannerUrl).toBe("/api/storage/objects/banner.png");
+    expect(res.body.vendorImageUrl).toBe("/api/storage/objects/vendor.png");
+    expect(res.body.vendorFirstName).toBe("Vendor");
+    expect(res.body.vendorLastName).toBe("Updated");
+    expect(res.body.shopAddress).toBe("42 New Street, Windhoek");
+  });
+
+  it("still rejects name on an approved shop with 403", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ name: "Renamed Shop" });
+    expect(res.status).toBe(403);
+  });
+
+  it("still rejects city on an approved shop with 403", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ city: "Swakopmund" });
+    expect(res.status).toBe(403);
+  });
+
+  it("still rejects tinNumber on an approved shop with 403", async () => {
+    const owner = await createUser("Owner");
+    await seedApprovedShop(owner.id);
+    const res = await request(app)
+      .patch("/api/shops/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ tinNumber: "TIN-99999" });
+    expect(res.status).toBe(403);
+  });
+});
+
+// ─── Task #257: GET /api/shops/me/insights ─────────────────────────────────
+describe("GET /api/shops/me/insights", () => {
+  it("returns 401 without auth", async () => {
+    const res = await request(app).get("/api/shops/me/insights");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 404 when caller has no shop", async () => {
+    const user = await createUser("NoShop");
+    const res = await request(app)
+      .get("/api/shops/me/insights")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(res.status).toBe(404);
+  });
+
+  it("returns counts, conversations, and top products with correct ranking", async () => {
+    const { createShopProduct, createUser: createUser2 } = await import(
+      "./helpers"
+    );
+    const { db } = await import("@workspace/db");
+    const {
+      shopProductsTable,
+      conversationsTable,
+      messagesTable,
+    } = await import("@workspace/db/schema");
+
+    const owner = await createUser2("Owner");
+    const { productId: productA, shopId } = await createShopProduct(owner.id, {
+      title: "Top Product",
+    });
+    const [productB] = await db
+      .insert(shopProductsTable)
+      .values({
+        shopId,
+        title: "Other Product",
+        description: "x",
+        price: 100,
+        categoryId: (
+          await db
+            .select()
+            .from((await import("@workspace/db/schema")).categoriesTable)
+            .limit(1)
+        )[0].id,
+        city: "Windhoek",
+        contactPhone: "0000000000",
+        status: "draft",
+      })
+      .returning();
+
+    // Two distinct buyers send 3 messages on productA, 1 on productB.
+    const buyer1 = await createUser2("Buyer1");
+    const buyer2 = await createUser2("Buyer2");
+
+    const [conv1] = await db
+      .insert(conversationsTable)
+      .values({
+        buyerId: buyer1.id,
+        sellerId: owner.id,
+        shopProductId: productA,
+      })
+      .returning();
+    const [conv2] = await db
+      .insert(conversationsTable)
+      .values({
+        buyerId: buyer2.id,
+        sellerId: owner.id,
+        shopProductId: productA,
+      })
+      .returning();
+    const [conv3] = await db
+      .insert(conversationsTable)
+      .values({
+        buyerId: buyer1.id,
+        sellerId: owner.id,
+        shopProductId: productB.id,
+      })
+      .returning();
+
+    await db.insert(messagesTable).values([
+      { conversationId: conv1.id, senderId: buyer1.id, text: "a1" },
+      { conversationId: conv1.id, senderId: buyer1.id, text: "a2" },
+      { conversationId: conv2.id, senderId: buyer2.id, text: "a3" },
+      // Owner reply — should NOT count toward totalMessagesReceived.
+      { conversationId: conv2.id, senderId: owner.id, text: "owner reply" },
+      { conversationId: conv3.id, senderId: buyer1.id, text: "b1" },
+    ]);
+
+    const res = await request(app)
+      .get("/api/shops/me/insights")
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.shopId).toBe(shopId);
+    expect(res.body.productCounts.total).toBe(2);
+    expect(res.body.productCounts.active).toBe(1);
+    expect(res.body.productCounts.draft).toBe(1);
+    expect(res.body.conversations.total).toBe(3);
+    expect(res.body.conversations.uniqueBuyers).toBe(2);
+    expect(res.body.conversations.totalMessagesReceived).toBe(4);
+    expect(res.body.topProducts).toHaveLength(2);
+    expect(res.body.topProducts[0].id).toBe(productA);
+    expect(res.body.topProducts[0].messageCount).toBe(3);
+    expect(res.body.topProducts[1].id).toBe(productB.id);
+    expect(res.body.topProducts[1].messageCount).toBe(1);
+  });
+});

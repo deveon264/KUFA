@@ -1416,11 +1416,19 @@ export const GetMyShopResponse = zod
   );
 
 /**
- * Allowed only while the shop's `status` is `pending` or `rejected`.
-When the shop was previously `rejected`, a successful edit flips the
-status back to `pending` so an admin can review the resubmission.
+ * Field-level allow-list depends on the shop's `status`:
 
- * @summary Edit the current user's shop application
+* `pending` / `rejected` — every field on `UpdateMyShopRequest` is
+  editable. A successful edit on a `rejected` shop flips it back to
+  `pending` so an admin can review the resubmission.
+* `approved` — owners can self-edit `bio`, `logoUrl`, `bannerUrl`,
+  `vendorFirstName`, `vendorLastName`, `vendorImageUrl`, and
+  `shopAddress`. Sending any other field returns `403`. The shop
+  name + city + TIN compliance fields require admin re-review,
+  so they are deliberately locked outside the apply flow.
+* `suspended` — every field is locked; returns `403`.
+
+ * @summary Edit the current user's shop
  */
 export const updateMyShopBodyNameMin = 2;
 export const updateMyShopBodyNameMax = 80;
@@ -1550,6 +1558,57 @@ export const UpdateMyShopResponse = zod.object({
   createdAt: zod.date(),
   updatedAt: zod.date(),
 });
+
+/**
+ * Lightweight on-demand analytics for the calling owner's most recent
+shop. Returns inventory counts (per status), total
+buyer-initiated conversations across the shop's products, the
+number of unique buyers who have messaged in, total inbound
+messages, and the top 5 products ranked by inbound message
+volume. Computed live from existing tables, no analytics store.
+
+ * @summary Get analytics for the current user's shop
+ */
+export const GetMyShopInsightsResponse = zod
+  .object({
+    shopId: zod.number().describe("ID of the shop these insights belong to."),
+    productCounts: zod.object({
+      total: zod.number(),
+      active: zod.number(),
+      draft: zod.number(),
+      paused: zod.number(),
+      soldOut: zod.number(),
+    }),
+    conversations: zod
+      .object({
+        total: zod
+          .number()
+          .describe("Total conversations against any product in this shop."),
+        uniqueBuyers: zod
+          .number()
+          .describe("Distinct buyer users across those conversations."),
+        totalMessagesReceived: zod
+          .number()
+          .describe("Inbound (non-owner) messages across those conversations."),
+      })
+      .describe(
+        "Buyer-initiated conversation stats across all products in\nthe shop. `totalMessagesReceived` only counts messages from\nnon-owner senders so the seller's outbound replies don't\ninflate the number.\n",
+      ),
+    topProducts: zod
+      .array(
+        zod.object({
+          id: zod.number(),
+          title: zod.string(),
+          messageCount: zod.number(),
+        }),
+      )
+      .describe(
+        "Up to 5 products ranked by the number of inbound messages\nreceived, descending. Empty when no buyer has ever messaged\nthe shop.\n",
+      ),
+  })
+  .describe(
+    "Live analytics for the calling owner's shop. Computed on demand\nfrom existing tables (no analytics store) so values always\nreflect the current state of the marketplace.\n",
+  );
 
 /**
  * Auth-only multipart upload for compliance documents attached to a

@@ -59,6 +59,7 @@ import type {
   MarkNotificationsUnreadRequest,
   Message,
   MessageResponse,
+  MyShopInsights,
   MyShopResponse,
   NotificationPermissionStatsResponse,
   NotificationPreferencesResponse,
@@ -6596,11 +6597,19 @@ export function useGetMyShop<
 }
 
 /**
- * Allowed only while the shop's `status` is `pending` or `rejected`.
-When the shop was previously `rejected`, a successful edit flips the
-status back to `pending` so an admin can review the resubmission.
+ * Field-level allow-list depends on the shop's `status`:
 
- * @summary Edit the current user's shop application
+* `pending` / `rejected` — every field on `UpdateMyShopRequest` is
+  editable. A successful edit on a `rejected` shop flips it back to
+  `pending` so an admin can review the resubmission.
+* `approved` — owners can self-edit `bio`, `logoUrl`, `bannerUrl`,
+  `vendorFirstName`, `vendorLastName`, `vendorImageUrl`, and
+  `shopAddress`. Sending any other field returns `403`. The shop
+  name + city + TIN compliance fields require admin re-review,
+  so they are deliberately locked outside the apply flow.
+* `suspended` — every field is locked; returns `403`.
+
+ * @summary Edit the current user's shop
  */
 export const getUpdateMyShopUrl = () => {
   return `/api/shops/me`;
@@ -6663,7 +6672,7 @@ export type UpdateMyShopMutationBody = BodyType<UpdateMyShopRequest>;
 export type UpdateMyShopMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Edit the current user's shop application
+ * @summary Edit the current user's shop
  */
 export const useUpdateMyShop = <
   TError = ErrorType<ErrorResponse>,
@@ -6687,6 +6696,168 @@ export const useUpdateMyShop = <
 > => {
   return useMutation(getUpdateMyShopMutationOptions(options), queryClient);
 };
+
+/**
+ * Lightweight on-demand analytics for the calling owner's most recent
+shop. Returns inventory counts (per status), total
+buyer-initiated conversations across the shop's products, the
+number of unique buyers who have messaged in, total inbound
+messages, and the top 5 products ranked by inbound message
+volume. Computed live from existing tables, no analytics store.
+
+ * @summary Get analytics for the current user's shop
+ */
+export const getGetMyShopInsightsUrl = () => {
+  return `/api/shops/me/insights`;
+};
+
+export const getMyShopInsights = async (
+  options?: RequestInit,
+): Promise<MyShopInsights> => {
+  return customFetch<MyShopInsights>(getGetMyShopInsightsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyShopInsightsQueryKey = () => {
+  return [`/api/shops/me/insights`] as const;
+};
+
+export const getGetMyShopInsightsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyShopInsights>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof getMyShopInsights>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyShopInsightsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMyShopInsights>>
+  > = ({ signal }) => getMyShopInsights({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyShopInsights>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyShopInsightsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyShopInsights>>
+>;
+export type GetMyShopInsightsQueryError = ErrorType<ErrorResponse>;
+
+export function useGetMyShopInsights<
+  TData = Awaited<ReturnType<typeof getMyShopInsights>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyShopInsights>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyShopInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getMyShopInsights>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyShopInsights<
+  TData = Awaited<ReturnType<typeof getMyShopInsights>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyShopInsights>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyShopInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getMyShopInsights>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyShopInsights<
+  TData = Awaited<ReturnType<typeof getMyShopInsights>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyShopInsights>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get analytics for the current user's shop
+ */
+
+export function useGetMyShopInsights<
+  TData = Awaited<ReturnType<typeof getMyShopInsights>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyShopInsights>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyShopInsightsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * Auth-only multipart upload for compliance documents attached to a
