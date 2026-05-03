@@ -406,6 +406,38 @@ export default function HomeScreen() {
         </View>
       )}
 
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
+        <CategoryGrid
+          categories={categories}
+          onSelect={handleCategorySelect}
+          selectedId={selectedCategory?.id}
+        />
+      </View>
+
+      {!selectedCategory && displayFeaturedShops.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Featured Shops</Text>
+            <Pressable onPress={() => router.push("/shops")}>
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            horizontal
+            data={displayFeaturedShops}
+            keyExtractor={(item: PublicShop) => item.id.toString()}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            renderItem={({ item }: { item: PublicShop }) => (
+              <View style={{ width: Math.min(width * 0.78, 320) }}>
+                <ShopCard shop={item} />
+              </View>
+            )}
+          />
+        </View>
+      )}
+
       {locationLoading && !userLocation && (
         <View style={[styles.locationPrompt, { backgroundColor: colors.card }]}>
           <ActivityIndicator size="small" color="#F49B4D" />
@@ -437,38 +469,6 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       )}
-
-      {!selectedCategory && displayFeaturedShops.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Featured Shops</Text>
-            <Pressable onPress={() => router.push("/shops")}>
-              <Text style={styles.seeAll}>See all</Text>
-            </Pressable>
-          </View>
-          <FlatList
-            horizontal
-            data={displayFeaturedShops}
-            keyExtractor={(item: PublicShop) => item.id.toString()}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-            renderItem={({ item }: { item: PublicShop }) => (
-              <View style={{ width: Math.min(width * 0.78, 320) }}>
-                <ShopCard shop={item} />
-              </View>
-            )}
-          />
-        </View>
-      )}
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
-        <CategoryGrid
-          categories={categories}
-          onSelect={handleCategorySelect}
-          selectedId={selectedCategory?.id}
-        />
-      </View>
 
       {!selectedCategory && displayFeatured.length > 0 && (
         <View style={styles.section}>
