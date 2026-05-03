@@ -204,6 +204,7 @@ export default function EditShopScreen() {
           { paddingBottom: insets.bottom + 120 },
         ]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       >
         {/* Locked basics */}
         <View style={styles.section}>

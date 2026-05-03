@@ -235,6 +235,7 @@ export default function PostScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       >
         <View style={styles.imageSection}>
           <Text style={styles.label}>Photos (up to 5)</Text>

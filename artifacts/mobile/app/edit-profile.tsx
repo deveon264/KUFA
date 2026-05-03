@@ -160,6 +160,7 @@ export default function EditProfileScreen() {
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 40 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       >
         <View style={styles.photoSection}>
           <View style={styles.photoContainer}>

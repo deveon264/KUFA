@@ -419,6 +419,7 @@ export default function ShopApplyScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         >
           {isResubmit && (
             <View style={styles.rejectionBanner}>

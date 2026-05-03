@@ -636,6 +636,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         decelerationRate={0.9}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         onScroll={handleScroll}
         scrollEventThrottle={8}
         onEndReached={loadMore}

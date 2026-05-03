@@ -274,6 +274,8 @@ export default function SearchScreen() {
         numColumns={numColumns}
         columnWrapperStyle={styles.row}
         renderItem={({ item }) => <ListingCard listing={item} />}
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 70 }}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
@@ -317,7 +319,12 @@ export default function SearchScreen() {
               </Pressable>
             </View>
 
-            <ScrollView style={styles.filterScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.filterScroll}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            >
               <Text style={styles.filterLabel}>Sort By</Text>
               <View style={styles.filterChipRow}>
                 {([

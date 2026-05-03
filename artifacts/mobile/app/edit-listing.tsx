@@ -290,6 +290,7 @@ export default function EditListingScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 100 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         scrollEnabled={!isDraggingImage}
       >
         <View style={styles.imageSection}>

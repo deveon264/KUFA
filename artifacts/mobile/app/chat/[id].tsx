@@ -2544,7 +2544,12 @@ export default function ChatScreen() {
                 <Feather name="x" size={24} color={colors.text} />
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={{ maxHeight: 420 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            >
               <Text style={styles.reportSubtitle}>What's the reason for your report?</Text>
               {REPORT_REASONS.map((r) => (
                 <Pressable
@@ -2622,6 +2627,8 @@ export default function ChatScreen() {
             inverted
             contentContainerStyle={styles.messageList}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             onScroll={(e) => {
               const offsetY = e.nativeEvent.contentOffset.y;
               setShowScrollDown(offsetY > 300);

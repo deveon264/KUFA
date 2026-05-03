@@ -166,6 +166,8 @@ export default function AuthScreen() {
             paddingBottom: insets.bottom + webBottomInset + 30,
           },
         ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       >
         <View style={styles.logoSection}>
           <Image

@@ -296,7 +296,11 @@ export default function LocationPickerScreen() {
 
       {searchResults.length > 0 && (
         <View style={styles.searchResultsContainer}>
-          <ScrollView style={styles.searchResults} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.searchResults}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          >
             {searchResults.map((result, index) => (
               <Pressable
                 key={index}
