@@ -406,15 +406,6 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
-        <CategoryGrid
-          categories={categories}
-          onSelect={handleCategorySelect}
-          selectedId={selectedCategory?.id}
-        />
-      </View>
-
       {locationLoading && !userLocation && (
         <View style={[styles.locationPrompt, { backgroundColor: colors.card }]}>
           <ActivityIndicator size="small" color="#F49B4D" />
@@ -469,6 +460,15 @@ export default function HomeScreen() {
           />
         </View>
       )}
+
+      <View style={styles.section}>
+        <Text style={[styles.sectionTitle, { paddingHorizontal: 16 }]}>Categories</Text>
+        <CategoryGrid
+          categories={categories}
+          onSelect={handleCategorySelect}
+          selectedId={selectedCategory?.id}
+        />
+      </View>
 
       {!selectedCategory && displayFeatured.length > 0 && (
         <View style={styles.section}>
