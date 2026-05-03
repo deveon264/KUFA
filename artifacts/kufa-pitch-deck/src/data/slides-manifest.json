@@ -56,8 +56,16 @@
     "speakerNotes": ""
   },
   {
-    "id": "a1f0c2e1-9a01-4f01-a001-000000000008",
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000009",
     "position": 8,
+    "filepath": "src/pages/slides/Team.tsx",
+    "title": "Team",
+    "description": "Founding team — names, roles, and one-line credentials.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000008",
+    "position": 9,
     "filepath": "src/pages/slides/Closing.tsx",
     "title": "Closing",
     "description": "Partnership call to action and contact info.",

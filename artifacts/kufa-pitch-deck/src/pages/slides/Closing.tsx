@@ -5,7 +5,7 @@ export default function Closing() {
       <div className="absolute bottom-[14vh] left-[14vw] w-[10vw] h-[10vw] rounded-full bg-primary" />
 
       <div className="absolute top-[6vh] left-[6vw] right-[6vw] flex justify-between text-cream/70">
-        <span className="font-body text-[1.2vw] tracking-[0.4em] uppercase text-ink/80">08 — Build with us</span>
+        <span className="font-body text-[1.2vw] tracking-[0.4em] uppercase text-ink/80">09 — Build with us</span>
         <span className="font-body text-[1.2vw] tracking-[0.4em] uppercase">KUFA</span>
       </div>
 
