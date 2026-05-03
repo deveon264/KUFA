@@ -23,6 +23,7 @@ import {
 } from "@workspace/api-client-react";
 
 import type { ColorPalette } from "@/constants/colors";
+import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/context/ThemeContext";
 import { useShop } from "@/context/ShopContext";
 import { resolveImageUri } from "@/lib/imageUrl";
@@ -32,6 +33,11 @@ import {
   canSubmitApplyForm,
   getCertReviewLabel,
 } from "@/lib/applyFormValidation";
+import {
+  clearShopApplyDraft,
+  loadShopApplyDraft,
+  saveShopApplyDraft,
+} from "@/lib/shopApplyDraft";
 
 const STEPS = ["Vendor", "Shop", "Branding", "Compliance", "Review"] as const;
 
@@ -82,6 +88,7 @@ export default function ShopApplyScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ resubmit?: string; fresh?: string }>();
 
+  const { user } = useAuth();
   const { shop, apply, update } = useShop();
   // Task #256 — admins can own multiple shops. When the profile screen
   // routes here with ?fresh=1 we ignore the existing shop entirely and
@@ -122,6 +129,59 @@ export default function ShopApplyScreen() {
     setForm(formStateFromShop(shop));
     hydratedRef.current = true;
   }, [shop, isFresh]);
+
+  // Task #257 — auto-save the in-progress wizard so a back-out / app
+  // switch / kill no longer wipes typed input. We only persist on the
+  // "new application" path (?fresh=1, or no server shop yet). Edit-mode
+  // for a pending/rejected shop already hydrates from the server record
+  // and shouldn't be shadowed by a stale local draft.
+  const isDraftMode = isFresh || shop === null;
+  const draftHydratedRef = useRef(false);
+  useEffect(() => {
+    if (draftHydratedRef.current) return;
+    if (!user?.id) return;
+    // Wait until ShopContext has settled (undefined = unknown). Once it's
+    // either the shop record or `null`, we know which mode we're in.
+    if (shop === undefined) return;
+    if (!isDraftMode) {
+      draftHydratedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const draft = await loadShopApplyDraft(user.id);
+      if (cancelled) return;
+      if (draft) {
+        setForm((prev) => ({ ...prev, ...(draft.form as Partial<FormState>) }));
+        const safeStep = Math.min(
+          Math.max(0, Math.floor(draft.stepIdx)),
+          STEPS.length - 1,
+        );
+        setStepIdx(safeStep);
+      }
+      draftHydratedRef.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, shop, isDraftMode]);
+
+  // Persist the draft on every form / step change (debounced) once we've
+  // finished hydrating. Skipping the pre-hydration window prevents the
+  // initial blank form from clobbering the saved draft.
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    if (!user?.id) return;
+    if (!isDraftMode) return;
+    const userId = user.id;
+    const handle = setTimeout(() => {
+      void saveShopApplyDraft(userId, {
+        form: form as unknown as Record<string, unknown>,
+        stepIdx,
+      });
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [form, stepIdx, user?.id, isDraftMode]);
 
   const step: Step = STEPS[stepIdx];
 
@@ -350,6 +410,13 @@ export default function ShopApplyScreen() {
         await update(payload);
       } else {
         await apply(payload);
+        // Application went through — drop the on-device draft so a future
+        // /shop/apply visit (e.g. an admin opening another fresh apply
+        // flow) starts from a blank wizard instead of replaying stale
+        // input. We only clear here, after the server confirmed success.
+        if (user?.id) {
+          await clearShopApplyDraft(user.id);
+        }
       }
       router.replace("/shop/status");
     } catch (e: unknown) {

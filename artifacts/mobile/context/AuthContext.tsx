@@ -11,6 +11,7 @@ import {
   PUSH_TOKEN_STORAGE_KEY,
   unregisterPushTokenWithServer,
 } from "@/lib/pushNotifications";
+import { clearAllShopApplyDrafts } from "@/lib/shopApplyDraft";
 
 const DELETION_NOTICE_STORAGE_KEY = "kufa_deletion_cancelled_notice";
 
@@ -152,6 +153,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.removeItem("kufa_token");
     await AsyncStorage.removeItem("kufa_user");
     await AsyncStorage.removeItem(DELETION_NOTICE_STORAGE_KEY);
+    // Task #257 — wipe any in-progress "Open a Shop" drafts so a draft
+    // can never leak from one signed-in user into the next account on
+    // the same device.
+    await clearAllShopApplyDrafts();
     setToken(null);
     setUser(null);
     setDeletionCancelledNotice(false);
