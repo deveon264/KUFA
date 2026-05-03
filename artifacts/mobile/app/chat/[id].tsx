@@ -2396,7 +2396,13 @@ export default function ChatScreen() {
           {listingTitle && (
             <Pressable
               onPress={() => {
-                if (listingId) {
+                // Route to the correct subject screen based on which kind
+                // of conversation this is. shopProductId takes precedence
+                // because it's only ever set on shop-product threads;
+                // listingId is set on marketplace-listing threads.
+                if (shopProductId) {
+                  router.push({ pathname: "/shop-products/[id]", params: { id: shopProductId } });
+                } else if (listingId) {
                   router.push({ pathname: "/listing/[id]", params: { id: listingId } });
                 }
               }}
