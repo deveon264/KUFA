@@ -86,10 +86,28 @@ export default function ShopApplyScreen() {
   const colors = useColors();
   const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ resubmit?: string; fresh?: string }>();
+  const params = useLocalSearchParams<{
+    resubmit?: string;
+    fresh?: string;
+    shopId?: string;
+  }>();
 
   const { user } = useAuth();
-  const { shop, apply, update } = useShop();
+  const { shop, apply, update, setTargetShopId } = useShop();
+
+  // Task #264 — when status.tsx hands us a pinned shop id (admin
+  // editing storefront A while owning multiple), scope ShopContext to
+  // that shop so the PATCH flowing out of `update()` rewrites THAT
+  // storefront, not the owner's most recently created one. ?fresh=1
+  // never carries a shopId because that path POSTs a new shop.
+  const targetShopIdParam = React.useMemo(() => {
+    if (typeof params.shopId !== "string") return null;
+    const n = Number(params.shopId);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  }, [params.shopId]);
+  React.useEffect(() => {
+    setTargetShopId(targetShopIdParam);
+  }, [targetShopIdParam, setTargetShopId]);
   // Task #256 — admins can own multiple shops. When the profile screen
   // routes here with ?fresh=1 we ignore the existing shop entirely and
   // run the screen as a brand-new application (blank form, POST instead
@@ -422,7 +440,18 @@ export default function ShopApplyScreen() {
           await clearShopApplyDraft(user.id);
         }
       }
-      router.replace("/shop/status");
+      // Task #264 — preserve the pinned shop id on the post-submit hop
+      // so the status screen continues to operate on THIS shop instead
+      // of falling back to the owner's most recently created one. New
+      // applications (?fresh=1) have no pin; that path is unaffected.
+      if (targetShopIdParam !== null) {
+        router.replace({
+          pathname: "/shop/status",
+          params: { shopId: targetShopIdParam.toString() },
+        });
+      } else {
+        router.replace("/shop/status");
+      }
     } catch (e: unknown) {
       const msg =
         e instanceof Error && typeof e.message === "string" && e.message.length > 0

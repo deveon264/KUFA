@@ -17,6 +17,7 @@ vi.mock("@/context/ShopContext", () => ({
     refresh: refreshMock,
     apply: applyMock,
     update: updateMock,
+    setTargetShopId: () => {},
   }),
 }));
 vi.mock("@/context/ThemeContext", async () => {

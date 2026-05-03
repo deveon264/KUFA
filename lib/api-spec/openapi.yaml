@@ -1500,8 +1500,26 @@ paths:
       description: |
         Returns `{ shop: Shop | null }`. `null` when the caller has not yet
         applied to become a shop owner.
+
+        Admins can own multiple shops (Task #256). Pass an optional
+        `shopId` query parameter to scope this request to a specific
+        owned shop — the Manage flow uses this so that tapping
+        "Manage shop" on one storefront opens THAT shop's dashboard,
+        not the most recently created one (Task #264). When `shopId`
+        is omitted, falls back to the caller's most recent shop.
+        Passing a `shopId` the caller does not own returns `null` —
+        we deliberately do not leak existence via 403/404.
       security:
         - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: |
+            Restrict the lookup to this specific shop owned by the
+            caller. If omitted, returns the caller's most recent shop.
       responses:
         "200":
           description: The current user's shop, or null if none exists
@@ -1531,8 +1549,22 @@ paths:
           name + city + TIN compliance fields require admin re-review,
           so they are deliberately locked outside the apply flow.
         * `suspended` — every field is locked; returns `403`.
+
+        Accepts an optional `shopId` query parameter for owners with
+        multiple shops (admins, Task #256). When provided, edits that
+        specific owned shop; otherwise falls back to the caller's most
+        recent shop. A `shopId` not owned by the caller returns `404`.
       security:
         - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: |
+            Restrict the edit to this specific shop owned by the caller.
+            If omitted, edits the caller's most recent shop.
       requestBody:
         required: true
         content:

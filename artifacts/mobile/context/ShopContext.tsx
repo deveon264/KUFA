@@ -46,6 +46,16 @@ interface ShopContextValue {
   apply: (input: ApplyForShopRequest) => Promise<Shop>;
   /** Edits the in-flight shop application and updates context + cache. */
   update: (input: UpdateMyShopRequest) => Promise<Shop>;
+  /**
+   * Task #264 — point the context at a specific owned shop. Admins own
+   * many shops; tapping "Manage shop" on storefront A must open A's
+   * dashboard, not the most recently created shop. Screens that live
+   * under the Manage flow (`/shop/dashboard`, `/shop/status`,
+   * `/shop/apply` in edit mode) call this with the route param so
+   * `refresh()` and `update()` are scoped to the tapped shop. Pass
+   * `null` to clear (the legacy "latest owned shop" behaviour).
+   */
+  setTargetShopId: (shopId: number | null) => void;
 }
 
 const ShopContext = createContext<ShopContextValue | null>(null);
@@ -55,6 +65,18 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [shop, setShop] = useState<Shop | null | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Task #264 — see `setTargetShopId` on ShopContextValue. `null` means
+  // "ask the server for the latest owned shop" (the historical default);
+  // a number scopes every subsequent /shops/me request to that shop id.
+  const [targetShopId, setTargetShopId] = useState<number | null>(null);
+  // Task #264 — `refresh()` is called from many places (auth changes,
+  // route param changes, pull-to-refresh) and `targetShopId` flips as
+  // the user navigates between screens. Without sequencing, an in-flight
+  // unscoped GET can resolve AFTER a fresh scoped GET and overwrite the
+  // pinned shop with the owner's most-recent one. We tag every request
+  // with a monotonic id and only commit the response if it's still the
+  // latest one started.
+  const refreshSeqRef = React.useRef(0);
 
   // Hydrate from AsyncStorage as soon as the app boots so the Profile tab
   // can render the correct CTA without waiting for the API. We key the cache
@@ -104,25 +126,39 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       setShop(undefined);
       return;
     }
+    // Task #264 — claim a sequence number for this in-flight request and
+    // ignore the response if a newer refresh has already started while
+    // we were awaiting the network. Without this guard, an unscoped
+    // refresh from auth-state-change can land AFTER a scoped refresh
+    // from a route param change and overwrite the pinned shop with the
+    // owner's most recent one.
+    const seq = ++refreshSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
-      const res = await getMyShop();
+      const res = await getMyShop(
+        targetShopId !== null ? { shopId: targetShopId } : undefined,
+      );
+      if (seq !== refreshSeqRef.current) return;
       const next = res.shop ?? null;
       setShop(next);
       await persist(next);
     } catch (e: unknown) {
+      if (seq !== refreshSeqRef.current) return;
       setError(e instanceof Error ? e.message : "Failed to load shop");
     } finally {
-      setIsLoading(false);
+      if (seq === refreshSeqRef.current) setIsLoading(false);
     }
-  }, [token, persist]);
+  }, [token, persist, targetShopId]);
 
   // Whenever auth state changes, refetch. Logging out clears the local view
   // so the Profile tab snaps back to "Switch to Shop" for the next user.
   useEffect(() => {
     if (!token) {
       setShop(undefined);
+      // Clear any pinned shop target on logout so the next user doesn't
+      // inherit the previous user's Manage-flow scoping.
+      setTargetShopId(null);
       return;
     }
     void refresh();
@@ -140,16 +176,22 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback(
     async (input: UpdateMyShopRequest) => {
-      const updated = await updateMyShop(input);
+      // Mirror `refresh()` — when a shop id is pinned, scope the PATCH to
+      // it so an admin editing storefront A doesn't accidentally rewrite
+      // their most-recent storefront B (Task #264).
+      const updated = await updateMyShop(
+        input,
+        targetShopId !== null ? { shopId: targetShopId } : undefined,
+      );
       setShop(updated);
       await persist(updated);
       return updated;
     },
-    [persist],
+    [persist, targetShopId],
   );
 
   const value = useMemo<ShopContextValue>(
-    () => ({ shop, isLoading, error, refresh, apply, update }),
+    () => ({ shop, isLoading, error, refresh, apply, update, setTargetShopId }),
     [shop, isLoading, error, refresh, apply, update],
   );
 

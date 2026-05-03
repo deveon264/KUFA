@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ColorPalette } from "@/constants/colors";
@@ -28,8 +28,22 @@ export default function ShopStatusScreen() {
   const colors = useColors();
   const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
-  const { shop, isLoading, refresh } = useShop();
+  const { shop, isLoading, refresh, setTargetShopId } = useShop();
   const [refreshing, setRefreshing] = React.useState(false);
+
+  // Task #264 — pinned shop id flows through dashboard → status so an
+  // admin's pending/rejected storefront B isn't shadowed by their
+  // most-recent storefront A on the status screen or the resubmit
+  // wizard.
+  const { shopId: shopIdParam } = useLocalSearchParams<{ shopId?: string }>();
+  const targetShopId = React.useMemo(() => {
+    if (typeof shopIdParam !== "string") return null;
+    const n = Number(shopIdParam);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  }, [shopIdParam]);
+  React.useEffect(() => {
+    setTargetShopId(targetShopId);
+  }, [targetShopId, setTargetShopId]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -164,7 +178,16 @@ export default function ShopStatusScreen() {
         {isApproved && (
           <Pressable
             style={styles.primaryBtn}
-            onPress={() => router.replace("/shop/dashboard")}
+            onPress={() =>
+              router.replace(
+                targetShopId !== null
+                  ? {
+                      pathname: "/shop/dashboard",
+                      params: { shopId: targetShopId.toString() },
+                    }
+                  : "/shop/dashboard",
+              )
+            }
           >
             <Text style={styles.primaryBtnText}>Open Dashboard</Text>
           </Pressable>
@@ -176,7 +199,15 @@ export default function ShopStatusScreen() {
             onPress={() =>
               router.push({
                 pathname: "/shop/apply",
-                params: { resubmit: isRejected ? "1" : "0" },
+                // Task #264 — forward the pinned shop id so the
+                // resubmit wizard PATCHes THIS shop, not the owner's
+                // most-recent shop.
+                params: {
+                  resubmit: isRejected ? "1" : "0",
+                  ...(targetShopId !== null
+                    ? { shopId: targetShopId.toString() }
+                    : {}),
+                },
               })
             }
           >

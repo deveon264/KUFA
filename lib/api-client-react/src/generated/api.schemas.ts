@@ -1499,6 +1499,24 @@ export const GetShopsSort = {
   distance: "distance",
 } as const;
 
+export type GetMyShopParams = {
+  /**
+ * Restrict the lookup to this specific shop owned by the
+caller. If omitted, returns the caller's most recent shop.
+
+ */
+  shopId?: number;
+};
+
+export type UpdateMyShopParams = {
+  /**
+ * Restrict the edit to this specific shop owned by the caller.
+If omitted, edits the caller's most recent shop.
+
+ */
+  shopId?: number;
+};
+
 export type AdminListShopsParams = {
   status?: AdminListShopsStatus;
   page?: number;

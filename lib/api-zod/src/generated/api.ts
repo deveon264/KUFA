@@ -1332,8 +1332,26 @@ export const GetShopsResponse = zod.object({
  * Returns `{ shop: Shop | null }`. `null` when the caller has not yet
 applied to become a shop owner.
 
+Admins can own multiple shops (Task #256). Pass an optional
+`shopId` query parameter to scope this request to a specific
+owned shop — the Manage flow uses this so that tapping
+"Manage shop" on one storefront opens THAT shop's dashboard,
+not the most recently created one (Task #264). When `shopId`
+is omitted, falls back to the caller's most recent shop.
+Passing a `shopId` the caller does not own returns `null` —
+we deliberately do not leak existence via 403/404.
+
  * @summary Get the current user's shop
  */
+export const GetMyShopQueryParams = zod.object({
+  shopId: zod.coerce
+    .number()
+    .optional()
+    .describe(
+      "Restrict the lookup to this specific shop owned by the\ncaller. If omitted, returns the caller's most recent shop.\n",
+    ),
+});
+
 export const GetMyShopResponse = zod
   .object({
     shop: zod
@@ -1428,8 +1446,22 @@ export const GetMyShopResponse = zod
   so they are deliberately locked outside the apply flow.
 * `suspended` — every field is locked; returns `403`.
 
+Accepts an optional `shopId` query parameter for owners with
+multiple shops (admins, Task #256). When provided, edits that
+specific owned shop; otherwise falls back to the caller's most
+recent shop. A `shopId` not owned by the caller returns `404`.
+
  * @summary Edit the current user's shop
  */
+export const UpdateMyShopQueryParams = zod.object({
+  shopId: zod.coerce
+    .number()
+    .optional()
+    .describe(
+      "Restrict the edit to this specific shop owned by the caller.\nIf omitted, edits the caller's most recent shop.\n",
+    ),
+});
+
 export const updateMyShopBodyNameMin = 2;
 export const updateMyShopBodyNameMax = 80;
 

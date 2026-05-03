@@ -42,6 +42,7 @@ import type {
   ForgotPasswordResponse,
   GetConversationsParams,
   GetListingsParams,
+  GetMyShopParams,
   GetMyShopProductsParams,
   GetNotificationPermissionStatsParams,
   GetNotificationPreferencesParams,
@@ -91,6 +92,7 @@ import type {
   UnregisterPushTokenRequest,
   UpdateEmailRequest,
   UpdateListingRequest,
+  UpdateMyShopParams,
   UpdateMyShopRequest,
   UpdateNotificationPreferenceRequest,
   UpdateNotificationPreferenceResponse,
@@ -6462,41 +6464,66 @@ export function useGetShops<
  * Returns `{ shop: Shop | null }`. `null` when the caller has not yet
 applied to become a shop owner.
 
+Admins can own multiple shops (Task #256). Pass an optional
+`shopId` query parameter to scope this request to a specific
+owned shop — the Manage flow uses this so that tapping
+"Manage shop" on one storefront opens THAT shop's dashboard,
+not the most recently created one (Task #264). When `shopId`
+is omitted, falls back to the caller's most recent shop.
+Passing a `shopId` the caller does not own returns `null` —
+we deliberately do not leak existence via 403/404.
+
  * @summary Get the current user's shop
  */
-export const getGetMyShopUrl = () => {
-  return `/api/shops/me`;
+export const getGetMyShopUrl = (params?: GetMyShopParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shops/me?${stringifiedParams}`
+    : `/api/shops/me`;
 };
 
 export const getMyShop = async (
+  params?: GetMyShopParams,
   options?: RequestInit,
 ): Promise<MyShopResponse> => {
-  return customFetch<MyShopResponse>(getGetMyShopUrl(), {
+  return customFetch<MyShopResponse>(getGetMyShopUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetMyShopQueryKey = () => {
-  return [`/api/shops/me`] as const;
+export const getGetMyShopQueryKey = (params?: GetMyShopParams) => {
+  return [`/api/shops/me`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetMyShopQueryOptions = <
   TData = Awaited<ReturnType<typeof getMyShop>>,
   TError = ErrorType<ErrorResponse>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetMyShopParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetMyShopQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetMyShopQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyShop>>> = ({
     signal,
-  }) => getMyShop({ signal, ...requestOptions });
+  }) => getMyShop(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getMyShop>>,
@@ -6514,6 +6541,7 @@ export function useGetMyShop<
   TData = Awaited<ReturnType<typeof getMyShop>>,
   TError = ErrorType<ErrorResponse>,
 >(
+  params: undefined | GetMyShopParams,
   options: {
     query: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
@@ -6536,6 +6564,7 @@ export function useGetMyShop<
   TData = Awaited<ReturnType<typeof getMyShop>>,
   TError = ErrorType<ErrorResponse>,
 >(
+  params?: GetMyShopParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
@@ -6558,6 +6587,7 @@ export function useGetMyShop<
   TData = Awaited<ReturnType<typeof getMyShop>>,
   TError = ErrorType<ErrorResponse>,
 >(
+  params?: GetMyShopParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
@@ -6576,6 +6606,7 @@ export function useGetMyShop<
   TData = Awaited<ReturnType<typeof getMyShop>>,
   TError = ErrorType<ErrorResponse>,
 >(
+  params?: GetMyShopParams,
   options?: {
     query?: Partial<
       UseQueryOptions<Awaited<ReturnType<typeof getMyShop>>, TError, TData>
@@ -6586,7 +6617,7 @@ export function useGetMyShop<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
-  const queryOptions = getGetMyShopQueryOptions(options);
+  const queryOptions = getGetMyShopQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -6609,17 +6640,35 @@ export function useGetMyShop<
   so they are deliberately locked outside the apply flow.
 * `suspended` — every field is locked; returns `403`.
 
+Accepts an optional `shopId` query parameter for owners with
+multiple shops (admins, Task #256). When provided, edits that
+specific owned shop; otherwise falls back to the caller's most
+recent shop. A `shopId` not owned by the caller returns `404`.
+
  * @summary Edit the current user's shop
  */
-export const getUpdateMyShopUrl = () => {
-  return `/api/shops/me`;
+export const getUpdateMyShopUrl = (params?: UpdateMyShopParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shops/me?${stringifiedParams}`
+    : `/api/shops/me`;
 };
 
 export const updateMyShop = async (
   updateMyShopRequest: UpdateMyShopRequest,
+  params?: UpdateMyShopParams,
   options?: RequestInit,
 ): Promise<Shop> => {
-  return customFetch<Shop>(getUpdateMyShopUrl(), {
+  return customFetch<Shop>(getUpdateMyShopUrl(params), {
     ...options,
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -6634,14 +6683,14 @@ export const getUpdateMyShopMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof updateMyShop>>,
     TError,
-    { data: BodyType<UpdateMyShopRequest> },
+    { data: BodyType<UpdateMyShopRequest>; params?: UpdateMyShopParams },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof updateMyShop>>,
   TError,
-  { data: BodyType<UpdateMyShopRequest> },
+  { data: BodyType<UpdateMyShopRequest>; params?: UpdateMyShopParams },
   TContext
 > => {
   const mutationKey = ["updateMyShop"];
@@ -6655,11 +6704,11 @@ export const getUpdateMyShopMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof updateMyShop>>,
-    { data: BodyType<UpdateMyShopRequest> }
+    { data: BodyType<UpdateMyShopRequest>; params?: UpdateMyShopParams }
   > = (props) => {
-    const { data } = props ?? {};
+    const { data, params } = props ?? {};
 
-    return updateMyShop(data, requestOptions);
+    return updateMyShop(data, params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -6682,7 +6731,7 @@ export const useUpdateMyShop = <
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof updateMyShop>>,
       TError,
-      { data: BodyType<UpdateMyShopRequest> },
+      { data: BodyType<UpdateMyShopRequest>; params?: UpdateMyShopParams },
       TContext
     >;
     request?: SecondParameter<typeof customFetch>;
@@ -6691,7 +6740,7 @@ export const useUpdateMyShop = <
 ): UseMutationResult<
   Awaited<ReturnType<typeof updateMyShop>>,
   TError,
-  { data: BodyType<UpdateMyShopRequest> },
+  { data: BodyType<UpdateMyShopRequest>; params?: UpdateMyShopParams },
   TContext
 > => {
   return useMutation(getUpdateMyShopMutationOptions(options), queryClient);

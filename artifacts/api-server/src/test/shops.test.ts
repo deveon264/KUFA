@@ -274,6 +274,147 @@ describe("POST /api/shops/apply", () => {
   });
 });
 
+// Task #264 — admins own multiple shops (Task #256). Tapping "Manage shop"
+// on a specific storefront must open THAT shop's dashboard, not the most
+// recently created one. The fix wires an optional `?shopId=` through
+// GET /shops/me and PATCH /shops/me; these tests pin down the new
+// contract end-to-end so a future refactor can't silently regress to
+// the "always latest" behaviour.
+describe("Owner-scoped shopId on /shops/me (Task #264)", () => {
+  it("GET /shops/me?shopId=N returns the requested owned shop, not the latest", async () => {
+    const adminUser = await createUser("Admin");
+    await makeAdmin(adminUser.id);
+
+    const first = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand One"));
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand Two"));
+    expect(second.status).toBe(201);
+    expect(second.body.id).not.toBe(first.body.id);
+
+    // No shopId → most recent (existing behaviour preserved).
+    const latest = await request(app)
+      .get("/api/shops/me")
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(latest.status).toBe(200);
+    expect(latest.body.shop?.id).toBe(second.body.id);
+
+    // shopId=first.id → the EARLIER shop, not the latest.
+    const pinnedFirst = await request(app)
+      .get(`/api/shops/me?shopId=${first.body.id}`)
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(pinnedFirst.status).toBe(200);
+    expect(pinnedFirst.body.shop?.id).toBe(first.body.id);
+    expect(pinnedFirst.body.shop?.name).toBe("Brand One");
+
+    // shopId=second.id round-trips too.
+    const pinnedSecond = await request(app)
+      .get(`/api/shops/me?shopId=${second.body.id}`)
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(pinnedSecond.status).toBe(200);
+    expect(pinnedSecond.body.shop?.id).toBe(second.body.id);
+  });
+
+  it("GET /shops/me?shopId=N returns null when the caller does not own that shop (no fallback)", async () => {
+    // Falling back to "the caller's latest shop" when the id doesn't
+    // match would re-introduce the original Task #264 bug — assert
+    // the strict null contract spelled out in the OpenAPI docs.
+    const owner = await createUser("Owner");
+    const apply = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(validApplyPayload("Owner Shop"));
+    expect(apply.status).toBe(201);
+
+    const stranger = await createUser("Stranger");
+    const strangerApply = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .send(validApplyPayload("Stranger Shop"));
+    expect(strangerApply.status).toBe(201);
+
+    const res = await request(app)
+      .get(`/api/shops/me?shopId=${apply.body.id}`)
+      .set("Authorization", `Bearer ${stranger.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ shop: null });
+  });
+
+  it("GET /shops/me?shopId=bogus returns 400", async () => {
+    const user = await createUser("Alice");
+    const res = await request(app)
+      .get("/api/shops/me?shopId=not-a-number")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/shopId/);
+  });
+
+  it("PATCH /shops/me?shopId=N edits the requested shop, not the latest", async () => {
+    const adminUser = await createUser("Admin");
+    await makeAdmin(adminUser.id);
+
+    const first = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand One"));
+    const second = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand Two"));
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+
+    // Both are pending → name is in the editable allow-list.
+    const edit = await request(app)
+      .patch(`/api/shops/me?shopId=${first.body.id}`)
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send({ name: "Brand One Renamed" });
+    expect(edit.status).toBe(200);
+    expect(edit.body.id).toBe(first.body.id);
+    expect(edit.body.name).toBe("Brand One Renamed");
+
+    // Verify storefront B is untouched.
+    const checkSecond = await request(app)
+      .get(`/api/shops/me?shopId=${second.body.id}`)
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(checkSecond.body.shop?.name).toBe("Brand Two");
+  });
+
+  it("PATCH /shops/me?shopId=N for a shop the caller does not own returns 404", async () => {
+    const owner = await createUser("Owner");
+    const apply = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(validApplyPayload("Owner Shop"));
+    expect(apply.status).toBe(201);
+
+    const stranger = await createUser("Stranger");
+    await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .send(validApplyPayload("Stranger Shop"))
+      .expect(201);
+
+    const res = await request(app)
+      .patch(`/api/shops/me?shopId=${apply.body.id}`)
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .send({ name: "Hijacked" });
+    expect(res.status).toBe(404);
+
+    // And the original shop name is unchanged.
+    const check = await request(app)
+      .get(`/api/shops/me?shopId=${apply.body.id}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(check.body.shop?.name).toBe("Owner Shop");
+  });
+});
+
 describe("PATCH /api/shops/me — resubmission loop", () => {
   it("flips a rejected shop back to pending and clears the rejection reason", async () => {
     const user = await createUser("Alice");

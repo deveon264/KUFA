@@ -242,7 +242,16 @@ export default function ShopDetailScreen() {
           <View style={styles.ctaRow}>
             <Pressable
               style={[styles.ctaPrimary, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderLight }]}
-              onPress={() => router.push("/shop/dashboard")}
+              onPress={() =>
+                router.push({
+                  pathname: "/shop/dashboard",
+                  // Task #264 — admins own multiple shops; pin the
+                  // tapped shop's id so the dashboard (and the
+                  // status redirect) opens THIS storefront, not the
+                  // owner's most recently created one.
+                  params: { shopId: shop.id.toString() },
+                })
+              }
             >
               <Feather name="settings" size={16} color={colors.text} />
               <Text style={[styles.ctaPrimaryText, { color: colors.text }]}>Manage shop</Text>

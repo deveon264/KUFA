@@ -454,20 +454,47 @@ type ShopWithOwnerAdmin = { shop: Shop; ownerIsAdmin: boolean };
 
 async function findShopByOwner(
   ownerId: number,
+  shopId?: number,
 ): Promise<ShopWithOwnerAdmin | null> {
   // Order by createdAt DESC so admins (who can own multiple shops — Task
   // #256) get their MOST RECENT shop back from /shops/me deterministically.
   // For non-admins this is a no-op (one row at most) but keeping the order
   // unconditional means a future "promote user → admin → migrate existing
   // shops" path can't introduce a non-deterministic pick later.
+  //
+  // Task #264 — Manage flow now passes an explicit `shopId` so an admin
+  // who taps "Manage shop" on storefront A doesn't get routed into the
+  // dashboard of storefront B (the most recently created one). When
+  // `shopId` is provided we restrict the lookup to that owned row; if
+  // it does not belong to the caller, we return null (don't fall back
+  // to the latest shop — that would re-introduce the original bug).
+  const conditions = [eq(shopsTable.ownerId, ownerId)];
+  if (shopId !== undefined) {
+    conditions.push(eq(shopsTable.id, shopId));
+  }
   const [row] = await db
     .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
     .from(shopsTable)
     .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
-    .where(eq(shopsTable.ownerId, ownerId))
+    .where(and(...conditions))
     .orderBy(desc(shopsTable.createdAt))
     .limit(1);
   return row ? { shop: row.shop, ownerIsAdmin: !!row.ownerIsAdmin } : null;
+}
+
+/**
+ * Parses an optional `shopId` query parameter for the owner-facing
+ * /shops/me endpoints. Returns the parsed integer, `undefined` when the
+ * caller did not supply one, or a sentinel `"invalid"` when the value
+ * is present but not a positive integer — handlers translate that into
+ * a 400. Centralised so GET and PATCH agree on the contract.
+ */
+function parseShopIdQuery(raw: unknown): number | undefined | "invalid" {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (typeof raw !== "string" && typeof raw !== "number") return "invalid";
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isInteger(n) || n <= 0) return "invalid";
+  return n;
 }
 
 async function loadShopOr404(
@@ -491,7 +518,12 @@ async function loadShopOr404(
 
 router.get("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const found = await findShopByOwner(req.userId!);
+    const parsed = parseShopIdQuery(req.query.shopId);
+    if (parsed === "invalid") {
+      res.status(400).json({ error: "shopId must be a positive integer" });
+      return;
+    }
+    const found = await findShopByOwner(req.userId!, parsed);
     res.json({
       shop: found ? formatShop(found.shop, found.ownerIsAdmin) : null,
     });
@@ -803,13 +835,18 @@ router.get(
 router.patch("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const now = new Date();
+    const parsedShopId = parseShopIdQuery(req.query.shopId);
+    if (parsedShopId === "invalid") {
+      res.status(400).json({ error: "shopId must be a positive integer" });
+      return;
+    }
     const validationError = validateShopFields(req.body ?? {}, { now });
     if (validationError) {
       res.status(400).json({ error: validationError });
       return;
     }
 
-    const existing = await findShopByOwner(req.userId!);
+    const existing = await findShopByOwner(req.userId!, parsedShopId);
     if (!existing) {
       res.status(404).json({ error: "You have no shop yet" });
       return;

@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGetMyShopProducts } from "@workspace/api-client-react";
 
@@ -31,8 +31,22 @@ export default function ShopDashboardScreen() {
   const colors = useColors();
   const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
-  const { shop, refresh, isLoading } = useShop();
+  const { shop, refresh, isLoading, setTargetShopId } = useShop();
   const [refreshing, setRefreshing] = React.useState(false);
+
+  // Task #264 — admins own multiple shops. The Manage flow pushes the
+  // tapped shop's id as a route param so the dashboard refreshes,
+  // edits, and status-redirect all stay scoped to THAT shop instead
+  // of falling back to the owner's most recently created storefront.
+  const { shopId: shopIdParam } = useLocalSearchParams<{ shopId?: string }>();
+  const targetShopId = React.useMemo(() => {
+    if (typeof shopIdParam !== "string") return null;
+    const n = Number(shopIdParam);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  }, [shopIdParam]);
+  React.useEffect(() => {
+    setTargetShopId(targetShopId);
+  }, [targetShopId, setTargetShopId]);
 
   // We pull the first page only; per-status counts come from separate
   // queries and the full list lives on the manage-products screen. Limit is
@@ -160,7 +174,7 @@ export default function ShopDashboardScreen() {
 
   // Non-approved shops belong on the status screen, not the dashboard.
   if (shop.status !== "approved") {
-    return <RedirectToStatus />;
+    return <RedirectToStatus shopId={targetShopId} />;
   }
 
   const subEnds = shop.subscriptionEndsAt
@@ -406,10 +420,20 @@ export default function ShopDashboardScreen() {
   );
 }
 
-function RedirectToStatus() {
+function RedirectToStatus({ shopId }: { shopId: number | null }) {
   React.useEffect(() => {
-    router.replace("/shop/status");
-  }, []);
+    // Forward the pinned shop id so the status screen continues to
+    // operate on the same storefront instead of snapping back to the
+    // owner's most recent shop (Task #264).
+    if (shopId !== null) {
+      router.replace({
+        pathname: "/shop/status",
+        params: { shopId: shopId.toString() },
+      });
+    } else {
+      router.replace("/shop/status");
+    }
+  }, [shopId]);
   return null;
 }
 
