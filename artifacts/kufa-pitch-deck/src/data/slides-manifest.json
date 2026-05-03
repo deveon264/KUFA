@@ -64,8 +64,24 @@
     "speakerNotes": ""
   },
   {
-    "id": "a1f0c2e1-9a01-4f01-a001-000000000008",
+    "id": "a1f0c2e1-9a01-4f01-a001-00000000000a",
     "position": 9,
+    "filepath": "src/pages/slides/Financials.tsx",
+    "title": "Financials",
+    "description": "Unit economics and three-year projected revenue trajectory.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-00000000000b",
+    "position": 10,
+    "filepath": "src/pages/slides/Ask.tsx",
+    "title": "The Ask",
+    "description": "Seed funding amount, runway, and use of funds breakdown.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000008",
+    "position": 11,
     "filepath": "src/pages/slides/Closing.tsx",
     "title": "Closing",
     "description": "Partnership call to action and contact info.",
