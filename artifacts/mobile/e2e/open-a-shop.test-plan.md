@@ -105,7 +105,7 @@ Then wait up to 20s for the cert tile to render filename `"tin-cert.pdf"`
 11. **[Verify]** Step 2 Shop active.
 12. **[Browser]** `SHOP_NAME = "Curio Box "+SUFFIX`. Fill: Shop name=`SHOP_NAME`, Bio=`"E2E test shop."`, Address=`"5 Independence Ave, Windhoek"`, City=`"Windhoek"`. Click "Continue".
 13. **[Verify]** Step 3 Branding — "Logo (optional)" label visible. Click "Continue".
-14. **[Verify]** Step 4 Compliance — "TIN number" input visible.
+14. **[Verify]** Step 4 Compliance — "TIN" input visible.
 15. **[Browser]** Fill TIN `"TIN-77-2030"`, Expiry `"2030-12-31"`.
 16. **[Browser]** Apply the `URL.createObjectURL` monkey-patch shown above.
 17. **[Browser]** Upload PDF using the file-upload pattern above.

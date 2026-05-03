@@ -627,13 +627,13 @@ export default function ShopApplyScreen() {
           {step === "Compliance" && (
             <View style={styles.fieldGroup}>
               <Text style={styles.sectionHint}>
-                We need a valid TIN compliance certificate on file for every
-                shop. Your TIN number and certificate are private — only KUFA
-                admins can see them.
+                We need a valid Taxpayer Identification Number (TIN)
+                compliance certificate on file for every shop. Your TIN and
+                certificate are private — only KUFA admins can see them.
               </Text>
               <Field
                 colors={colors}
-                label="TIN number"
+                label="TIN"
                 value={form.tinNumber}
                 onChangeText={(t) => setForm({ ...form, tinNumber: t })}
                 placeholder="e.g. TIN-77-2026"

@@ -217,7 +217,7 @@ export default function AdminShopDetailScreen() {
         </Section>
 
         <Section title="TIN / Tax compliance" colors={colors}>
-          <Field label="TIN number" value={shop.tinNumber ?? null} mono colors={colors} />
+          <Field label="TIN" value={shop.tinNumber ?? null} mono colors={colors} />
           <TinExpiryField
             tinExpiresAt={shop.tinExpiresAt ?? null}
             colors={colors}
