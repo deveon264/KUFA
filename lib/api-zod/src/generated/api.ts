@@ -1329,6 +1329,98 @@ export const GetShopsResponse = zod.object({
 });
 
 /**
+ * Returns `{ shops: Shop[] }` with every storefront the caller owns,
+most recent first. Always returns an array (possibly empty); never
+`null`. Used by the Profile-tab "Switch to Shop" picker so admins
+(Task #256), who can own multiple shops, can pick a specific
+storefront before being routed into the Manage flow. Non-admins
+see at most one row, which lets the mobile client skip the picker
+and go straight to the dashboard / status screen.
+
+ * @summary List every shop the current user owns
+ */
+export const GetMyOwnedShopsResponse = zod
+  .object({
+    shops: zod.array(
+      zod.object({
+        id: zod.number(),
+        ownerId: zod.number(),
+        name: zod.string(),
+        slug: zod.string(),
+        bio: zod.string().nullish(),
+        logoUrl: zod.string().nullish(),
+        bannerUrl: zod.string().nullish(),
+        city: zod.string().nullish(),
+        vendorFirstName: zod
+          .string()
+          .nullish()
+          .describe("Vendor's legal first name (Task"),
+        vendorLastName: zod.string().nullish(),
+        vendorImageUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+          ),
+        shopAddress: zod
+          .string()
+          .nullish()
+          .describe(
+            "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+          ),
+        tinNumber: zod.string().nullish(),
+        tinExpiresAt: zod.date().nullish(),
+        tinCertUrl: zod
+          .string()
+          .nullish()
+          .describe(
+            "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+          ),
+        tinCertMime: zod
+          .string()
+          .nullish()
+          .describe(
+            "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+          ),
+        termsAcceptedAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+          ),
+        status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+        rejectionReason: zod.string().nullish(),
+        subscriptionStatus: zod.enum([
+          "none",
+          "launch_free",
+          "active",
+          "past_due",
+          "expired",
+        ]),
+        subscriptionStartsAt: zod.date().nullish(),
+        subscriptionEndsAt: zod.date().nullish(),
+        approvedAt: zod.date().nullish(),
+        ownerIsAdmin: zod
+          .boolean()
+          .describe(
+            'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+          ),
+        ownerName: zod
+          .string()
+          .nullish()
+          .describe(
+            "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+          ),
+        createdAt: zod.date(),
+        updatedAt: zod.date(),
+      }),
+    ),
+  })
+  .describe(
+    'Response for `getMyOwnedShops`. Always returns an array (possibly\nempty), most recent first. Lets the Profile-tab \"Switch to Shop\"\npicker render every storefront an admin owns without falling back\nto the legacy \"latest only\" behaviour of `getMyShop`.\n',
+  );
+
+/**
  * Returns `{ shop: Shop | null }`. `null` when the caller has not yet
 applied to become a shop owner.
 

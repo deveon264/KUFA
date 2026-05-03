@@ -516,6 +516,34 @@ async function loadShopOr404(
 
 // ─── Owner-facing endpoints ──────────────────────────────────────────────────
 
+/**
+ * Task #265 — Profile-tab "Switch to Shop" picker. Admins (Task #256)
+ * can own multiple storefronts; without an owned-list endpoint the
+ * mobile client has no way to render a chooser before the Manage flow
+ * (which expects a pinned `shopId` — Task #264) starts. Always returns
+ * an array, newest first, so the client can branch on `length` (1 →
+ * skip the picker entirely, ≥2 → render the chooser). The owner's
+ * `isAdmin` flag is loaded once and stamped on every row so the
+ * mobile client can reuse the existing visibility / "Always visible"
+ * badge logic without a second round-trip.
+ */
+router.get("/shops/me/all", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const rows = await db
+      .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
+      .from(shopsTable)
+      .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
+      .where(eq(shopsTable.ownerId, req.userId!))
+      .orderBy(desc(shopsTable.createdAt));
+    res.json({
+      shops: rows.map((row) => formatShop(row.shop, !!row.ownerIsAdmin)),
+    });
+  } catch (err) {
+    console.error("getMyOwnedShops error:", err);
+    res.status(500).json({ error: "Failed to load shops" });
+  }
+});
+
 router.get("/shops/me", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const parsed = parseShopIdQuery(req.query.shopId);

@@ -1001,6 +1001,17 @@ export interface MyShopResponse {
 }
 
 /**
+ * Response for `getMyOwnedShops`. Always returns an array (possibly
+empty), most recent first. Lets the Profile-tab "Switch to Shop"
+picker render every storefront an admin owns without falling back
+to the legacy "latest only" behaviour of `getMyShop`.
+
+ */
+export interface MyOwnedShopsResponse {
+  shops: Shop[];
+}
+
+/**
  * Payload submitted by a user opting in to become a shop owner. The
 ownerId is implicit (taken from the JWT) and a slug is derived from
 `name` server-side, so neither field appears here.

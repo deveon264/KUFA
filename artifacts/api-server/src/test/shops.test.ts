@@ -109,6 +109,101 @@ describe("GET /api/shops/me", () => {
   });
 });
 
+// Task #265 — the Profile-tab picker needs a deterministic owned-list
+// endpoint. Pin the contract here so a future refactor can't reduce it
+// back to the legacy "latest only" behaviour and silently break the
+// multi-shop chooser for admins.
+describe("GET /api/shops/me/all", () => {
+  it("requires authentication", async () => {
+    const res = await request(app).get("/api/shops/me/all");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns an empty array for a user with no shops", async () => {
+    const user = await createUser("Alice");
+    const res = await request(app)
+      .get("/api/shops/me/all")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ shops: [] });
+  });
+
+  it("returns the single owned shop for non-admin owners", async () => {
+    const user = await createUser("Owner");
+    const apply = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(validApplyPayload("Solo Shop"));
+    expect(apply.status).toBe(201);
+
+    const res = await request(app)
+      .get("/api/shops/me/all")
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.shops).toHaveLength(1);
+    expect(res.body.shops[0]).toMatchObject({
+      id: apply.body.id,
+      name: "Solo Shop",
+      ownerId: user.id,
+    });
+  });
+
+  it("returns every owned shop for an admin, newest first", async () => {
+    const adminUser = await createUser("Admin");
+    await makeAdmin(adminUser.id);
+
+    const first = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand One"));
+    const second = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand Two"));
+    const third = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Brand Three"));
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(third.status).toBe(201);
+
+    const res = await request(app)
+      .get("/api/shops/me/all")
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.shops).toHaveLength(3);
+    // Newest first — picker shows "Brand Three" at the top.
+    expect(res.body.shops.map((s: { name: string }) => s.name)).toEqual([
+      "Brand Three",
+      "Brand Two",
+      "Brand One",
+    ]);
+    // ownerIsAdmin is stamped on every row so the mobile client can
+    // reuse the existing visibility badge logic without a re-fetch.
+    for (const shop of res.body.shops) {
+      expect(shop.ownerIsAdmin).toBe(true);
+      expect(shop.ownerId).toBe(adminUser.id);
+    }
+  });
+
+  it("never leaks shops owned by other users", async () => {
+    const owner = await createUser("Owner");
+    await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(validApplyPayload("Owner Shop"))
+      .expect(201);
+
+    const stranger = await createUser("Stranger");
+    const res = await request(app)
+      .get("/api/shops/me/all")
+      .set("Authorization", `Bearer ${stranger.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ shops: [] });
+  });
+});
+
 describe("POST /api/shops/apply", () => {
   it("creates a pending shop with a unique slug derived from the name", async () => {
     const u1 = await createUser("Alice");

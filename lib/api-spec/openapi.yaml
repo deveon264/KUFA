@@ -1492,6 +1492,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/PaginatedShops"
 
+  /shops/me/all:
+    get:
+      operationId: getMyOwnedShops
+      tags: [shops]
+      summary: List every shop the current user owns
+      description: |
+        Returns `{ shops: Shop[] }` with every storefront the caller owns,
+        most recent first. Always returns an array (possibly empty); never
+        `null`. Used by the Profile-tab "Switch to Shop" picker so admins
+        (Task #256), who can own multiple shops, can pick a specific
+        storefront before being routed into the Manage flow. Non-admins
+        see at most one row, which lets the mobile client skip the picker
+        and go straight to the dashboard / status screen.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Every shop owned by the caller, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyOwnedShopsResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /shops/me:
     get:
       operationId: getMyShop
@@ -4194,6 +4223,21 @@ components:
           nullable: true
       required:
         - shop
+
+    MyOwnedShopsResponse:
+      type: object
+      description: |
+        Response for `getMyOwnedShops`. Always returns an array (possibly
+        empty), most recent first. Lets the Profile-tab "Switch to Shop"
+        picker render every storefront an admin owns without falling back
+        to the legacy "latest only" behaviour of `getMyShop`.
+      properties:
+        shops:
+          type: array
+          items:
+            $ref: "#/components/schemas/Shop"
+      required:
+        - shops
 
     ApplyForShopRequest:
       type: object

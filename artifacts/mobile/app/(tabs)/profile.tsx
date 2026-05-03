@@ -204,6 +204,19 @@ export default function ProfileScreen() {
         <Pressable
           style={styles.menuItem}
           onPress={() => {
+            // Task #265 — admins (Task #256) can own multiple shops.
+            // Always route admins through the picker so the choice is
+            // never blocked on whether an owned-shops fetch has
+            // resolved yet (avoids the loading-race where a fast tap
+            // would fall back to "latest shop" routing). The picker
+            // auto-redirects when the caller owns exactly one shop
+            // (see picker.tsx), so single-shop admins keep their
+            // effective one-tap UX. Non-admins max out at one shop
+            // and skip the picker entirely.
+            if (user.isAdmin) {
+              router.push("/shop/picker" as never);
+              return;
+            }
             if (!shop) {
               router.push("/shop/onboarding");
             } else if (shop.status === "approved") {

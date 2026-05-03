@@ -60,6 +60,7 @@ import type {
   MarkNotificationsUnreadRequest,
   Message,
   MessageResponse,
+  MyOwnedShopsResponse,
   MyShopInsights,
   MyShopResponse,
   NotificationPermissionStatsResponse,
@@ -6451,6 +6452,165 @@ export function useGetShops<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetShopsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns `{ shops: Shop[] }` with every storefront the caller owns,
+most recent first. Always returns an array (possibly empty); never
+`null`. Used by the Profile-tab "Switch to Shop" picker so admins
+(Task #256), who can own multiple shops, can pick a specific
+storefront before being routed into the Manage flow. Non-admins
+see at most one row, which lets the mobile client skip the picker
+and go straight to the dashboard / status screen.
+
+ * @summary List every shop the current user owns
+ */
+export const getGetMyOwnedShopsUrl = () => {
+  return `/api/shops/me/all`;
+};
+
+export const getMyOwnedShops = async (
+  options?: RequestInit,
+): Promise<MyOwnedShopsResponse> => {
+  return customFetch<MyOwnedShopsResponse>(getGetMyOwnedShopsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyOwnedShopsQueryKey = () => {
+  return [`/api/shops/me/all`] as const;
+};
+
+export const getGetMyOwnedShopsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyOwnedShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getMyOwnedShops>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyOwnedShopsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyOwnedShops>>> = ({
+    signal,
+  }) => getMyOwnedShops({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyOwnedShops>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyOwnedShopsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyOwnedShops>>
+>;
+export type GetMyOwnedShopsQueryError = ErrorType<ErrorResponse>;
+
+export function useGetMyOwnedShops<
+  TData = Awaited<ReturnType<typeof getMyOwnedShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyOwnedShops>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyOwnedShops>>,
+          TError,
+          Awaited<ReturnType<typeof getMyOwnedShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyOwnedShops<
+  TData = Awaited<ReturnType<typeof getMyOwnedShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyOwnedShops>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyOwnedShops>>,
+          TError,
+          Awaited<ReturnType<typeof getMyOwnedShops>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyOwnedShops<
+  TData = Awaited<ReturnType<typeof getMyOwnedShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyOwnedShops>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List every shop the current user owns
+ */
+
+export function useGetMyOwnedShops<
+  TData = Awaited<ReturnType<typeof getMyOwnedShops>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyOwnedShops>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyOwnedShopsQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

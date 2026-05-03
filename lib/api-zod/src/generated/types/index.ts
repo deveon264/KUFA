@@ -63,6 +63,7 @@ export * from "./markNotificationsUnreadRequest";
 export * from "./message";
 export * from "./messageReplyTo";
 export * from "./messageResponse";
+export * from "./myOwnedShopsResponse";
 export * from "./myShopInsights";
 export * from "./myShopInsightsConversations";
 export * from "./myShopInsightsProductCounts";
