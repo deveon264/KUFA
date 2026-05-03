@@ -3105,6 +3105,9 @@ components:
         shopProductImage:
           type: string
           nullable: true
+        shopProductPrice:
+          type: number
+          nullable: true
         isBuyer:
           type: boolean
         otherUser:

@@ -599,6 +599,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
         let listingImage: string | null = null;
         let shopProductTitle: string | null = null;
         let shopProductImage: string | null = null;
+        let shopProductPrice: number | null = null;
         if (conv.listingId !== null) {
           const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
           listingTitle = listing?.title || "Deleted listing";
@@ -607,6 +608,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, conv.shopProductId)).limit(1);
           shopProductTitle = product?.title || "Deleted product";
           shopProductImage = product?.images?.[0] || null;
+          shopProductPrice = product?.price ?? null;
         }
         const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
         const [otherUser] = await db.select().from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
@@ -646,6 +648,7 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
           shopProductId: conv.shopProductId,
           shopProductTitle,
           shopProductImage,
+          shopProductPrice,
           isBuyer: conv.buyerId === req.userId,
           otherUser: {
             id: otherUser.id,

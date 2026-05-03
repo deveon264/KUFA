@@ -47,9 +47,13 @@ const sortConversations = (list: ConversationItem[]) =>
 
 interface ConversationItem {
   id: number;
-  listingId: number;
-  listingTitle: string;
+  listingId: number | null;
+  listingTitle: string | null;
   listingImage: string | null;
+  shopProductId?: number | null;
+  shopProductTitle?: string | null;
+  shopProductImage?: string | null;
+  shopProductPrice?: number | null;
   isBuyer?: boolean;
   otherUser: {
     id: number;
@@ -199,15 +203,22 @@ function SwipeableConversation({
         onPress={() => {
           if (isSwipingRef.current) return;
           onOpen(item);
+          // Pass through the appropriate subject (listing OR shop product)
+          // so the chat header / preview row can deep-link to the right
+          // subject screen on tap. shopProductId takes precedence when set.
+          const subjectTitle = item.shopProductId
+            ? item.shopProductTitle ?? ""
+            : item.listingTitle ?? "";
           router.push({
             pathname: "/chat/[id]",
             params: {
               id: item.id.toString(),
               receiverId: item.otherUser?.id?.toString() ?? "",
-              listingId: item.listingId?.toString() ?? "",
+              listingId: item.shopProductId ? "" : item.listingId?.toString() ?? "",
+              shopProductId: item.shopProductId ? item.shopProductId.toString() : "",
               otherUserName: item.otherUser?.name ?? "",
               otherUserVerified: item.otherUser?.isVerified ? "1" : "0",
-              listingTitle: item.listingTitle ?? "",
+              listingTitle: subjectTitle,
             },
           });
         }}
@@ -255,11 +266,13 @@ function SwipeableConversation({
           </View>
           <View style={styles.listingRow}>
             <Text style={styles.listingTitle} numberOfLines={1}>
-              {item.listingTitle}
+              {item.shopProductId ? item.shopProductTitle : item.listingTitle}
             </Text>
             <View style={[styles.roleBadge, item.isBuyer ? styles.buyingBadge : styles.sellingBadge]}>
               <Text style={[styles.roleBadgeText, item.isBuyer ? styles.buyingText : styles.sellingText]}>
-                {item.isBuyer ? "Their listing" : "Your listing"}
+                {item.shopProductId
+                  ? (item.isBuyer ? "Their product" : "Your product")
+                  : (item.isBuyer ? "Their listing" : "Your listing")}
               </Text>
             </View>
           </View>
