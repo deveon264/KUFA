@@ -144,6 +144,10 @@ export default function ShopApplyScreen() {
     // either the shop record or `null`, we know which mode we're in.
     if (shop === undefined) return;
     if (!isDraftMode) {
+      // We're editing an existing pending/rejected/approved shop. Any
+      // stale local draft from a previous "fresh" attempt would shadow
+      // the server record on a future fresh-mode visit, so wipe it now.
+      void clearShopApplyDraft(user.id);
       draftHydratedRef.current = true;
       return;
     }
