@@ -457,7 +457,7 @@ export default function HomeScreen() {
           <View style={styles.locationActiveLeft}>
             <Feather name="map-pin" size={14} color={colors.accent} />
             <Text style={styles.locationActiveText}>
-              {locationSource === "city" && user?.city ? `Near ${user.city}` : "Sorting by distance"}
+              {locationSource === "city" && user?.city ? `Listings Near ${user.city}` : "Listings Near you"}
             </Text>
           </View>
           <Pressable
