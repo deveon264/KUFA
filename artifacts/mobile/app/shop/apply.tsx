@@ -907,6 +907,11 @@ function ImagePickerTile({
       : { width: "100%" as const, aspectRatio: 3 };
   const display = resolveImageUri(value);
   const hasImage = !!display;
+  // Tiny corner hint so sellers know what aspect ratio to crop their
+  // image to before the picker opens. Rendered only on the empty
+  // placeholder (the remove "x" takes the same corner once an image is
+  // attached, and we hide it during the uploading overlay).
+  const aspectLabel = aspect === "square" ? "1:1" : "3:1";
 
   return (
     <View style={{ gap: 8 }}>
@@ -981,6 +986,34 @@ function ImagePickerTile({
                 Tap to upload
               </Text>
             </Pressable>
+          )}
+          {!hasImage && !uploading && (
+            <View
+              pointerEvents="none"
+              accessibilityLabel={`Recommended aspect ratio ${aspectLabel}`}
+              style={{
+                position: "absolute",
+                top: 6,
+                right: 6,
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.background,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.textMuted,
+                  fontSize: 10,
+                  fontFamily: "Inter_600SemiBold",
+                  letterSpacing: 0.3,
+                }}
+              >
+                {aspectLabel}
+              </Text>
+            </View>
           )}
           {uploading && (
             <View
