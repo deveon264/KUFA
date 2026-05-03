@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "ArGLp6_G3F0dSaxco0Mlf"
+uri = "file://attached_assets/generated_images/generated_image.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "QJ_Tsv9U3EACZJtGLCEgY"
+uri = "file://artifacts/kufa-pitch-deck/public/hero.png"
+type = "image"
+title = "generated_image"

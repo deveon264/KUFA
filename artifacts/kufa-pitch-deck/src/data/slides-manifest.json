@@ -1,0 +1,66 @@
+[
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000001",
+    "position": 1,
+    "filepath": "src/pages/slides/Title.tsx",
+    "title": "KUFA — Namibia's Marketplace",
+    "description": "Title slide with hero image and tagline.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000002",
+    "position": 2,
+    "filepath": "src/pages/slides/Problem.tsx",
+    "title": "The Problem",
+    "description": "Fragmented, untrusted informal commerce in Namibia.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000003",
+    "position": 3,
+    "filepath": "src/pages/slides/Solution.tsx",
+    "title": "The Solution",
+    "description": "KUFA's unified mobile marketplace.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000004",
+    "position": 4,
+    "filepath": "src/pages/slides/Features.tsx",
+    "title": "Key Features",
+    "description": "Shops, real-time chat, location search, trust & safety.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000005",
+    "position": 5,
+    "filepath": "src/pages/slides/Market.tsx",
+    "title": "Market Opportunity",
+    "description": "Namibia's growing mobile economy and SME landscape.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000006",
+    "position": 6,
+    "filepath": "src/pages/slides/Business.tsx",
+    "title": "Business Model",
+    "description": "Promoted listings, shop subscriptions, featured placements.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000007",
+    "position": 7,
+    "filepath": "src/pages/slides/Roadmap.tsx",
+    "title": "Traction & Roadmap",
+    "description": "Milestones achieved and next steps.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1f0c2e1-9a01-4f01-a001-000000000008",
+    "position": 8,
+    "filepath": "src/pages/slides/Closing.tsx",
+    "title": "Closing",
+    "description": "Partnership call to action and contact info.",
+    "speakerNotes": ""
+  }
+]

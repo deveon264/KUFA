@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/kufa-pitch-deck/"
+title = "KUFA Pitch Deck"
+version = "1.0.0"
+id = "artifacts/kufa-pitch-deck"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/kufa-pitch-deck/" ]
+localPort = 23242
+
+[services.development]
+run = "pnpm --filter @workspace/kufa-pitch-deck run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kufa-pitch-deck", "run", "build" ]
+publicDir = "artifacts/kufa-pitch-deck/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23242"
+BASE_PATH = "/kufa-pitch-deck/"
