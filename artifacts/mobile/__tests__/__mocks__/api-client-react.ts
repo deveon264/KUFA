@@ -326,6 +326,61 @@ export function __resetAdminMocks(): void {
   useAdminRejectShop.mockClear();
 }
 
+// ---------------------------------------------------------------------------
+// useGetMyOwnedShops (Task #265 / #267) — drives /shop/picker.tsx so admins
+// who own ≥2 storefronts can pick which one to manage. Tests seed the
+// list via __setMyOwnedShops and override loading state with
+// __setMyOwnedShopsQueryState when needed.
+// ---------------------------------------------------------------------------
+
+interface MyOwnedShopsResponse {
+  shops: Shop[];
+}
+
+interface MyOwnedShopsQueryState {
+  data: MyOwnedShopsResponse | undefined;
+  isLoading: boolean;
+  isSuccess: boolean;
+  isError: boolean;
+}
+
+let myOwnedShopsState: MyOwnedShopsQueryState = {
+  data: { shops: [] },
+  isLoading: false,
+  isSuccess: true,
+  isError: false,
+};
+
+export function __setMyOwnedShops(shops: Shop[]): void {
+  myOwnedShopsState = {
+    ...myOwnedShopsState,
+    data: { shops },
+    isSuccess: true,
+    isLoading: false,
+    isError: false,
+  };
+}
+
+export function __setMyOwnedShopsQueryState(
+  next: Partial<MyOwnedShopsQueryState>,
+): void {
+  myOwnedShopsState = { ...myOwnedShopsState, ...next };
+}
+
+export const refetchMyOwnedShops = vi.fn(async () => ({
+  data: myOwnedShopsState.data,
+}));
+
+export const useGetMyOwnedShops = vi.fn(
+  (_opts?: { query?: { staleTime?: number; enabled?: boolean } }) => ({
+    data: myOwnedShopsState.data,
+    isLoading: myOwnedShopsState.isLoading,
+    isSuccess: myOwnedShopsState.isSuccess,
+    isError: myOwnedShopsState.isError,
+    refetch: refetchMyOwnedShops,
+  }),
+);
+
 export type RecordNotificationPermissionEventRequestEventType =
   | "explainer_shown"
   | "explainer_accept"
@@ -806,5 +861,13 @@ export function __resetApiClientReactMock(): void {
   deleteConversationMutateAsync.mockClear();
   markConversationReadMutateAsync.mockClear();
   createReviewMutateAsync.mockClear();
+  myOwnedShopsState = {
+    data: { shops: [] },
+    isLoading: false,
+    isSuccess: true,
+    isError: false,
+  };
+  refetchMyOwnedShops.mockClear();
+  useGetMyOwnedShops.mockClear();
   __resetAdminMocks();
 }

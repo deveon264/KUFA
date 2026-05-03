@@ -10,9 +10,17 @@ interface AuthContextValue {
   user: MockUser | null;
   token: string | null;
   isLoading?: boolean;
+  refreshProfile: () => Promise<void>;
+  logout: () => Promise<void> | void;
 }
 
-const Ctx = createContext<AuthContextValue>({ user: null, token: null, isLoading: false });
+const Ctx = createContext<AuthContextValue>({
+  user: null,
+  token: null,
+  isLoading: false,
+  refreshProfile: async () => {},
+  logout: () => {},
+});
 
 export function MockAuthProvider({
   user,
@@ -25,7 +33,19 @@ export function MockAuthProvider({
   isLoading?: boolean;
   children: React.ReactNode;
 }) {
-  return <Ctx.Provider value={{ user, token, isLoading }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        refreshProfile: async () => {},
+        logout: () => {},
+      }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {
