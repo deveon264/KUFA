@@ -911,7 +911,7 @@ function ImagePickerTile({
   // image to before the picker opens. Rendered only on the empty
   // placeholder (the remove "x" takes the same corner once an image is
   // attached, and we hide it during the uploading overlay).
-  const aspectLabel = aspect === "square" ? "1:1" : "3:1";
+  const aspectLabel = aspect === "square" ? "aspect ratio 1:1" : "aspect ratio 3:1";
 
   return (
     <View style={{ gap: 8 }}>
