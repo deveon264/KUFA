@@ -1,16 +1,28 @@
-import { pgTable, serial, text, integer, timestamp, unique } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, timestamp, unique, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 import { listingsTable } from "./listings";
+import { shopProductsTable } from "./shop-products";
 
-export const conversationsTable = pgTable("conversations", {
-  id: serial("id").primaryKey(),
-  listingId: integer("listing_id").notNull().references(() => listingsTable.id),
-  buyerId: integer("buyer_id").notNull().references(() => usersTable.id),
-  sellerId: integer("seller_id").notNull().references(() => usersTable.id),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const conversationsTable = pgTable(
+  "conversations",
+  {
+    id: serial("id").primaryKey(),
+    listingId: integer("listing_id").references(() => listingsTable.id),
+    shopProductId: integer("shop_product_id").references(() => shopProductsTable.id),
+    buyerId: integer("buyer_id").notNull().references(() => usersTable.id),
+    sellerId: integer("seller_id").notNull().references(() => usersTable.id),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "conversations_subject_xor",
+      sql`(${t.listingId} IS NOT NULL) <> (${t.shopProductId} IS NOT NULL)`,
+    ),
+  ],
+);
 
 export const messagesTable = pgTable("messages", {
   id: serial("id").primaryKey(),

@@ -10,6 +10,7 @@ export interface SendVideoMessageBody {
   video: Blob;
   conversationId?: string;
   receiverId: string;
-  listingId: string;
+  listingId?: string;
+  shopProductId?: string;
   replyToId?: string;
 }

@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
-import { conversationsTable, messagesTable, usersTable, listingsTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable } from "@workspace/db/schema";
-import { eq, and, or, desc, lt, count, gt, ne, sql } from "drizzle-orm";
+import { conversationsTable, messagesTable, usersTable, listingsTable, conversationPinsTable, conversationSoftDeletesTable, conversationReadsTable, reviewsTable, shopProductsTable, shopsTable } from "@workspace/db/schema";
+import { eq, and, or, desc, lt, count, gt, ne, sql, isNull } from "drizzle-orm";
 import { authMiddleware, type AuthRequest } from "../middlewares/auth";
 import { publishToUser, publishToUsers, hasActiveSocket } from "../lib/realtime";
 import { getRecipientTokensForUser, sendExpoPush } from "../lib/push";
@@ -80,6 +80,103 @@ async function upsertLastReadPointer(
         updatedAt: new Date(),
       },
     });
+}
+
+/**
+ * Validate that the caller's send request specifies EXACTLY one subject —
+ * either a marketplace listing or a shop product. Returns a normalized
+ * subject pair the caller can pass to `findOrCreateConversation`. Rejects
+ * sends that supply both, neither, or an invalid id.
+ */
+type SendSubject =
+  | { listingId: number; shopProductId: null }
+  | { listingId: null; shopProductId: number };
+
+function parseSendSubject(rawListingId: unknown, rawShopProductId: unknown):
+  | { ok: true; subject: SendSubject }
+  | { ok: false; error: string } {
+  const listingId = rawListingId !== undefined && rawListingId !== null && rawListingId !== ""
+    ? typeof rawListingId === "number" ? rawListingId : parseInt(String(rawListingId))
+    : null;
+  const shopProductId = rawShopProductId !== undefined && rawShopProductId !== null && rawShopProductId !== ""
+    ? typeof rawShopProductId === "number" ? rawShopProductId : parseInt(String(rawShopProductId))
+    : null;
+  const validListing = listingId !== null && Number.isFinite(listingId) && listingId > 0;
+  const validProduct = shopProductId !== null && Number.isFinite(shopProductId) && shopProductId > 0;
+  if (validListing && validProduct) {
+    return { ok: false, error: "Provide either listingId or shopProductId, not both" };
+  }
+  if (!validListing && !validProduct) {
+    return { ok: false, error: "listingId or shopProductId is required" };
+  }
+  if (validListing) return { ok: true, subject: { listingId: listingId!, shopProductId: null } };
+  return { ok: true, subject: { listingId: null, shopProductId: shopProductId! } };
+}
+
+/**
+ * Locate or create the unique conversation for (subject, buyer, seller).
+ * For marketplace listings the seller is `listing.userId`; for shop
+ * products it's the shop owner. The receiver from the request is treated
+ * as the OTHER party — we figure out which side the requester is on by
+ * looking up the subject's true seller. Falls back to the receiver as
+ * seller when the subject row has been deleted, matching the legacy
+ * listing-only behavior so the chat still gets created and the user
+ * isn't blocked from messaging.
+ */
+type FindOrCreateResult =
+  | { ok: true; conversationId: number }
+  | { ok: false; status: number; error: string };
+
+async function findOrCreateConversation(args: {
+  subject: SendSubject;
+  requesterId: number;
+  receiverId: number;
+}): Promise<FindOrCreateResult> {
+  const { subject, requesterId, receiverId } = args;
+  const where = subject.listingId !== null
+    ? eq(conversationsTable.listingId, subject.listingId)
+    : eq(conversationsTable.shopProductId, subject.shopProductId);
+  const existing = await db
+    .select()
+    .from(conversationsTable)
+    .where(
+      and(
+        where,
+        or(
+          and(eq(conversationsTable.buyerId, requesterId), eq(conversationsTable.sellerId, receiverId)),
+          and(eq(conversationsTable.buyerId, receiverId), eq(conversationsTable.sellerId, requesterId)),
+        ),
+      ),
+    )
+    .limit(1);
+  if (existing.length > 0) return { ok: true, conversationId: existing[0].id };
+
+  // Validate subject existence up-front so a missing/deleted listing or
+  // shop product surfaces as a clean 404 instead of leaking out as a
+  // generic 500 from a downstream FK violation.
+  let trueSellerId: number | null = null;
+  if (subject.listingId !== null) {
+    const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, subject.listingId)).limit(1);
+    if (!listing) return { ok: false, status: 404, error: "Listing not found" };
+    trueSellerId = listing.userId;
+  } else {
+    const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, subject.shopProductId)).limit(1);
+    if (!product) return { ok: false, status: 404, error: "Shop product not found" };
+    const [shop] = await db.select().from(shopsTable).where(eq(shopsTable.id, product.shopId)).limit(1);
+    trueSellerId = shop?.ownerId ?? null;
+  }
+  const sellerId = trueSellerId ?? receiverId;
+  const buyerId = sellerId === requesterId ? receiverId : requesterId;
+  const [newConv] = await db
+    .insert(conversationsTable)
+    .values({
+      listingId: subject.listingId,
+      shopProductId: subject.shopProductId,
+      buyerId,
+      sellerId,
+    })
+    .returning();
+  return { ok: true, conversationId: newConv.id };
 }
 
 function buildMessagePreview(text: string | null | undefined): string {
@@ -493,7 +590,24 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
 
     const result = await Promise.all(
       filtered.map(async (conv) => {
-        const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+        // A conversation is scoped to EITHER a listing OR a shop product
+        // (enforced server-side by the `conversations_subject_xor` CHECK
+        // constraint). Branch the subject lookup so shop-product threads
+        // surface the product's title + first image instead of trying to
+        // join an empty listing_id.
+        let listingTitle: string | null = null;
+        let listingImage: string | null = null;
+        let shopProductTitle: string | null = null;
+        let shopProductImage: string | null = null;
+        if (conv.listingId !== null) {
+          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+          listingTitle = listing?.title || "Deleted listing";
+          listingImage = listing?.images?.[0] || null;
+        } else if (conv.shopProductId !== null) {
+          const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, conv.shopProductId)).limit(1);
+          shopProductTitle = product?.title || "Deleted product";
+          shopProductImage = product?.images?.[0] || null;
+        }
         const otherUserId = conv.buyerId === req.userId ? conv.sellerId : conv.buyerId;
         const [otherUser] = await db.select().from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
         const [otherUserReviewCountRow] = await db
@@ -527,8 +641,11 @@ router.get("/messages/conversations", authMiddleware, async (req: AuthRequest, r
         return {
           id: conv.id,
           listingId: conv.listingId,
-          listingTitle: listing?.title || "Deleted listing",
-          listingImage: listing?.images?.[0] || null,
+          listingTitle,
+          listingImage,
+          shopProductId: conv.shopProductId,
+          shopProductTitle,
+          shopProductImage,
           isBuyer: conv.buyerId === req.userId,
           otherUser: {
             id: otherUser.id,
@@ -899,10 +1016,10 @@ router.get("/messages/:conversationId", authMiddleware, async (req: AuthRequest,
 
 router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const { conversationId, receiverId, listingId, text, imageUrl, locationLat, locationLng, locationName, replyToId } = req.body;
+    const { conversationId, receiverId, listingId, shopProductId, text, imageUrl, locationLat, locationLng, locationName, replyToId } = req.body;
 
-    if (!receiverId || !listingId || !text) {
-      res.status(400).json({ error: "receiverId, listingId, and text are required" });
+    if (!receiverId || !text) {
+      res.status(400).json({ error: "receiverId and text are required" });
       return;
     }
 
@@ -917,34 +1034,21 @@ router.post("/messages/send", authMiddleware, async (req: AuthRequest, res) => {
     }
 
     if (!convId) {
-      const existing = await db
-        .select()
-        .from(conversationsTable)
-        .where(
-          and(
-            eq(conversationsTable.listingId, listingId),
-            or(
-              and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, receiverId)),
-              and(eq(conversationsTable.buyerId, receiverId), eq(conversationsTable.sellerId, req.userId!))
-            )
-          )
-        )
-        .limit(1);
-
-      if (existing.length > 0) {
-        convId = existing[0].id;
-      } else {
-        const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
-        const sellerId = listing?.userId || receiverId;
-        const buyerId = sellerId === req.userId ? receiverId : req.userId!;
-
-        const [newConv] = await db.insert(conversationsTable).values({
-          listingId,
-          buyerId,
-          sellerId,
-        }).returning();
-        convId = newConv.id;
+      const subjectResult = parseSendSubject(listingId, shopProductId);
+      if (!subjectResult.ok) {
+        res.status(400).json({ error: subjectResult.error });
+        return;
       }
+      const convResult = await findOrCreateConversation({
+        subject: subjectResult.subject,
+        requesterId: req.userId!,
+        receiverId,
+      });
+      if (!convResult.ok) {
+        res.status(convResult.status).json({ error: convResult.error });
+        return;
+      }
+      convId = convResult.conversationId;
     }
 
     let validReplyToId: number | null = null;
@@ -1019,19 +1123,27 @@ router.post(
         return;
       }
 
-      const parsedListingId = listingId ? parseInt(listingId) : null;
       const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
 
       // Validate identity / required IDs and conversation membership BEFORE
       // touching object storage so a malformed or unauthorized request can't
       // leave behind an orphan blob in the bucket. Mirrors the ordering used
       // by the send-video / send-file routes.
-      if (!parsedReceiverId || !parsedListingId) {
-        res.status(400).json({ error: "receiverId and listingId are required" });
+      if (!parsedReceiverId) {
+        res.status(400).json({ error: "receiverId is required" });
         return;
       }
 
       let convId = conversationId ? parseInt(conversationId) : null;
+      let parsedSubject: SendSubject | null = null;
+      if (!convId) {
+        const subjectResult = parseSendSubject(listingId, req.body.shopProductId);
+        if (!subjectResult.ok) {
+          res.status(400).json({ error: subjectResult.error });
+          return;
+        }
+        parsedSubject = subjectResult.subject;
+      }
 
       if (convId) {
         const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
@@ -1062,35 +1174,17 @@ router.post(
       // /messages/send via scrubInlineImageDataUri).
       const scrubbedBuffer = stripImageMetadata(req.file.buffer, sniffedMime);
 
-      if (!convId) {
-        const existing = await db
-          .select()
-          .from(conversationsTable)
-          .where(
-            and(
-              eq(conversationsTable.listingId, parsedListingId),
-              or(
-                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
-                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
-              )
-            )
-          )
-          .limit(1);
-
-        if (existing.length > 0) {
-          convId = existing[0].id;
-        } else {
-          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
-          const sellerId = listing?.userId || parsedReceiverId;
-          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
-
-          const [newConv] = await db.insert(conversationsTable).values({
-            listingId: parsedListingId,
-            buyerId,
-            sellerId,
-          }).returning();
-          convId = newConv.id;
+      if (!convId && parsedSubject) {
+        const convResult = await findOrCreateConversation({
+          subject: parsedSubject,
+          requesterId: req.userId!,
+          receiverId: parsedReceiverId,
+        });
+        if (!convResult.ok) {
+          res.status(convResult.status).json({ error: convResult.error });
+          return;
         }
+        convId = convResult.conversationId;
       }
 
       let validReplyToId: number | null = null;
@@ -1169,18 +1263,26 @@ router.post(
         return;
       }
 
-      const parsedListingId = listingId ? parseInt(listingId) : null;
       const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
 
       // Validate identity / required IDs and conversation membership BEFORE
       // streaming the bytes to object storage so a malformed or unauthorized
       // request can't leave behind an orphan blob in the bucket.
-      if (!parsedReceiverId || !parsedListingId) {
-        res.status(400).json({ error: "receiverId and listingId are required" });
+      if (!parsedReceiverId) {
+        res.status(400).json({ error: "receiverId is required" });
         return;
       }
 
       let convId = conversationId ? parseInt(conversationId) : null;
+      let parsedSubject: SendSubject | null = null;
+      if (!convId) {
+        const subjectResult = parseSendSubject(listingId, req.body.shopProductId);
+        if (!subjectResult.ok) {
+          res.status(400).json({ error: subjectResult.error });
+          return;
+        }
+        parsedSubject = subjectResult.subject;
+      }
 
       if (convId) {
         const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
@@ -1188,6 +1290,23 @@ router.post(
           res.status(403).json({ error: "Not authorized for this conversation" });
           return;
         }
+      }
+
+      // Resolve subject -> conversation BEFORE streaming bytes to object
+      // storage so a non-existent listing/shop product or invalid subject
+      // doesn't leave an orphan blob behind (mirrors the image/file send
+      // ordering).
+      if (!convId && parsedSubject) {
+        const convResult = await findOrCreateConversation({
+          subject: parsedSubject,
+          requesterId: req.userId!,
+          receiverId: parsedReceiverId,
+        });
+        if (!convResult.ok) {
+          res.status(convResult.status).json({ error: convResult.error });
+          return;
+        }
+        convId = convResult.conversationId;
       }
 
       const mimeType = req.file.mimetype || "video/mp4";
@@ -1202,37 +1321,6 @@ router.post(
         console.error("Send video: object storage upload failed:", err);
         res.status(500).json({ error: "Failed to upload video" });
         return;
-      }
-
-      if (!convId) {
-        const existing = await db
-          .select()
-          .from(conversationsTable)
-          .where(
-            and(
-              eq(conversationsTable.listingId, parsedListingId),
-              or(
-                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
-                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
-              )
-            )
-          )
-          .limit(1);
-
-        if (existing.length > 0) {
-          convId = existing[0].id;
-        } else {
-          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
-          const sellerId = listing?.userId || parsedReceiverId;
-          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
-
-          const [newConv] = await db.insert(conversationsTable).values({
-            listingId: parsedListingId,
-            buyerId,
-            sellerId,
-          }).returning();
-          convId = newConv.id;
-        }
       }
 
       let validReplyToId: number | null = null;
@@ -1292,15 +1380,23 @@ router.post(
       const mimeType = req.file.mimetype || "application/octet-stream";
       const name = fileName || req.file.originalname || "file";
 
-      const parsedListingId = listingId ? parseInt(listingId) : null;
       const parsedReceiverId = receiverId ? parseInt(receiverId) : null;
 
-      if (!parsedReceiverId || !parsedListingId) {
-        res.status(400).json({ error: "receiverId and listingId are required" });
+      if (!parsedReceiverId) {
+        res.status(400).json({ error: "receiverId is required" });
         return;
       }
 
       let convId = conversationId ? parseInt(conversationId) : null;
+      let parsedSubject: SendSubject | null = null;
+      if (!convId) {
+        const subjectResult = parseSendSubject(listingId, req.body.shopProductId);
+        if (!subjectResult.ok) {
+          res.status(400).json({ error: subjectResult.error });
+          return;
+        }
+        parsedSubject = subjectResult.subject;
+      }
 
       if (convId) {
         const [existingConv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
@@ -1310,35 +1406,17 @@ router.post(
         }
       }
 
-      if (!convId) {
-        const existing = await db
-          .select()
-          .from(conversationsTable)
-          .where(
-            and(
-              eq(conversationsTable.listingId, parsedListingId),
-              or(
-                and(eq(conversationsTable.buyerId, req.userId!), eq(conversationsTable.sellerId, parsedReceiverId)),
-                and(eq(conversationsTable.buyerId, parsedReceiverId), eq(conversationsTable.sellerId, req.userId!))
-              )
-            )
-          )
-          .limit(1);
-
-        if (existing.length > 0) {
-          convId = existing[0].id;
-        } else {
-          const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, parsedListingId)).limit(1);
-          const sellerId = listing?.userId || parsedReceiverId;
-          const buyerId = sellerId === req.userId ? parsedReceiverId : req.userId!;
-
-          const [newConv] = await db.insert(conversationsTable).values({
-            listingId: parsedListingId,
-            buyerId,
-            sellerId,
-          }).returning();
-          convId = newConv.id;
+      if (!convId && parsedSubject) {
+        const convResult = await findOrCreateConversation({
+          subject: parsedSubject,
+          requesterId: req.userId!,
+          receiverId: parsedReceiverId,
+        });
+        if (!convResult.ok) {
+          res.status(convResult.status).json({ error: convResult.error });
+          return;
         }
+        convId = convResult.conversationId;
       }
 
       let validReplyToId: number | null = null;

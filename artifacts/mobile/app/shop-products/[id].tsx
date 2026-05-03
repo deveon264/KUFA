@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -96,15 +95,23 @@ export default function ShopProductDetailScreen() {
     ? PRICE_TYPE_LABELS[product.priceType] ?? ""
     : "";
 
-  const onWhatsApp = () => {
-    if (!product.contactPhone) return;
-    const digits = product.contactPhone.replace(/[^0-9]/g, "");
-    Linking.openURL(`https://wa.me/${digits}`);
-  };
-
-  const onCall = () => {
-    if (!product.contactPhone) return;
-    Linking.openURL(`tel:${product.contactPhone}`);
+  const onMessageShop = () => {
+    if (typeof shop.ownerId !== "number") return;
+    if (!user) {
+      router.push("/auth");
+      return;
+    }
+    router.push({
+      pathname: "/chat/[id]",
+      params: {
+        id: "new",
+        receiverId: String(shop.ownerId),
+        shopProductId: String(product.id),
+        otherUserName: shop.name,
+        otherUserVerified: shop.ownerVerified ? "1" : "0",
+        listingTitle: product.title,
+      },
+    });
   };
 
   return (
@@ -253,24 +260,16 @@ export default function ShopProductDetailScreen() {
             </Text>
           </Pressable>
         ) : (
-          <>
-            <Pressable
-              style={[styles.ctaPrimary, { backgroundColor: colors.text }]}
-              onPress={onCall}
-            >
-              <Feather name="phone" size={16} color={colors.background} />
-              <Text style={[styles.ctaPrimaryText, { color: colors.background }]}>
-                Call
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.ctaPrimary, { backgroundColor: "#25D366" }]}
-              onPress={onWhatsApp}
-            >
-              <Ionicons name="logo-whatsapp" size={18} color="#fff" />
-              <Text style={styles.ctaPrimaryText}>WhatsApp</Text>
-            </Pressable>
-          </>
+          <Pressable
+            style={[styles.ctaPrimary, { backgroundColor: colors.text }]}
+            onPress={onMessageShop}
+            disabled={typeof shop.ownerId !== "number"}
+          >
+            <Feather name="message-circle" size={16} color={colors.background} />
+            <Text style={[styles.ctaPrimaryText, { color: colors.background }]}>
+              Message Shop
+            </Text>
+          </Pressable>
         )}
       </View>
     </View>

@@ -4010,7 +4010,12 @@ export const sendImageMessage = async (
     formData.append(`conversationId`, sendImageMessageBody.conversationId);
   }
   formData.append(`receiverId`, sendImageMessageBody.receiverId);
-  formData.append(`listingId`, sendImageMessageBody.listingId);
+  if (sendImageMessageBody.listingId !== undefined) {
+    formData.append(`listingId`, sendImageMessageBody.listingId);
+  }
+  if (sendImageMessageBody.shopProductId !== undefined) {
+    formData.append(`shopProductId`, sendImageMessageBody.shopProductId);
+  }
   if (sendImageMessageBody.replyToId !== undefined) {
     formData.append(`replyToId`, sendImageMessageBody.replyToId);
   }
@@ -4109,7 +4114,12 @@ export const sendVideoMessage = async (
     formData.append(`conversationId`, sendVideoMessageBody.conversationId);
   }
   formData.append(`receiverId`, sendVideoMessageBody.receiverId);
-  formData.append(`listingId`, sendVideoMessageBody.listingId);
+  if (sendVideoMessageBody.listingId !== undefined) {
+    formData.append(`listingId`, sendVideoMessageBody.listingId);
+  }
+  if (sendVideoMessageBody.shopProductId !== undefined) {
+    formData.append(`shopProductId`, sendVideoMessageBody.shopProductId);
+  }
   if (sendVideoMessageBody.replyToId !== undefined) {
     formData.append(`replyToId`, sendVideoMessageBody.replyToId);
   }
@@ -4211,7 +4221,12 @@ export const sendFileMessage = async (
     formData.append(`conversationId`, sendFileMessageBody.conversationId);
   }
   formData.append(`receiverId`, sendFileMessageBody.receiverId);
-  formData.append(`listingId`, sendFileMessageBody.listingId);
+  if (sendFileMessageBody.listingId !== undefined) {
+    formData.append(`listingId`, sendFileMessageBody.listingId);
+  }
+  if (sendFileMessageBody.shopProductId !== undefined) {
+    formData.append(`shopProductId`, sendFileMessageBody.shopProductId);
+  }
   if (sendFileMessageBody.replyToId !== undefined) {
     formData.append(`replyToId`, sendFileMessageBody.replyToId);
   }

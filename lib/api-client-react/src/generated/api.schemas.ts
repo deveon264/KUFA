@@ -434,9 +434,12 @@ export interface ImageUploadResponse {
 
 export interface Conversation {
   id: number;
-  listingId: number;
-  listingTitle: string;
+  listingId?: number | null;
+  listingTitle?: string | null;
   listingImage?: string | null;
+  shopProductId?: number | null;
+  shopProductTitle?: string | null;
+  shopProductImage?: string | null;
   isBuyer?: boolean;
   otherUser: SellerInfo;
   lastMessage?: string | null;
@@ -474,7 +477,8 @@ export interface Message {
 export interface SendMessageRequest {
   conversationId?: number;
   receiverId: number;
-  listingId: number;
+  listingId?: number | null;
+  shopProductId?: number | null;
   text: string;
   imageUrl?: string;
   locationLat?: string;
@@ -498,7 +502,8 @@ export interface SendImageMessageBody {
   text?: string;
   conversationId?: string;
   receiverId: string;
-  listingId: string;
+  listingId?: string;
+  shopProductId?: string;
   replyToId?: string;
 }
 
@@ -506,7 +511,8 @@ export interface SendVideoMessageBody {
   video: Blob;
   conversationId?: string;
   receiverId: string;
-  listingId: string;
+  listingId?: string;
+  shopProductId?: string;
   replyToId?: string;
 }
 
@@ -515,7 +521,8 @@ export interface SendFileMessageBody {
   fileName?: string;
   conversationId?: string;
   receiverId: string;
-  listingId: string;
+  listingId?: string;
+  shopProductId?: string;
   replyToId?: string;
 }
 

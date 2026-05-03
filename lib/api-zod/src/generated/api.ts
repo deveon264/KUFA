@@ -633,9 +633,12 @@ export const GetConversationsQueryParams = zod.object({
 
 export const GetConversationsResponseItem = zod.object({
   id: zod.number(),
-  listingId: zod.number(),
-  listingTitle: zod.string(),
+  listingId: zod.number().nullish(),
+  listingTitle: zod.string().nullish(),
   listingImage: zod.string().nullish(),
+  shopProductId: zod.number().nullish(),
+  shopProductTitle: zod.string().nullish(),
+  shopProductImage: zod.string().nullish(),
   isBuyer: zod.boolean().optional(),
   otherUser: zod.object({
     id: zod.number(),
@@ -792,7 +795,8 @@ export const GetMessagesResponse = zod.array(GetMessagesResponseItem);
 export const SendMessageBody = zod.object({
   conversationId: zod.number().optional(),
   receiverId: zod.number(),
-  listingId: zod.number(),
+  listingId: zod.number().nullish(),
+  shopProductId: zod.number().nullish(),
   text: zod.string(),
   imageUrl: zod.string().optional(),
   locationLat: zod.string().optional(),
@@ -809,7 +813,8 @@ export const SendImageMessageBody = zod.object({
   text: zod.string().optional(),
   conversationId: zod.string().optional(),
   receiverId: zod.string(),
-  listingId: zod.string(),
+  listingId: zod.string().optional(),
+  shopProductId: zod.string().optional(),
   replyToId: zod.string().optional(),
 });
 
@@ -820,7 +825,8 @@ export const SendVideoMessageBody = zod.object({
   video: zod.instanceof(File),
   conversationId: zod.string().optional(),
   receiverId: zod.string(),
-  listingId: zod.string(),
+  listingId: zod.string().optional(),
+  shopProductId: zod.string().optional(),
   replyToId: zod.string().optional(),
 });
 
@@ -832,7 +838,8 @@ export const SendFileMessageBody = zod.object({
   fileName: zod.string().optional(),
   conversationId: zod.string().optional(),
   receiverId: zod.string(),
-  listingId: zod.string(),
+  listingId: zod.string().optional(),
+  shopProductId: zod.string().optional(),
   replyToId: zod.string().optional(),
 });
 

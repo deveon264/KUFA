@@ -9,6 +9,7 @@ import {
   conversationPinsTable,
   conversationSoftDeletesTable,
   shopsTable,
+  shopProductsTable,
 } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
@@ -147,6 +148,33 @@ export async function createUser(name = "User"): Promise<{
   return { id: user.id, name: user.name, token };
 }
 
+/**
+ * Inserts a shop product owned by `ownerId`. Auto-creates an approved shop
+ * + ensures a category exists, mirroring `createListing` for the
+ * shop-product chat-subject path.
+ */
+export async function createShopProduct(
+  ownerId: number,
+  overrides: Partial<{ shopId: number; title: string; status: "draft" | "active" | "paused" | "sold_out" }> = {},
+): Promise<{ productId: number; shopId: number }> {
+  const catId = await ensureCategory();
+  const shopId = overrides.shopId ?? (await seedApprovedShop(ownerId));
+  const [row] = await db
+    .insert(shopProductsTable)
+    .values({
+      shopId,
+      title: overrides.title ?? "Shop Product",
+      description: "Test shop product",
+      price: 250,
+      categoryId: catId,
+      city: "Windhoek",
+      contactPhone: "0000000000",
+      status: overrides.status ?? "active",
+    })
+    .returning();
+  return { productId: row.id, shopId };
+}
+
 export async function createListing(ownerId: number): Promise<number> {
   const catId = await ensureCategory();
   const [row] = await db
@@ -210,4 +238,6 @@ export {
   usersTable,
   listingsTable,
   categoriesTable,
+  shopsTable,
+  shopProductsTable,
 };

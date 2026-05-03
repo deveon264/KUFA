@@ -3089,9 +3089,20 @@ components:
           type: integer
         listingId:
           type: integer
+          nullable: true
         listingTitle:
           type: string
+          nullable: true
         listingImage:
+          type: string
+          nullable: true
+        shopProductId:
+          type: integer
+          nullable: true
+        shopProductTitle:
+          type: string
+          nullable: true
+        shopProductImage:
           type: string
           nullable: true
         isBuyer:
@@ -3123,8 +3134,6 @@ components:
           nullable: true
       required:
         - id
-        - listingId
-        - listingTitle
         - otherUser
         - unreadCount
         - lastReadMessageId
@@ -3185,6 +3194,10 @@ components:
           type: integer
         listingId:
           type: integer
+          nullable: true
+        shopProductId:
+          type: integer
+          nullable: true
         text:
           type: string
         imageUrl:
@@ -3199,7 +3212,6 @@ components:
           type: integer
       required:
         - receiverId
-        - listingId
         - text
 
     CreateReportRequest:
@@ -3238,12 +3250,13 @@ components:
           type: string
         listingId:
           type: string
+        shopProductId:
+          type: string
         replyToId:
           type: string
       required:
         - image
         - receiverId
-        - listingId
 
     SendVideoMessageBody:
       type: object
@@ -3257,12 +3270,13 @@ components:
           type: string
         listingId:
           type: string
+        shopProductId:
+          type: string
         replyToId:
           type: string
       required:
         - video
         - receiverId
-        - listingId
 
     SendFileMessageBody:
       type: object
@@ -3278,12 +3292,13 @@ components:
           type: string
         listingId:
           type: string
+        shopProductId:
+          type: string
         replyToId:
           type: string
       required:
         - file
         - receiverId
-        - listingId
 
     ReviewEligibilityResponse:
       type: object

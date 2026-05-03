@@ -11,6 +11,7 @@ export interface SendImageMessageBody {
   text?: string;
   conversationId?: string;
   receiverId: string;
-  listingId: string;
+  listingId?: string;
+  shopProductId?: string;
   replyToId?: string;
 }

@@ -9,7 +9,8 @@
 export interface SendMessageRequest {
   conversationId?: number;
   receiverId: number;
-  listingId: number;
+  listingId?: number | null;
+  shopProductId?: number | null;
   text: string;
   imageUrl?: string;
   locationLat?: string;

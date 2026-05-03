@@ -393,11 +393,12 @@ export default function ChatScreen() {
   const colors = useColors();
   const { isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const { id, receiverId, listingId, otherUserName, otherUserVerified, listingTitle } =
+  const { id, receiverId, listingId, shopProductId, otherUserName, otherUserVerified, listingTitle } =
     useLocalSearchParams<{
       id: string;
       receiverId?: string;
       listingId?: string;
+      shopProductId?: string;
       otherUserName?: string;
       otherUserVerified?: string;
       listingTitle?: string;
@@ -469,22 +470,26 @@ export default function ChatScreen() {
 
   const { data: conversations } = useGetConversations(undefined, {
     query: {
-      enabled: id === "new" && !convId && !!token && !!receiverId && !!listingId,
+      enabled: id === "new" && !convId && !!token && !!receiverId && (!!listingId || !!shopProductId),
     },
   });
 
   useEffect(() => {
     if (id === "new" && !convId && conversations && Array.isArray(conversations)) {
       const rId = parseInt(receiverId || "0");
-      const lId = parseInt(listingId || "0");
-      const existing = (conversations as any[]).find(
-        (c: any) => c.listingId === lId && c.otherUser?.id === rId
-      );
+      const lId = listingId ? parseInt(listingId) : null;
+      const spId = shopProductId ? parseInt(shopProductId) : null;
+      const existing = (conversations as any[]).find((c: any) => {
+        if (c.otherUser?.id !== rId) return false;
+        if (lId !== null) return c.listingId === lId;
+        if (spId !== null) return c.shopProductId === spId;
+        return false;
+      });
       if (existing) {
         setConvId(existing.id);
       }
     }
-  }, [id, convId, conversations, receiverId, listingId]);
+  }, [id, convId, conversations, receiverId, listingId, shopProductId]);
 
   const { data: reviewEligibility } = useCheckReviewEligibility(convId ?? 0, {
     query: {
@@ -1033,7 +1038,8 @@ export default function ChatScreen() {
       const body: {
         text: string;
         receiverId: number;
-        listingId: number;
+        listingId?: number;
+        shopProductId?: number;
         conversationId?: number;
         imageUrl?: string;
         locationLat?: string;
@@ -1043,8 +1049,12 @@ export default function ChatScreen() {
       } = {
         text: messageText,
         receiverId: parseInt(receiverId || "0"),
-        listingId: parseInt(listingId || "0"),
       };
+      if (shopProductId) {
+        body.shopProductId = parseInt(shopProductId);
+      } else if (listingId) {
+        body.listingId = parseInt(listingId);
+      }
       if (currentConvId) body.conversationId = currentConvId;
       if (overrides?.imageUrl) body.imageUrl = overrides.imageUrl;
       if (overrides?.locationLat) body.locationLat = overrides.locationLat;
@@ -1123,7 +1133,7 @@ export default function ChatScreen() {
     } finally {
       setSending(false);
     }
-  }, [newMessage, token, convId, receiverId, listingId, sendMessageMutation, queryClient, replyingTo, sendTyping, triggerContextualPrompt, user?.id, replaceTempMessage, markUploadFailed]);
+  }, [newMessage, token, convId, receiverId, listingId, shopProductId, sendMessageMutation, queryClient, replyingTo, sendTyping, triggerContextualPrompt, user?.id, replaceTempMessage, markUploadFailed]);
 
   // The actual photo upload work, parameterised by the picked asset +
   // captured replyId so the failure alert's "Try again" button can
@@ -1196,7 +1206,8 @@ export default function ChatScreen() {
                 text: "📷 Photo",
                 conversationId: currentConvId ? String(currentConvId) : undefined,
                 receiverId: String(receiverId || ""),
-                listingId: String(listingId || ""),
+                listingId: shopProductId ? undefined : String(listingId || ""),
+                shopProductId: shopProductId ? String(shopProductId) : undefined,
                 replyToId: replyId ? String(replyId) : undefined,
               },
               buildUploadOptionsForTemp(tempId, controller),
@@ -1258,7 +1269,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, shopProductId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   // Latest-closure ref so the failure alert's "Try again" button always
@@ -1406,7 +1417,8 @@ export default function ChatScreen() {
                 } as unknown as Blob,
                 conversationId: currentConvId ? String(currentConvId) : undefined,
                 receiverId: String(receiverId || ""),
-                listingId: String(listingId || ""),
+                listingId: shopProductId ? undefined : String(listingId || ""),
+                shopProductId: shopProductId ? String(shopProductId) : undefined,
                 replyToId: replyId ? String(replyId) : undefined,
               },
               buildUploadOptionsForTemp(tempId, controller),
@@ -1461,7 +1473,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, shopProductId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performVideoUploadRef = useRef(performVideoUpload);
@@ -1546,7 +1558,8 @@ export default function ChatScreen() {
                 fileName: file.name,
                 conversationId: currentConvId ? String(currentConvId) : undefined,
                 receiverId: String(receiverId || ""),
-                listingId: String(listingId || ""),
+                listingId: shopProductId ? undefined : String(listingId || ""),
+                shopProductId: shopProductId ? String(shopProductId) : undefined,
                 replyToId: replyId ? String(replyId) : undefined,
               },
               buildUploadOptionsForTemp(tempId, controller),
@@ -1600,7 +1613,7 @@ export default function ChatScreen() {
         }
       }
     },
-    [convId, receiverId, listingId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
+    [convId, receiverId, listingId, shopProductId, user?.id, queryClient, triggerContextualPrompt, buildUploadOptionsForTemp, resetUploadProgress, removeTempMessage, replaceTempMessage, markUploadFailed],
   );
 
   const performFileUploadRef = useRef(performFileUpload);

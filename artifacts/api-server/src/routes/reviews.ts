@@ -39,6 +39,14 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
+    // Reviews are listing-scoped — shop_product conversations are not
+    // reviewable yet, so reject those up front rather than inserting a
+    // null listingId that would violate the reviews table constraint.
+    if (conversation.listingId === null) {
+      res.status(400).json({ error: "This conversation is not reviewable" });
+      return;
+    }
+
     const existing = await db
       .select()
       .from(reviewsTable)
@@ -58,7 +66,7 @@ router.post("/reviews", authMiddleware, async (req: AuthRequest, res) => {
     const [review] = await db.insert(reviewsTable).values({
       reviewerId,
       sellerId: conversation.sellerId,
-      listingId: conversation.listingId,
+      listingId: conversation.listingId!,
       conversationId: parseInt(conversationId),
       rating: parseFloat(rating),
       comment: comment || null,

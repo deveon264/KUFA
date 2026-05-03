@@ -9,9 +9,12 @@ import type { SellerInfo } from "./sellerInfo";
 
 export interface Conversation {
   id: number;
-  listingId: number;
-  listingTitle: string;
+  listingId?: number | null;
+  listingTitle?: string | null;
   listingImage?: string | null;
+  shopProductId?: number | null;
+  shopProductTitle?: string | null;
+  shopProductImage?: string | null;
   isBuyer?: boolean;
   otherUser: SellerInfo;
   lastMessage?: string | null;
