@@ -441,6 +441,7 @@ export interface Conversation {
   shopProductTitle?: string | null;
   shopProductImage?: string | null;
   shopProductPrice?: number | null;
+  shopProductShopName?: string | null;
   isBuyer?: boolean;
   otherUser: SellerInfo;
   lastMessage?: string | null;

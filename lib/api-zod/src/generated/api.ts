@@ -640,6 +640,7 @@ export const GetConversationsResponseItem = zod.object({
   shopProductTitle: zod.string().nullish(),
   shopProductImage: zod.string().nullish(),
   shopProductPrice: zod.number().nullish(),
+  shopProductShopName: zod.string().nullish(),
   isBuyer: zod.boolean().optional(),
   otherUser: zod.object({
     id: zod.number(),

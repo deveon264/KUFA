@@ -168,6 +168,8 @@ describe("GET /api/messages/conversations (shop_product subject)", () => {
     expect(conv.shopProductId).toBe(productId);
     expect(conv.shopProductTitle).toBe("Hand-stitched Bag");
     expect(typeof conv.shopProductPrice).toBe("number");
+    expect(typeof conv.shopProductShopName).toBe("string");
+    expect((conv.shopProductShopName as string).length).toBeGreaterThan(0);
     expect(conv.listingId).toBeNull();
     expect(conv.listingTitle).toBeNull();
   });

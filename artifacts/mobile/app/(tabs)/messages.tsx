@@ -54,6 +54,7 @@ interface ConversationItem {
   shopProductTitle?: string | null;
   shopProductImage?: string | null;
   shopProductPrice?: number | null;
+  shopProductShopName?: string | null;
   isBuyer?: boolean;
   otherUser: {
     id: number;
@@ -216,7 +217,9 @@ function SwipeableConversation({
               receiverId: item.otherUser?.id?.toString() ?? "",
               listingId: item.shopProductId ? "" : item.listingId?.toString() ?? "",
               shopProductId: item.shopProductId ? item.shopProductId.toString() : "",
-              otherUserName: item.otherUser?.name ?? "",
+              otherUserName: item.shopProductId
+                ? (item.shopProductShopName ?? item.otherUser?.name ?? "")
+                : (item.otherUser?.name ?? ""),
               otherUserVerified: item.otherUser?.isVerified ? "1" : "0",
               listingTitle: subjectTitle,
             },

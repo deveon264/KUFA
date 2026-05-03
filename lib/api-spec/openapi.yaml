@@ -3108,6 +3108,9 @@ components:
         shopProductPrice:
           type: number
           nullable: true
+        shopProductShopName:
+          type: string
+          nullable: true
         isBuyer:
           type: boolean
         otherUser:
