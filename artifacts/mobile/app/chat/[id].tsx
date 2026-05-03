@@ -434,7 +434,13 @@ export default function ChatScreen() {
     // Retry/Delete sheet) is shared across kinds. Text sends don't have a
     // streaming upload to abort, but we still keep an unused
     // AbortController on the entry to keep the shape uniform.
-    kind: "image" | "video" | "file" | "text";
+    //
+    // "passthrough" covers override-driven sends through `sendMessage`
+    // that hand the server an existing imageUrl or a location pair
+    // (lat/lng/name) instead of streaming bytes — added in task-224 so
+    // location shares and shared-image-URL sends share the same auto-
+    // retry + failed-bubble UX as plain text and media uploads.
+    kind: "image" | "video" | "file" | "text" | "passthrough";
     progress: number;
     controller: AbortController;
     status: "uploading" | "failed";
@@ -973,15 +979,25 @@ export default function ChatScreen() {
         ? (overrides.replyToId ?? null)
         : (replyingTo?.id ?? null);
     const currentConvId = convId;
-    // Plain text sends (no media URL passthrough, no shared location) opt
-    // into the same optimistic-bubble + failed-state plumbing the media
-    // flows use (task-215). Location / imageUrl overrides keep their old
-    // behavior (silent temp removal on failure) to avoid widening the
-    // scope of this task to other bubble kinds.
-    const isTextOnly =
-      !overrides?.imageUrl &&
-      !overrides?.locationLat &&
-      !overrides?.locationLng;
+    // Pre task-224 only plain text sends (no imageUrl passthrough, no
+    // shared location) got the optimistic-bubble + failed-state +
+    // auto-retry plumbing the media flows added in task-215 / task-222.
+    // Location shares and shared-image-URL passthrough sends silently
+    // dropped their temp on failure and skipped the quiet retry, which
+    // on a flaky network meant a dropped location share just vanished.
+    // Task-224 unifies all `sendMessage` paths under the same
+    // pending-uploads bookkeeping so they share the same UX. The
+    // `passthrough` kind tags entries that came in via overrides
+    // (location coords or an existing imageUrl) so the renderer can
+    // reconstruct the right retry payload from the bubble.
+    const hasOverridePayload = !!(
+      overrides?.imageUrl ||
+      overrides?.locationLat ||
+      overrides?.locationLng
+    );
+    const uploadKind: "text" | "passthrough" = hasOverridePayload
+      ? "passthrough"
+      : "text";
 
     const tempMsg: ChatMessage = {
       id: tempId,
@@ -1004,35 +1020,36 @@ export default function ChatScreen() {
         return [...(old as ChatMessage[]), tempMsg];
       });
       flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
-    } else if (isTextOnly) {
+    } else {
       // Brand-new conversation: there's no react-query cache to write
       // into yet (the messages query is disabled until convId is set), so
       // park the temp alongside the media flow's pendingNewConvMessages.
       // Without this stash, a failed first-message send would have nothing
-      // on screen to flip into the red error state.
+      // on screen to flip into the red error state. Task-224 widened this
+      // from text-only to all sendMessage paths so a first-message
+      // location share / imageUrl passthrough also gets an optimistic
+      // bubble that can flip to "failed" instead of vanishing.
       setPendingNewConvMessages((prev) => [...prev, tempMsg]);
       flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
 
     // Hoisted out of the setPendingUploads lambda below so the same
     // controller's `signal` can be passed to `runUploadWithAutoRetry`
-    // (task-222). The chat composer doesn't expose a cancel affordance
-    // for text sends today, so the signal will essentially never fire
-    // — but keeping the wiring uniform with the media flows means a
-    // future "tap to cancel a pending text send" feature drops in
-    // without re-plumbing the auto-retry helper.
-    const textSendController = isTextOnly ? new AbortController() : null;
-    if (isTextOnly && textSendController) {
-      setPendingUploads((prev) => ({
-        ...prev,
-        [tempId]: {
-          kind: "text",
-          progress: 0,
-          controller: textSendController,
-          status: "uploading",
-        },
-      }));
-    }
+    // (task-222 / task-224). The chat composer doesn't expose a cancel
+    // affordance for text or override sends today, so the signal will
+    // essentially never fire — but keeping the wiring uniform with the
+    // media flows means a future "tap to cancel a pending send" feature
+    // drops in without re-plumbing the auto-retry helper.
+    const sendController = new AbortController();
+    setPendingUploads((prev) => ({
+      ...prev,
+      [tempId]: {
+        kind: uploadKind,
+        progress: 0,
+        controller: sendController,
+        status: "uploading",
+      },
+    }));
 
     try {
       const body: {
@@ -1062,39 +1079,32 @@ export default function ChatScreen() {
       if (overrides?.locationName) body.locationName = overrides.locationName;
       if (replyId) body.replyToId = replyId;
 
-      // Plain text sends quietly retry once on flaky-network /
+      // All sendMessage paths quietly retry once on flaky-network /
       // transient-server failures before the catch-block flips the
-      // optimistic bubble into the failed state (task-222). This mirrors
-      // the media flow added in task-211 — one transparent second
-      // attempt for transient errors (network drop, 5xx, 408/425/429),
-      // and an immediate failure for non-transient ones (4xx
-      // validation, auth, blocked) so the user-causable rejections
-      // still surface the red bubble straight away.
-      //
-      // Override-driven sends (location share, imageUrl passthrough)
-      // intentionally skip the wrapper to keep their old behavior
-      // (silent temp removal on failure) — extending the failed-bubble
-      // UX to those kinds is tracked separately.
-      const data = isTextOnly
-        ? await runUploadWithAutoRetry(
-            () => sendMessageMutation.mutateAsync({ data: body }),
-            { signal: textSendController?.signal },
-          )
-        : await sendMessageMutation.mutateAsync({ data: body });
+      // optimistic bubble into the failed state (task-222 + task-224).
+      // This mirrors the media flow added in task-211 — one transparent
+      // second attempt for transient errors (network drop, 5xx,
+      // 408/425/429), and an immediate failure for non-transient ones
+      // (4xx validation, auth, blocked) so the user-causable rejections
+      // still surface the red bubble straight away. Pre task-224 only
+      // text sends went through the wrapper; location shares and
+      // imageUrl passthrough sends now share it too.
+      const data = await runUploadWithAutoRetry(
+        () => sendMessageMutation.mutateAsync({ data: body }),
+        { signal: sendController.signal },
+      );
       const msg = data as ChatMessage;
       if (!currentConvId && msg.conversationId) {
         setConvId(msg.conversationId);
       }
 
       const resolvedConvId = currentConvId || msg.conversationId;
-      if (isTextOnly && resolvedConvId) {
+      if (resolvedConvId) {
         // Swap the temp bubble for the real server message in-place so
         // there's no flicker between "optimistic temp" and "refetched
         // real". replaceTempMessage also clears the pendingUploads /
         // pendingNewConvMessages entries.
         replaceTempMessage(resolvedConvId, tempId, msg);
-      }
-      if (resolvedConvId) {
         queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(resolvedConvId) });
       }
       // Only the composer-driven send (no overrides) owns the reply
@@ -1114,22 +1124,14 @@ export default function ChatScreen() {
       void triggerContextualPrompt("firstMessage");
     } catch (e) {
       console.error("Failed to send message:", e);
-      if (isTextOnly) {
-        // Keep the optimistic bubble on screen with a red error indicator
-        // (matches the media bubble flow added in task-213) instead of
-        // silently dropping it back into the input field. The renderer
-        // surfaces a tap-for-options affordance with Retry / Delete.
-        markUploadFailed(tempId, "Failed to send message");
-      } else if (currentConvId) {
-        // Legacy behavior preserved for the non-text overrides path
-        // (location share, imageUrl passthrough): silently remove the
-        // temp so the user isn't left with a phantom bubble. Surfacing
-        // the failure for those bubble kinds is out of scope for this task.
-        queryClient.setQueryData(getGetMessagesQueryKey(currentConvId), (old: any) => {
-          if (!old) return [];
-          return (old as ChatMessage[]).filter((m) => m.id !== tempId);
-        });
-      }
+      // Keep the optimistic bubble on screen with a red error indicator
+      // (matches the media bubble flow added in task-213) instead of
+      // silently dropping it. Task-224 unified this across all
+      // sendMessage paths — text, location share, and imageUrl
+      // passthrough — so a dropped location share no longer just
+      // vanishes on a flaky network. The renderer for each bubble kind
+      // surfaces a tap-for-options affordance with Retry / Delete.
+      markUploadFailed(tempId, "Failed to send message");
     } finally {
       setSending(false);
     }
@@ -2070,11 +2072,21 @@ export default function ChatScreen() {
       const gridLeft = -(1 + fracX) * TILE_SIZE + MAP_W / 2;
       const gridTop = -(1 + fracY) * TILE_SIZE + MAP_H / 2;
 
+      // Location-share sends go through `sendMessage` with override
+      // payloads; on a final failure their pending entry flips to
+      // `kind: "passthrough", status: "failed"` (task-224). The bubble
+      // stays on screen with the same red overlay used by media uploads
+      // so a dropped location share doesn't silently vanish on a flaky
+      // network. Tapping the overlay opens the Retry/Delete sheet, with
+      // Retry re-running `sendMessage` with the SAME location coords
+      // captured from the temp bubble itself.
+      const isLocationFailed =
+        pendingUpload?.kind === "passthrough" && pendingUpload.status === "failed";
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
             style={[styles.messageBubble, isMe ? styles.myMessage : styles.theirMessage, { padding: 4, overflow: "hidden", maxWidth: 280 }]}
-            onPress={() => openMap(item.locationLat!, item.locationLng!, item.locationName)}
+            onPress={isLocationFailed ? undefined : () => openMap(item.locationLat!, item.locationLng!, item.locationName)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -2099,6 +2111,41 @@ export default function ChatScreen() {
                 </View>
                 <View style={styles.locationPinShadow} />
               </View>
+              {isLocationFailed && (
+                <MediaUploadOverlay
+                  progress={0}
+                  status="failed"
+                  errorMessage={pendingUpload!.errorMessage}
+                  onCancel={() => {}}
+                  onErrorPress={() =>
+                    presentFailedUploadOptions(
+                      item.id,
+                      item.conversationId,
+                      pendingUpload!.errorMessage,
+                      () => {
+                        // Snapshot the bubble's payload BEFORE removing
+                        // the temp so the retry re-sends the exact same
+                        // location coords/name (not the composer's
+                        // current text or `replyingTo`).
+                        const retryLat = item.locationLat ?? undefined;
+                        const retryLng = item.locationLng ?? undefined;
+                        const retryName = item.locationName ?? undefined;
+                        const retryText = item.text;
+                        const retryReplyId = item.replyToId ?? null;
+                        removeTempMessage(item.conversationId, item.id);
+                        void sendMessage({
+                          text: retryText,
+                          locationLat: retryLat,
+                          locationLng: retryLng,
+                          locationName: retryName,
+                          replyToId: retryReplyId,
+                        });
+                      },
+                      "Failed to send",
+                    )
+                  }
+                />
+              )}
             </View>
             <View style={styles.locationInfoBar}>
               <Feather name="map-pin" size={14} color={isMe ? "rgba(255,255,255,0.8)" : colors.accent} />
@@ -2240,6 +2287,15 @@ export default function ChatScreen() {
       // True for both in-flight and failed image uploads; the overlay
       // covers the preview either way.
       const hasPendingImage = pendingUpload?.kind === "image";
+      // Pass-through imageUrl sends (sendMessage with `overrides.imageUrl`)
+      // don't stream bytes — the URL is already on the server — so we only
+      // surface the failed overlay, never the in-flight progress one
+      // (task-224). Same Retry/Delete sheet as the streaming-image path,
+      // but Retry re-runs `sendMessage` with the captured imageUrl.
+      const isPassthroughImageFailed =
+        pendingUpload?.kind === "passthrough" && pendingUpload.status === "failed";
+      const showImageOverlay = hasPendingImage || isPassthroughImageFailed;
+      const suppressImageTap = hasPendingImage || isPassthroughImageFailed;
       messageBubble = (
         <View style={[styles.messageBubbleWrap, isMe && styles.myMessageWrap]}>
           <Pressable
@@ -2247,7 +2303,7 @@ export default function ChatScreen() {
             // Don't open the full-screen viewer for an image whose bytes
             // are still in flight (or already failed) — the overlay's
             // cancel/error tap is the intended interaction.
-            onPress={hasPendingImage ? undefined : () => setViewingImage(resolvedImageUri)}
+            onPress={suppressImageTap ? undefined : () => setViewingImage(resolvedImageUri)}
             onLongPress={() => handleLongPress(item)}
           >
             {item.replyTo && (
@@ -2261,17 +2317,37 @@ export default function ChatScreen() {
                 style={styles.messageImage}
                 contentFit="cover"
               />
-              {pendingUpload && (
+              {showImageOverlay && (
                 <MediaUploadOverlay
-                  progress={pendingUpload.progress}
+                  progress={pendingUpload!.progress}
                   onCancel={() => cancelPendingUpload(item.id)}
-                  status={pendingUpload.status}
-                  errorMessage={pendingUpload.errorMessage}
+                  status={pendingUpload!.status}
+                  errorMessage={pendingUpload!.errorMessage}
                   onErrorPress={() =>
                     presentFailedUploadOptions(
                       item.id,
                       item.conversationId,
-                      pendingUpload.errorMessage,
+                      pendingUpload!.errorMessage,
+                      isPassthroughImageFailed
+                        ? () => {
+                            // Snapshot the bubble's imageUrl + reply
+                            // pointer before dropping the temp so the
+                            // retry re-sends the EXACT same payload
+                            // instead of falling back to the composer
+                            // text or inheriting the user's currently-
+                            // composed `replyingTo`.
+                            const retryImageUrl = item.imageUrl ?? undefined;
+                            const retryText = item.text;
+                            const retryReplyId = item.replyToId ?? null;
+                            removeTempMessage(item.conversationId, item.id);
+                            void sendMessage({
+                              text: retryText,
+                              imageUrl: retryImageUrl,
+                              replyToId: retryReplyId,
+                            });
+                          }
+                        : undefined,
+                      isPassthroughImageFailed ? "Failed to send" : undefined,
                     )
                   }
                 />
