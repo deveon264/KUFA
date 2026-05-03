@@ -80,15 +80,23 @@ export default function ShopApplyScreen() {
   const colors = useColors();
   const styles = createStyles(colors);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ resubmit?: string }>();
+  const params = useLocalSearchParams<{ resubmit?: string; fresh?: string }>();
 
   const { shop, apply, update } = useShop();
-  const isEdit = shop?.status === "pending" || shop?.status === "rejected";
-  const isResubmit = shop?.status === "rejected";
+  // Task #256 — admins can own multiple shops. When the profile screen
+  // routes here with ?fresh=1 we ignore the existing shop entirely and
+  // run the screen as a brand-new application (blank form, POST instead
+  // of PATCH, no rejection-reason banner). Without this, an admin whose
+  // current shop is `pending` / `rejected` would silently overwrite that
+  // shop instead of creating a second one.
+  const isFresh = params.fresh === "1";
+  const isEdit =
+    !isFresh && (shop?.status === "pending" || shop?.status === "rejected");
+  const isResubmit = !isFresh && shop?.status === "rejected";
   const rejectionReason = isResubmit ? shop?.rejectionReason ?? null : null;
 
   const [form, setForm] = useState<FormState>(() =>
-    formStateFromShop(shop ?? null),
+    formStateFromShop(isFresh ? null : shop ?? null),
   );
   const [stepIdx, setStepIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -109,10 +117,11 @@ export default function ShopApplyScreen() {
   const hydratedRef = useRef(false);
   useEffect(() => {
     if (hydratedRef.current) return;
+    if (isFresh) return;
     if (!shop) return;
     setForm(formStateFromShop(shop));
     hydratedRef.current = true;
-  }, [shop]);
+  }, [shop, isFresh]);
 
   const step: Step = STEPS[stepIdx];
 

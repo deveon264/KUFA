@@ -146,6 +146,39 @@ describe("POST /api/shops/apply", () => {
     expect(dup.status).toBe(409);
   });
 
+  // Task #256 — admins are exempt from the one-shop-per-user cap so they
+  // can run several brands themselves. Both applications must succeed,
+  // each must produce a distinct shop row owned by the admin, and
+  // GET /shops/me must deterministically return the MOST RECENT one (so
+  // the mobile dashboard doesn't flap between shops on every load).
+  it("lets an admin submit multiple applications and returns their most recent shop from /shops/me", async () => {
+    const adminUser = await createUser("Admin");
+    await makeAdmin(adminUser.id);
+
+    const first = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Admin Brand One"));
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post("/api/shops/apply")
+      .set("Authorization", `Bearer ${adminUser.token}`)
+      .send(validApplyPayload("Admin Brand Two"));
+    expect(second.status).toBe(201);
+
+    expect(second.body.id).not.toBe(first.body.id);
+    expect(second.body.ownerId).toBe(adminUser.id);
+    expect(first.body.ownerId).toBe(adminUser.id);
+
+    const me = await request(app)
+      .get("/api/shops/me")
+      .set("Authorization", `Bearer ${adminUser.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.shop?.id).toBe(second.body.id);
+    expect(me.body.shop?.name).toBe("Admin Brand Two");
+  });
+
   it("rejects names shorter than 2 chars or longer than 80 chars with 400", async () => {
     const user = await createUser("Alice");
     const tooShort = await request(app)

@@ -453,11 +453,17 @@ type ShopWithOwnerAdmin = { shop: Shop; ownerIsAdmin: boolean };
 async function findShopByOwner(
   ownerId: number,
 ): Promise<ShopWithOwnerAdmin | null> {
+  // Order by createdAt DESC so admins (who can own multiple shops — Task
+  // #256) get their MOST RECENT shop back from /shops/me deterministically.
+  // For non-admins this is a no-op (one row at most) but keeping the order
+  // unconditional means a future "promote user → admin → migrate existing
+  // shops" path can't introduce a non-deterministic pick later.
   const [row] = await db
     .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
     .from(shopsTable)
     .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
     .where(eq(shopsTable.ownerId, ownerId))
+    .orderBy(desc(shopsTable.createdAt))
     .limit(1);
   return row ? { shop: row.shop, ownerIsAdmin: !!row.ownerIsAdmin } : null;
 }
@@ -545,23 +551,28 @@ router.post("/shops/apply", authMiddleware, async (req: AuthRequest, res) => {
       return;
     }
 
-    // Enforce one-shop-per-user. Doing the lookup before the insert keeps
-    // the error surface friendly (409 with a clear message) instead of
-    // surfacing an opaque unique-violation from the DB layer in a future
-    // schema where ownerId becomes unique.
-    const existing = await findShopByOwner(req.userId!);
-    if (existing) {
-      res.status(409).json({ error: "You already have a shop application" });
-      return;
-    }
-    // Look up the owner's admin flag once so we can stamp `ownerIsAdmin`
-    // on the response without a second round-trip after the insert.
+    // Look up the owner's admin flag once so we can both (a) decide whether
+    // to enforce the one-shop-per-user cap and (b) stamp `ownerIsAdmin` on
+    // the response without a second round-trip after the insert.
     const [ownerRow] = await db
       .select({ isAdmin: usersTable.isAdmin })
       .from(usersTable)
       .where(eq(usersTable.id, req.userId!))
       .limit(1);
     const ownerIsAdmin = !!ownerRow?.isAdmin;
+
+    // Task #256 — admins are allowed to own multiple shops (they moderate
+    // the marketplace and may run several brands themselves), so the
+    // one-shop-per-user cap is bypassed for them. Non-admins still get the
+    // friendly 409 instead of an opaque unique-violation, in case ownerId
+    // is later made unique at the DB level for non-admin owners.
+    if (!ownerIsAdmin) {
+      const existing = await findShopByOwner(req.userId!);
+      if (existing) {
+        res.status(409).json({ error: "You already have a shop application" });
+        return;
+      }
+    }
 
     const name = (req.body.name as string).trim();
     const slug = await generateUniqueShopSlug(name);

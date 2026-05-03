@@ -341,6 +341,25 @@ export default function ProfileScreen() {
           </Pressable>
         ) : null}
 
+        {/* Task #256 — admins are allowed to own multiple shops, so we
+            surface a dedicated "Apply for another shop" entry that opens
+            the apply screen in fresh-application mode (?fresh=1) instead
+            of the edit/dashboard branch the regular shop entry routes
+            into. Non-admins never see this row, and the server still
+            re-checks `isAdmin` before bypassing the one-shop cap. */}
+        {user.isAdmin ? (
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => router.push("/shop/apply?fresh=1" as never)}
+          >
+            <View style={styles.menuLeft}>
+              <Feather name="plus-square" size={20} color={colors.primary} />
+              <Text style={styles.menuText}>Apply for another shop</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+
         {/* Settings */}
         <Pressable style={styles.menuItem} onPress={() => router.push("/settings")}>
           <View style={styles.menuLeft}>
