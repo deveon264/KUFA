@@ -173,14 +173,28 @@ export default function HomeScreen() {
 
   const { data: featuredData, refetch: refetchFeatured } = useGetListings(
     { featured: true, limit: 6 },
+    {
+      query: {
+        placeholderData: (prev: any) => prev,
+      },
+    },
   );
 
   const { data: featuredShopsData, refetch: refetchFeaturedShops } = useGetShops(
     { featured: true },
+    {
+      query: {
+        placeholderData: (prev: any) => prev,
+      },
+    },
   );
 
   const { data: promotedProductsData, refetch: refetchPromoted } =
-    useGetPromotedShopProducts(undefined, { query: {} });
+    useGetPromotedShopProducts(undefined, {
+      query: {
+        placeholderData: (prev: any) => prev,
+      },
+    });
 
   const { data: mainData, refetch: refetchMain, isLoading: loading, isFetching } = useGetListings(
     listingsParams,
@@ -221,10 +235,22 @@ export default function HomeScreen() {
     }, [refetchFeatured, refetchMain])
   );
 
-  const featuredListings = featuredData?.listings ?? [];
-  const mainListings = mainData?.listings ?? [];
-  const featuredShops = featuredShopsData?.shops ?? [];
-  const promotedProducts = promotedProductsData?.products ?? [];
+  const featuredListings = useMemo(
+    () => featuredData?.listings ?? [],
+    [featuredData],
+  );
+  const mainListings = useMemo(
+    () => mainData?.listings ?? [],
+    [mainData],
+  );
+  const featuredShops = useMemo(
+    () => featuredShopsData?.shops ?? [],
+    [featuredShopsData],
+  );
+  const promotedProducts = useMemo(
+    () => promotedProductsData?.products ?? [],
+    [promotedProductsData],
+  );
 
   const isDefaultFeed = !selectedCategory && !userLocation;
 
@@ -282,14 +308,28 @@ export default function HomeScreen() {
     }
   }, [promotedProducts]);
 
-  const displayListings = allListings.length > 0
-    ? allListings
-    : (isDefaultFeed && !mainData ? (cachedListings ?? []) : []);
-  const displayFeatured = featuredListings.length > 0 ? featuredListings : (cachedFeatured ?? []);
-  const displayFeaturedShops =
-    featuredShops.length > 0 ? featuredShops : (cachedFeaturedShops ?? []);
-  const displayPromotedProducts =
-    promotedProducts.length > 0 ? promotedProducts : (cachedPromotedProducts ?? []);
+  const displayListings = useMemo(
+    () =>
+      allListings.length > 0
+        ? allListings
+        : isDefaultFeed && !mainData
+          ? (cachedListings ?? [])
+          : [],
+    [allListings, isDefaultFeed, mainData, cachedListings],
+  );
+  const displayFeatured = useMemo(
+    () => (featuredListings.length > 0 ? featuredListings : (cachedFeatured ?? [])),
+    [featuredListings, cachedFeatured],
+  );
+  const displayFeaturedShops = useMemo(
+    () => (featuredShops.length > 0 ? featuredShops : (cachedFeaturedShops ?? [])),
+    [featuredShops, cachedFeaturedShops],
+  );
+  const displayPromotedProducts = useMemo(
+    () =>
+      promotedProducts.length > 0 ? promotedProducts : (cachedPromotedProducts ?? []),
+    [promotedProducts, cachedPromotedProducts],
+  );
 
   const requestLocation = useCallback(async () => {
     setLocationLoading(true);
