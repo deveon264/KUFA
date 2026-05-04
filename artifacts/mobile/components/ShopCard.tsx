@@ -136,7 +136,7 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
           <View style={styles.statPill}>
             {ratingValue !== null ? (
               <>
-                <Ionicons name="star" size={12} color={isDark ? "#FFFFFF" : "#F5A623"} />
+                <Ionicons name="star" size={12} color="#FFFFFF" />
                 <Text style={styles.statPillText}>{ratingValue.toFixed(1)}</Text>
                 {typeof shop.reviewCount === "number" && shop.reviewCount > 0 ? (
                   <Text style={styles.statPillMuted}>({shop.reviewCount})</Text>
@@ -144,7 +144,7 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
               </>
             ) : (
               <>
-                <Ionicons name="star-outline" size={12} color={isDark ? "#FFFFFF" : colors.textMuted} />
+                <Ionicons name="star-outline" size={12} color="#FFFFFF" />
                 <Text style={styles.statPillMuted}>New</Text>
               </>
             )}
@@ -264,26 +264,24 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
-      backgroundColor: isDark ? "#4A9FA0" : "#F3F4F6",
+      backgroundColor: "#F49B4D",
       borderRadius: 10,
-      borderWidth: 1,
-      borderColor: c.borderLight,
       paddingVertical: 8,
       paddingHorizontal: 10,
     },
     statPillText: {
       fontSize: 12,
       fontFamily: "Inter_600SemiBold",
-      color: isDark ? "#FFFFFF" : c.text,
+      color: "#FFFFFF",
     },
     statPillMuted: {
       fontSize: 12,
       fontFamily: "Inter_400Regular",
-      color: isDark ? "rgba(255,255,255,0.85)" : c.textMuted,
+      color: "rgba(255,255,255,0.85)",
     },
     statPillAccent: {
       fontSize: 13,
       fontFamily: "Inter_700Bold",
-      color: isDark ? "#FFFFFF" : c.primary,
+      color: "#FFFFFF",
     },
   });
