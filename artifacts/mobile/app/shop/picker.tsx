@@ -45,25 +45,29 @@ export default function ShopPickerScreen() {
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   const query = useGetMyOwnedShops({ query: { staleTime: 15_000 } });
+  const refetchOwnedShops = query.refetch;
   const [refreshing, setRefreshing] = React.useState(false);
 
   // Re-fetch whenever the screen returns into focus so a freshly-applied
   // storefront from `?fresh=1` shows up without the user having to pull
-  // to refresh manually.
+  // to refresh manually. Depend on `refetch` (a stable function ref from
+  // React Query), NOT on the whole `query` object — query-result objects
+  // are not referentially stable, so depending on them would re-arm the
+  // focus effect on every render and trigger an infinite refetch loop.
   useFocusEffect(
     useCallback(() => {
-      void query.refetch();
-    }, [query]),
+      void refetchOwnedShops();
+    }, [refetchOwnedShops]),
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await query.refetch();
+      await refetchOwnedShops();
     } finally {
       setRefreshing(false);
     }
-  }, [query]);
+  }, [refetchOwnedShops]);
 
   const shops = query.data?.shops ?? [];
 

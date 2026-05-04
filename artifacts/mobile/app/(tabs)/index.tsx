@@ -25,6 +25,7 @@ import {
   useGetShops,
   useGetPromotedShopProducts,
 } from "@workspace/api-client-react";
+import { keepPreviousData } from "@tanstack/react-query";
 
 import { useColors, useTheme } from "@/context/ThemeContext";
 import type { ColorPalette } from "@/constants/colors";
@@ -175,7 +176,7 @@ export default function HomeScreen() {
     { featured: true, limit: 6 },
     {
       query: {
-        placeholderData: (prev: any) => prev,
+        placeholderData: keepPreviousData,
       },
     },
   );
@@ -184,7 +185,7 @@ export default function HomeScreen() {
     { featured: true },
     {
       query: {
-        placeholderData: (prev: any) => prev,
+        placeholderData: keepPreviousData,
       },
     },
   );
@@ -192,7 +193,7 @@ export default function HomeScreen() {
   const { data: promotedProductsData, refetch: refetchPromoted } =
     useGetPromotedShopProducts(undefined, {
       query: {
-        placeholderData: (prev: any) => prev,
+        placeholderData: keepPreviousData,
       },
     });
 
@@ -200,7 +201,7 @@ export default function HomeScreen() {
     listingsParams,
     {
       query: {
-        placeholderData: (prev: any) => prev,
+        placeholderData: keepPreviousData,
       },
     },
   );
