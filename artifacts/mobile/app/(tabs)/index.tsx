@@ -48,7 +48,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const { isDark } = useTheme();
-  const styles = createStyles(colors, isDark);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { width } = useWindowDimensions();
   const numColumns = useResponsiveColumns();
   const { token, user, deletionCancelledNotice, deletionScheduledAt, dismissDeletionCancelledNotice } = useAuth();
@@ -420,7 +420,15 @@ export default function HomeScreen() {
     return "Latest Listings";
   }, [selectedCategory, userLocation]);
 
-  const renderScrollableContent = useCallback(() => (
+  // IMPORTANT: this is a JSX *element* (useMemo), not a *function* component
+  // (useCallback). React Native's FlatList will unmount + remount the entire
+  // header tree whenever `ListHeaderComponent` is passed as a function whose
+  // identity changes (because that looks like "different component type" to
+  // the reconciler). With an element, RN reconciles in place, so the inner
+  // horizontal "Featured Shops" FlatList — and the expo-image banners/logos
+  // it owns — survive every re-render of the parent. That's what kills the
+  // banner/logo flicker on the home screen.
+  const scrollableHeader = useMemo(() => (
     <View style={styles.headerContent}>
       {deletionCancelledNotice && (
         <View style={styles.deletionBanner} accessibilityRole="alert">
@@ -670,7 +678,7 @@ export default function HomeScreen() {
         keyExtractor={(item: any) => item.id.toString()}
         numColumns={numColumns}
         columnWrapperStyle={styles.row}
-        ListHeaderComponent={renderScrollableContent}
+        ListHeaderComponent={scrollableHeader}
         renderItem={({ item }: any) => <ListingCard listing={item} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 70 }}
         style={[{ transform: [{ translateY: headerTranslateY }], marginBottom: -TOP_BAR_HEIGHT }]}
