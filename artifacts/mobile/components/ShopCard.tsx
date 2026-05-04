@@ -264,7 +264,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
-      backgroundColor: "#F49B4D",
+      backgroundColor: "#4A9FA0",
       borderRadius: 10,
       paddingVertical: 8,
       paddingHorizontal: 10,
