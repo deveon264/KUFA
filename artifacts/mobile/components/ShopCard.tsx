@@ -266,6 +266,8 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       gap: 4,
       backgroundColor: isDark ? "#4A9FA0" : "#F3F4F6",
       borderRadius: 10,
+      borderWidth: 0.5,
+      borderColor: c.border,
       paddingVertical: 8,
       paddingHorizontal: 10,
     },
