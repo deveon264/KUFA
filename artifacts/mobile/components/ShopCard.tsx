@@ -218,9 +218,8 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     headerRow: {
       flexDirection: "row",
-      alignItems: "flex-end",
+      alignItems: "flex-start",
       gap: 12,
-      marginTop: -30,
     },
     logoWrap: {
       width: 60,
@@ -230,6 +229,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       borderWidth: 4,
       borderColor: c.card,
       backgroundColor: c.card,
+      marginTop: -30,
     },
     logo: {
       width: "100%",
@@ -248,7 +248,6 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     },
     headerText: {
       flex: 1,
-      paddingBottom: 4,
       minWidth: 0,
     },
     name: {
