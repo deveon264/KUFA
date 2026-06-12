@@ -1649,6 +1649,7 @@ router.get("/shops/:id", optionalAuth, async (req: AuthRequest, res) => {
       logoUrl: shop.logoUrl,
       bannerUrl: shop.bannerUrl,
       city: shop.city,
+      shopAddress: shop.shopAddress,
       status: "approved" as const,
       approvedAt: shop.approvedAt ? shop.approvedAt.toISOString() : null,
       memberSince: (owner?.memberSince ?? shop.createdAt).toISOString(),

@@ -23,6 +23,8 @@ export interface ShopDetail {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   city?: string | null;
+  /** Street address of a brick-and-mortar shop, collected during application. */
+  shopAddress?: string | null;
   /** Always `approved` — non-approved shops 404 from this endpoint. */
   status: ShopDetailStatus;
   approvedAt?: Date | null;

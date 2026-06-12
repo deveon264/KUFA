@@ -4040,6 +4040,10 @@ components:
         city:
           type: string
           nullable: true
+        shopAddress:
+          type: string
+          nullable: true
+          description: Street address of a brick-and-mortar shop, collected during application.
         status:
           type: string
           enum: [approved]

@@ -2709,6 +2709,12 @@ export const GetShopByIdResponse = zod
     logoUrl: zod.string().nullish(),
     bannerUrl: zod.string().nullish(),
     city: zod.string().nullish(),
+    shopAddress: zod
+      .string()
+      .nullish()
+      .describe(
+        "Street address of a brick-and-mortar shop, collected during application.",
+      ),
     status: zod
       .enum(["approved"])
       .describe(

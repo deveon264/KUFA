@@ -180,6 +180,12 @@ export default function ShopDetailScreen() {
               <Text style={styles.metaText}>{shop.city}</Text>
             </View>
           ) : null}
+          {shop.shopAddress && shop.shopAddress.trim() ? (
+            <View style={styles.metaItem}>
+              <Feather name="home" size={12} color={colors.textMuted} />
+              <Text style={styles.metaText}>{shop.shopAddress}</Text>
+            </View>
+          ) : null}
           {memberSince ? (
             <View style={styles.metaItem}>
               <Feather name="clock" size={12} color={colors.textMuted} />
