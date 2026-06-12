@@ -1601,6 +1601,26 @@ export const GetMyShopProductsStatus = {
   sold_out: "sold_out",
 } as const;
 
+export type CreateShopProductParams = {
+  /**
+ * Attach the product to this specific shop owned by the caller. If
+omitted, uses the caller's most recently created shop.
+
+ * @minimum 1
+ */
+  shopId?: number;
+};
+
+export type UploadShopProductImageParams = {
+  /**
+ * Scope the approval check to this specific shop owned by the caller.
+If omitted, uses the caller's most recently created shop.
+
+ * @minimum 1
+ */
+  shopId?: number;
+};
+
 export type GetPromotedShopProductsParams = {
   /**
    * Max number of products to return. Defaults to 10, capped at 20.

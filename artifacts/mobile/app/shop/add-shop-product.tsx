@@ -176,12 +176,18 @@ export default function AddShopProductScreen() {
       return;
     }
 
+    // Scope every product write to the shop being managed (Task #256/#264).
+    // `shop` is guaranteed approved past the guard above, so its id is the
+    // storefront the owner is adding to — never their most-recent shop.
+    const scopedParams = { shopId: shop.id };
+
     setSubmitting(true);
     try {
       const uploadResults = await Promise.all(
         images.map(async (uri, i) => {
           const image = await buildImagePart(uri);
           return uploadMutation.mutateAsync({
+            params: scopedParams,
             data: {
               image,
               fileName: `shop_product_${Date.now()}_${i}.jpg`,
@@ -215,7 +221,7 @@ export default function AddShopProductScreen() {
         return;
       }
 
-      await createMutation.mutateAsync({ data: parsed.data });
+      await createMutation.mutateAsync({ params: scopedParams, data: parsed.data });
 
       // Refresh dashboard counts and the manage-products list.
       await queryClient.invalidateQueries({

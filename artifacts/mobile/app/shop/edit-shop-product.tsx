@@ -228,6 +228,10 @@ export default function EditShopProductScreen() {
           } else {
             const blob = await buildImagePart(uri);
             const result = await uploadMutation.mutateAsync({
+              // Scope the approval check to the product's own shop so editing a
+              // product on a non-most-recent shop still uploads correctly
+              // (Task #256/#264).
+              params: { shopId: validatedProduct.shopId },
               data: {
                 image: blob,
                 fileName: `shop_product_${validatedProduct.id}_${Date.now()}_${i}.jpg`,

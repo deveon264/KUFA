@@ -57,11 +57,20 @@ export default function ManageProductsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyProductId, setBusyProductId] = useState<number | null>(null);
 
+  // Scope the list to the managed shop's id (Task #256/#264) so a multi-shop
+  // owner sees the catalog of the storefront shown in the dashboard header,
+  // not their most-recently created shop. `shop` is already pinned via the
+  // Manage flow's targetShopId.
+  const scopedShopId = shop?.id;
   const queryParams = useMemo<GetMyShopProductsParams>(() => {
-    const params: GetMyShopProductsParams = { page: 1, limit: 50 };
+    const params: GetMyShopProductsParams = {
+      page: 1,
+      limit: 50,
+      shopId: scopedShopId,
+    };
     if (statusFilter !== "all") params.status = statusFilter;
     return params;
-  }, [statusFilter]);
+  }, [statusFilter, scopedShopId]);
 
   const { data, isLoading, refetch, isError } = useGetMyShopProducts(
     queryParams,
@@ -133,6 +142,9 @@ export default function ManageProductsScreen() {
       setBusyProductId(product.id);
       try {
         await createMutation.mutateAsync({
+          // Scope the copy to the managed shop so the duplicate lands on the
+          // same storefront, not the owner's most-recent shop.
+          params: scopedShopId !== undefined ? { shopId: scopedShopId } : undefined,
           data: {
             title: `${product.title} (copy)`.slice(0, 200),
             description: product.description,

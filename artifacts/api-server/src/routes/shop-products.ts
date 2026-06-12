@@ -276,15 +276,33 @@ function validateProductInput(
 /**
  * Resolves the caller's shop and asserts it's approved. Writes the right HTTP
  * response and returns null on failure so handlers can `if (!shop) return;`.
+ *
+ * Admins can own multiple shops (Task #256), so the lookup must be explicit
+ * and deterministic:
+ *   - `shopId` provided → resolve that specific owned, non-deleted shop.
+ *     A `shopId` the caller doesn't own resolves to no row → 404 (we never
+ *     leak or mutate another owner's shop). An owned-but-unapproved shop → 403.
+ *   - `shopId` omitted → fall back to the caller's most recently created shop
+ *     (`ORDER BY createdAt DESC`), matching `findShopByOwner` instead of an
+ *     unordered `LIMIT 1` that picked an arbitrary shop.
  */
 async function loadOwnerApprovedShop(
   ownerId: number,
   res: Response,
+  shopId?: number,
 ): Promise<Shop | null> {
+  const conditions = [
+    eq(shopsTable.ownerId, ownerId),
+    isNull(shopsTable.deletedAt),
+  ];
+  if (shopId !== undefined) {
+    conditions.push(eq(shopsTable.id, shopId));
+  }
   const [shop] = await db
     .select()
     .from(shopsTable)
-    .where(and(eq(shopsTable.ownerId, ownerId), isNull(shopsTable.deletedAt)))
+    .where(and(...conditions))
+    .orderBy(desc(shopsTable.createdAt))
     .limit(1);
   if (!shop) {
     res.status(404).json({ error: "You have no shop yet" });
@@ -297,6 +315,28 @@ async function loadOwnerApprovedShop(
     return null;
   }
   return shop;
+}
+
+/**
+ * Parses an owner-supplied `shopId` (query param). `me`, empty, or omitted
+ * resolves to `undefined` (use the deterministic default). A positive integer
+ * is returned as-is; anything else writes a 400 and returns `{ ok: false }`.
+ */
+function parseOwnerShopId(
+  raw: unknown,
+  res: Response,
+): { ok: true; shopId: number | undefined } | { ok: false } {
+  if (raw === undefined || raw === "" || raw === "me") {
+    return { ok: true, shopId: undefined };
+  }
+  const n = typeof raw === "string" ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n <= 0) {
+    res
+      .status(400)
+      .json({ error: "shopId must be 'me' or a positive integer" });
+    return { ok: false };
+  }
+  return { ok: true, shopId: n };
 }
 
 /**
@@ -373,34 +413,15 @@ function formatShopProduct(p: ShopProduct) {
  */
 router.get("/shop-products", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const shop = await loadOwnerApprovedShop(req.userId!, res);
+    // Optional `shopId` drives which of the caller's shops we read from.
+    // `me` (or omitted) resolves the caller's most recent shop; a numeric id
+    // scopes to that specific owned shop so multi-shop owners (admins) see the
+    // catalog of the shop they're actually managing. A `shopId` the caller
+    // doesn't own resolves to no shop → 404 (handled by the helper).
+    const parsed = parseOwnerShopId(req.query.shopId, res);
+    if (!parsed.ok) return;
+    const shop = await loadOwnerApprovedShop(req.userId!, res, parsed.shopId);
     if (!shop) return;
-
-    // Optional `shopId` filter. `me` (or omitted) keeps the legacy owner-scoped
-    // behaviour. A numeric value must match the caller's own shop — public
-    // browsing of someone else's catalog ships with the public shop pages in
-    // Phase 4, so we deliberately respond with 403 here for now to lock the
-    // contract surface in place.
-    const shopIdParam = req.query.shopId;
-    if (
-      shopIdParam !== undefined &&
-      shopIdParam !== "" &&
-      shopIdParam !== "me"
-    ) {
-      const requestedShopId =
-        typeof shopIdParam === "string" ? Number(shopIdParam) : NaN;
-      if (!Number.isFinite(requestedShopId) || requestedShopId <= 0) {
-        res.status(400).json({ error: "shopId must be 'me' or a positive integer" });
-        return;
-      }
-      if (requestedShopId !== shop.id) {
-        res.status(403).json({
-          error:
-            "Browsing another shop's catalog is not supported yet (Phase 4).",
-        });
-        return;
-      }
-    }
 
     // The status filter must be one of the documented enum values. Silently
     // ignoring an unknown value would make typos look like "no products in
@@ -470,7 +491,12 @@ router.get("/shop-products", authMiddleware, async (req: AuthRequest, res) => {
  */
 router.post("/shop-products", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const shop = await loadOwnerApprovedShop(req.userId!, res);
+    // The owner picks which of their shops to create on via `?shopId=`.
+    // The body's `shopId` (if any) is still ignored — selection is driven
+    // exclusively by the query param resolved against the caller's shops.
+    const parsed = parseOwnerShopId(req.query.shopId, res);
+    if (!parsed.ok) return;
+    const shop = await loadOwnerApprovedShop(req.userId!, res, parsed.shopId);
     if (!shop) return;
 
     const input = validateProductInput(
@@ -529,7 +555,12 @@ router.post(
   imageUpload.single("image"),
   async (req: AuthRequest, res) => {
     try {
-      const shop = await loadOwnerApprovedShop(req.userId!, res);
+      // Scope the approval check to the shop the owner is managing via
+      // `?shopId=` so a multi-shop owner can't upload against an unapproved
+      // sibling shop. The bytes themselves are shop-agnostic.
+      const parsed = parseOwnerShopId(req.query.shopId, res);
+      if (!parsed.ok) return;
+      const shop = await loadOwnerApprovedShop(req.userId!, res, parsed.shopId);
       if (!shop) return;
 
       if (!req.file?.buffer) {

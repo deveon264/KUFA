@@ -2792,11 +2792,12 @@ export const GetShopProductsResponse = zod.object({
 (draft, active, paused, sold_out) so the owner can manage them. The caller must
 own an approved shop.
 
-The optional `shopId` query parameter pins the request to a specific shop id.
-When omitted (or set to `me`) the endpoint resolves the shop from the auth
-token. When provided as an integer it must match the caller's own shop —
-public browsing of someone else's shop is part of Phase 4 and currently
-responds with `403`.
+Admins can own multiple shops (Task #256). The optional `shopId` query
+parameter pins the request to a specific owned shop so the catalog and
+counts reflect the shop the owner is managing. When omitted (or set to
+`me`) the endpoint resolves the caller's most recently created shop. A
+`shopId` the caller does not own resolves to no shop and returns `404`
+(we never leak or read another owner's catalog here).
 
  * @summary List the authenticated owner's shop products
  */
@@ -2862,11 +2863,28 @@ export const GetMyShopProductsResponse = zod.object({
 
 /**
  * Creates a new product in the caller's own shop. The shop must be approved.
-The new product's `shopId` is derived from the authenticated owner — callers
-cannot create products on other people's shops.
+The new product's `shopId` is resolved server-side from the caller's shops —
+callers cannot create products on other people's shops.
+
+Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+parameter to attach the product to a specific owned shop (the one being
+managed). When omitted, the caller's most recently created shop is used.
+A `shopId` the caller does not own returns `404`. Any `shopId` in the
+request body is ignored — selection is driven only by the query parameter.
 
  * @summary Create a product on the authenticated owner's shop
  */
+
+export const CreateShopProductQueryParams = zod.object({
+  shopId: zod.coerce
+    .number()
+    .min(1)
+    .optional()
+    .describe(
+      "Attach the product to this specific shop owned by the caller. If\nomitted, uses the caller's most recently created shop.\n",
+    ),
+});
+
 export const CreateShopProductBody = zod.object({
   title: zod.string(),
   description: zod.string(),
@@ -2899,8 +2917,24 @@ export const CreateShopProductBody = zod.object({
 the same object storage bucket; the returned `url` should be passed back as
 an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
 
+Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+parameter so the approval check is scoped to the shop being managed; when
+omitted the caller's most recently created shop is used. A `shopId` the
+caller does not own returns `404`.
+
  * @summary Upload an image for a shop product
  */
+
+export const UploadShopProductImageQueryParams = zod.object({
+  shopId: zod.coerce
+    .number()
+    .min(1)
+    .optional()
+    .describe(
+      "Scope the approval check to this specific shop owned by the caller.\nIf omitted, uses the caller's most recently created shop.\n",
+    ),
+});
+
 export const UploadShopProductImageBody = zod.object({
   image: zod.instanceof(File),
   fileName: zod.string().optional(),

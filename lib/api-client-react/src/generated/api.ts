@@ -32,6 +32,7 @@ import type {
   CreateListingRequest,
   CreateReportRequest,
   CreateReviewRequest,
+  CreateShopProductParams,
   CreateShopProductRequest,
   CreatedReview,
   DeleteAccountRequest,
@@ -108,6 +109,7 @@ import type {
   UploadShopDocumentBody,
   UploadShopImageBody,
   UploadShopProductImageBody,
+  UploadShopProductImageParams,
   User,
   WarnShopRequest,
 } from "./api.schemas";
@@ -8622,11 +8624,12 @@ export function useGetShopProducts<
 (draft, active, paused, sold_out) so the owner can manage them. The caller must
 own an approved shop.
 
-The optional `shopId` query parameter pins the request to a specific shop id.
-When omitted (or set to `me`) the endpoint resolves the shop from the auth
-token. When provided as an integer it must match the caller's own shop —
-public browsing of someone else's shop is part of Phase 4 and currently
-responds with `403`.
+Admins can own multiple shops (Task #256). The optional `shopId` query
+parameter pins the request to a specific owned shop so the catalog and
+counts reflect the shop the owner is managing. When omitted (or set to
+`me`) the endpoint resolves the caller's most recently created shop. A
+`shopId` the caller does not own resolves to no shop and returns `404`
+(we never leak or read another owner's catalog here).
 
  * @summary List the authenticated owner's shop products
  */
@@ -8807,20 +8810,39 @@ export function useGetMyShopProducts<
 
 /**
  * Creates a new product in the caller's own shop. The shop must be approved.
-The new product's `shopId` is derived from the authenticated owner — callers
-cannot create products on other people's shops.
+The new product's `shopId` is resolved server-side from the caller's shops —
+callers cannot create products on other people's shops.
+
+Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+parameter to attach the product to a specific owned shop (the one being
+managed). When omitted, the caller's most recently created shop is used.
+A `shopId` the caller does not own returns `404`. Any `shopId` in the
+request body is ignored — selection is driven only by the query parameter.
 
  * @summary Create a product on the authenticated owner's shop
  */
-export const getCreateShopProductUrl = () => {
-  return `/api/shop-products`;
+export const getCreateShopProductUrl = (params?: CreateShopProductParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shop-products?${stringifiedParams}`
+    : `/api/shop-products`;
 };
 
 export const createShopProduct = async (
   createShopProductRequest: CreateShopProductRequest,
+  params?: CreateShopProductParams,
   options?: RequestInit,
 ): Promise<ShopProduct> => {
-  return customFetch<ShopProduct>(getCreateShopProductUrl(), {
+  return customFetch<ShopProduct>(getCreateShopProductUrl(params), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -8835,14 +8857,20 @@ export const getCreateShopProductMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createShopProduct>>,
     TError,
-    { data: BodyType<CreateShopProductRequest> },
+    {
+      data: BodyType<CreateShopProductRequest>;
+      params?: CreateShopProductParams;
+    },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof createShopProduct>>,
   TError,
-  { data: BodyType<CreateShopProductRequest> },
+  {
+    data: BodyType<CreateShopProductRequest>;
+    params?: CreateShopProductParams;
+  },
   TContext
 > => {
   const mutationKey = ["createShopProduct"];
@@ -8856,11 +8884,14 @@ export const getCreateShopProductMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createShopProduct>>,
-    { data: BodyType<CreateShopProductRequest> }
+    {
+      data: BodyType<CreateShopProductRequest>;
+      params?: CreateShopProductParams;
+    }
   > = (props) => {
-    const { data } = props ?? {};
+    const { data, params } = props ?? {};
 
-    return createShopProduct(data, requestOptions);
+    return createShopProduct(data, params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -8883,7 +8914,10 @@ export const useCreateShopProduct = <
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof createShopProduct>>,
       TError,
-      { data: BodyType<CreateShopProductRequest> },
+      {
+        data: BodyType<CreateShopProductRequest>;
+        params?: CreateShopProductParams;
+      },
       TContext
     >;
     request?: SecondParameter<typeof customFetch>;
@@ -8892,7 +8926,10 @@ export const useCreateShopProduct = <
 ): UseMutationResult<
   Awaited<ReturnType<typeof createShopProduct>>,
   TError,
-  { data: BodyType<CreateShopProductRequest> },
+  {
+    data: BodyType<CreateShopProductRequest>;
+    params?: CreateShopProductParams;
+  },
   TContext
 > => {
   return useMutation(getCreateShopProductMutationOptions(options), queryClient);
@@ -8903,14 +8940,34 @@ export const useCreateShopProduct = <
 the same object storage bucket; the returned `url` should be passed back as
 an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
 
+Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+parameter so the approval check is scoped to the shop being managed; when
+omitted the caller's most recently created shop is used. A `shopId` the
+caller does not own returns `404`.
+
  * @summary Upload an image for a shop product
  */
-export const getUploadShopProductImageUrl = () => {
-  return `/api/shop-products/upload-image`;
+export const getUploadShopProductImageUrl = (
+  params?: UploadShopProductImageParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/shop-products/upload-image?${stringifiedParams}`
+    : `/api/shop-products/upload-image`;
 };
 
 export const uploadShopProductImage = async (
   uploadShopProductImageBody: UploadShopProductImageBody,
+  params?: UploadShopProductImageParams,
   options?: RequestInit,
 ): Promise<ImageUploadResponse> => {
   const formData = new FormData();
@@ -8919,11 +8976,14 @@ export const uploadShopProductImage = async (
     formData.append(`fileName`, uploadShopProductImageBody.fileName);
   }
 
-  return customFetch<ImageUploadResponse>(getUploadShopProductImageUrl(), {
-    ...options,
-    method: "POST",
-    body: formData,
-  });
+  return customFetch<ImageUploadResponse>(
+    getUploadShopProductImageUrl(params),
+    {
+      ...options,
+      method: "POST",
+      body: formData,
+    },
+  );
 };
 
 export const getUploadShopProductImageMutationOptions = <
@@ -8933,14 +8993,20 @@ export const getUploadShopProductImageMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof uploadShopProductImage>>,
     TError,
-    { data: BodyType<UploadShopProductImageBody> },
+    {
+      data: BodyType<UploadShopProductImageBody>;
+      params?: UploadShopProductImageParams;
+    },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof uploadShopProductImage>>,
   TError,
-  { data: BodyType<UploadShopProductImageBody> },
+  {
+    data: BodyType<UploadShopProductImageBody>;
+    params?: UploadShopProductImageParams;
+  },
   TContext
 > => {
   const mutationKey = ["uploadShopProductImage"];
@@ -8954,11 +9020,14 @@ export const getUploadShopProductImageMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof uploadShopProductImage>>,
-    { data: BodyType<UploadShopProductImageBody> }
+    {
+      data: BodyType<UploadShopProductImageBody>;
+      params?: UploadShopProductImageParams;
+    }
   > = (props) => {
-    const { data } = props ?? {};
+    const { data, params } = props ?? {};
 
-    return uploadShopProductImage(data, requestOptions);
+    return uploadShopProductImage(data, params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -8982,7 +9051,10 @@ export const useUploadShopProductImage = <
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof uploadShopProductImage>>,
       TError,
-      { data: BodyType<UploadShopProductImageBody> },
+      {
+        data: BodyType<UploadShopProductImageBody>;
+        params?: UploadShopProductImageParams;
+      },
       TContext
     >;
     request?: SecondParameter<typeof customFetch>;
@@ -8991,7 +9063,10 @@ export const useUploadShopProductImage = <
 ): UseMutationResult<
   Awaited<ReturnType<typeof uploadShopProductImage>>,
   TError,
-  { data: BodyType<UploadShopProductImageBody> },
+  {
+    data: BodyType<UploadShopProductImageBody>;
+    params?: UploadShopProductImageParams;
+  },
   TContext
 > => {
   return useMutation(

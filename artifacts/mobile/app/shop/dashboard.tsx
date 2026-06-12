@@ -58,25 +58,30 @@ export default function ShopDashboardScreen() {
   // We pull the first page only; per-status counts come from separate
   // queries and the full list lives on the manage-products screen. Limit is
   // 1 because we just want each `total` badge, not the inventory rows.
+  //
+  // Scope every count to the managed shop's id (Task #256/#264). `shop` here
+  // is already pinned to the storefront being managed, so counts always match
+  // the dashboard header instead of leaking the owner's most-recent shop.
   const isApproved = shop?.status === "approved";
+  const scopedShopId = shop?.id;
   const productsQuery = useGetMyShopProducts(
-    { page: 1, limit: 1 },
+    { page: 1, limit: 1, shopId: scopedShopId },
     { query: { enabled: isApproved, staleTime: 30_000 } },
   );
   const activeQuery = useGetMyShopProducts(
-    { page: 1, limit: 1, status: "active" },
+    { page: 1, limit: 1, status: "active", shopId: scopedShopId },
     { query: { enabled: isApproved, staleTime: 30_000 } },
   );
   const draftQuery = useGetMyShopProducts(
-    { page: 1, limit: 1, status: "draft" },
+    { page: 1, limit: 1, status: "draft", shopId: scopedShopId },
     { query: { enabled: isApproved, staleTime: 30_000 } },
   );
   const pausedQuery = useGetMyShopProducts(
-    { page: 1, limit: 1, status: "paused" },
+    { page: 1, limit: 1, status: "paused", shopId: scopedShopId },
     { query: { enabled: isApproved, staleTime: 30_000 } },
   );
   const soldOutQuery = useGetMyShopProducts(
-    { page: 1, limit: 1, status: "sold_out" },
+    { page: 1, limit: 1, status: "sold_out", shopId: scopedShopId },
     { query: { enabled: isApproved, staleTime: 30_000 } },
   );
 

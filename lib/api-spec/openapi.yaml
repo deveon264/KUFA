@@ -2208,11 +2208,12 @@ paths:
         (draft, active, paused, sold_out) so the owner can manage them. The caller must
         own an approved shop.
 
-        The optional `shopId` query parameter pins the request to a specific shop id.
-        When omitted (or set to `me`) the endpoint resolves the shop from the auth
-        token. When provided as an integer it must match the caller's own shop —
-        public browsing of someone else's shop is part of Phase 4 and currently
-        responds with `403`.
+        Admins can own multiple shops (Task #256). The optional `shopId` query
+        parameter pins the request to a specific owned shop so the catalog and
+        counts reflect the shop the owner is managing. When omitted (or set to
+        `me`) the endpoint resolves the caller's most recently created shop. A
+        `shopId` the caller does not own resolves to no shop and returns `404`
+        (we never leak or read another owner's catalog here).
       security:
         - bearerAuth: []
       parameters:
@@ -2279,10 +2280,26 @@ paths:
       summary: Create a product on the authenticated owner's shop
       description: |
         Creates a new product in the caller's own shop. The shop must be approved.
-        The new product's `shopId` is derived from the authenticated owner — callers
-        cannot create products on other people's shops.
+        The new product's `shopId` is resolved server-side from the caller's shops —
+        callers cannot create products on other people's shops.
+
+        Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+        parameter to attach the product to a specific owned shop (the one being
+        managed). When omitted, the caller's most recently created shop is used.
+        A `shopId` the caller does not own returns `404`. Any `shopId` in the
+        request body is ignored — selection is driven only by the query parameter.
       security:
         - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: |
+            Attach the product to this specific shop owned by the caller. If
+            omitted, uses the caller's most recently created shop.
       requestBody:
         required: true
         content:
@@ -2330,8 +2347,23 @@ paths:
         Mirrors `/listings/upload-image` for shop owners. The bytes are written to
         the same object storage bucket; the returned `url` should be passed back as
         an entry in `images[]` on `POST /shop-products` or `PATCH /shop-products/:id`.
+
+        Admins can own multiple shops (Task #256). Pass the optional `shopId` query
+        parameter so the approval check is scoped to the shop being managed; when
+        omitted the caller's most recently created shop is used. A `shopId` the
+        caller does not own returns `404`.
       security:
         - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: |
+            Scope the approval check to this specific shop owned by the caller.
+            If omitted, uses the caller's most recently created shop.
       requestBody:
         required: true
         content:

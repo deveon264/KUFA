@@ -104,6 +104,63 @@ describe("POST /api/shop-products", () => {
     expect(res.body.shopId).not.toBe(otherShopId);
   });
 
+  it("attaches the product to the shop named by ?shopId= for a multi-shop owner", async () => {
+    // An admin/owner with two approved shops. The default (no shopId) resolves
+    // to the most-recently created shop, so to prove scoping works we target
+    // the OLDER shop explicitly via ?shopId=.
+    const owner = await createUser("MultiShop");
+    const categoryId = await ensureCategory();
+    const olderShopId = await seedApprovedShop(owner.id, {
+      slug: `older-${Date.now()}`,
+    });
+    const newerShopId = await seedApprovedShop(owner.id, {
+      slug: `newer-${Date.now()}`,
+    });
+    expect(newerShopId).not.toBe(olderShopId);
+
+    const res = await request(app)
+      .post(`/api/shop-products?shopId=${olderShopId}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(basePayload(categoryId));
+
+    expect(res.status).toBe(201);
+    expect(res.body.shopId).toBe(olderShopId);
+    expect(res.body.shopId).not.toBe(newerShopId);
+  });
+
+  it("defaults to the most-recently created shop when ?shopId= is omitted", async () => {
+    const owner = await createUser("MultiShopDefault");
+    const categoryId = await ensureCategory();
+    await seedApprovedShop(owner.id, { slug: `old-${Date.now()}` });
+    const newerShopId = await seedApprovedShop(owner.id, {
+      slug: `new-${Date.now()}`,
+    });
+
+    const res = await request(app)
+      .post("/api/shop-products")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(basePayload(categoryId));
+
+    expect(res.status).toBe(201);
+    expect(res.body.shopId).toBe(newerShopId);
+  });
+
+  it("returns 404 when ?shopId= names a shop the caller doesn't own", async () => {
+    const { owner } = await setupApprovedShopOwner();
+    const stranger = await createUser("Stranger2");
+    const otherShopId = await seedApprovedShop(stranger.id, {
+      slug: `stranger-${Date.now()}`,
+    });
+    const categoryId = await ensureCategory();
+
+    const res = await request(app)
+      .post(`/api/shop-products?shopId=${otherShopId}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send(basePayload(categoryId));
+
+    expect(res.status).toBe(404);
+  });
+
   it("rejects an unauthenticated request with 401", async () => {
     const categoryId = await ensureCategory();
     const res = await request(app).post("/api/shop-products").send(basePayload(categoryId));
@@ -365,7 +422,7 @@ describe("GET /api/shop-products", () => {
     ).toBe(true);
   });
 
-  it("returns 403 when ?shopId= points at someone else's shop (Phase 4 reserves public browsing)", async () => {
+  it("returns 404 when ?shopId= points at someone else's shop (no leak of another owner's catalog)", async () => {
     const { owner: ownerA } = await setupApprovedShopOwner();
     const ownerB = await createUser("OtherOwner");
     const otherShopId = await seedApprovedShop(ownerB.id, {
@@ -377,7 +434,7 @@ describe("GET /api/shop-products", () => {
       .get(`/api/shop-products?shopId=${otherShopId}`)
       .set("Authorization", `Bearer ${ownerA.token}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
   });
 
   it("returns 400 when ?shopId= is not 'me' or a positive integer", async () => {
@@ -386,6 +443,38 @@ describe("GET /api/shop-products", () => {
       .get("/api/shop-products?shopId=banana")
       .set("Authorization", `Bearer ${owner.token}`);
     expect(res.status).toBe(400);
+  });
+
+  it("lists only the named shop's products for a multi-shop owner", async () => {
+    const owner = await createUser("MultiList");
+    const categoryId = await ensureCategory();
+    const shopA = await seedApprovedShop(owner.id, { slug: `a-${Date.now()}` });
+    const shopB = await seedApprovedShop(owner.id, { slug: `b-${Date.now()}` });
+
+    await request(app)
+      .post(`/api/shop-products?shopId=${shopA}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ ...basePayload(categoryId), title: "OnlyOnA" });
+    await request(app)
+      .post(`/api/shop-products?shopId=${shopB}`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ ...basePayload(categoryId), title: "OnlyOnB" });
+
+    const resA = await request(app)
+      .get(`/api/shop-products?shopId=${shopA}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(resA.status).toBe(200);
+    const titlesA = resA.body.products.map((p: { title: string }) => p.title);
+    expect(titlesA).toContain("OnlyOnA");
+    expect(titlesA).not.toContain("OnlyOnB");
+
+    const resB = await request(app)
+      .get(`/api/shop-products?shopId=${shopB}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(resB.status).toBe(200);
+    const titlesB = resB.body.products.map((p: { title: string }) => p.title);
+    expect(titlesB).toContain("OnlyOnB");
+    expect(titlesB).not.toContain("OnlyOnA");
   });
 });
 
