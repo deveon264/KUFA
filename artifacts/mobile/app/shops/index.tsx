@@ -156,12 +156,12 @@ export default function AllShopsScreen() {
   }, [loadingMore, hasMore, isFetching]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       <LinearGradient
         colors={colors.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={styles.header}
+        style={[styles.header, { paddingTop: insets.top + (Platform.OS === "web" ? 12 : 4) }]}
       >
         <View style={styles.headerRow}>
           <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
@@ -291,7 +291,6 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       backgroundColor: c.background,
     },
     header: {
-      paddingTop: Platform.OS === "web" ? 12 : 4,
       paddingBottom: 12,
     },
     headerRow: {
