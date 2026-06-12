@@ -1400,6 +1400,18 @@ export const GetMyOwnedShopsResponse = zod
         subscriptionStartsAt: zod.date().nullish(),
         subscriptionEndsAt: zod.date().nullish(),
         approvedAt: zod.date().nullish(),
+        lastWarningMessage: zod
+          .string()
+          .nullish()
+          .describe(
+            "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+          ),
+        lastWarningAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+          ),
         ownerIsAdmin: zod
           .boolean()
           .describe(
@@ -1505,6 +1517,18 @@ export const GetMyShopResponse = zod
         subscriptionStartsAt: zod.date().nullish(),
         subscriptionEndsAt: zod.date().nullish(),
         approvedAt: zod.date().nullish(),
+        lastWarningMessage: zod
+          .string()
+          .nullish()
+          .describe(
+            "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+          ),
+        lastWarningAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+          ),
         ownerIsAdmin: zod
           .boolean()
           .describe(
@@ -1668,6 +1692,18 @@ export const UpdateMyShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
   ownerIsAdmin: zod
     .boolean()
     .describe(
@@ -1930,6 +1966,18 @@ export const AdminListShopsResponse = zod
         subscriptionStartsAt: zod.date().nullish(),
         subscriptionEndsAt: zod.date().nullish(),
         approvedAt: zod.date().nullish(),
+        lastWarningMessage: zod
+          .string()
+          .nullish()
+          .describe(
+            "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+          ),
+        lastWarningAt: zod
+          .date()
+          .nullish()
+          .describe(
+            "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+          ),
         ownerIsAdmin: zod
           .boolean()
           .describe(
@@ -2028,6 +2076,18 @@ export const AdminGetShopByIdResponse = zod
       subscriptionStartsAt: zod.date().nullish(),
       subscriptionEndsAt: zod.date().nullish(),
       approvedAt: zod.date().nullish(),
+      lastWarningMessage: zod
+        .string()
+        .nullish()
+        .describe(
+          "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+        ),
+      lastWarningAt: zod
+        .date()
+        .nullish()
+        .describe(
+          "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+        ),
       ownerIsAdmin: zod
         .boolean()
         .describe(
@@ -2062,7 +2122,14 @@ export const AdminGetShopByIdResponse = zod
         zod
           .object({
             id: zod.number(),
-            action: zod.enum(["approve", "reject", "suspend", "unsuspend"]),
+            action: zod.enum([
+              "approve",
+              "reject",
+              "suspend",
+              "unsuspend",
+              "warn",
+              "delete",
+            ]),
             reason: zod
               .string()
               .nullable()
@@ -2084,7 +2151,7 @@ export const AdminGetShopByIdResponse = zod
             createdAt: zod.date(),
           })
           .describe(
-            'Task #248 — single audit row for a moderation action taken against\na shop (approve \/ reject \/ suspend \/ unsuspend). Returned by\n`GET \/admin\/shops\/{id}` newest-first so the detail screen can show\n\"who approved\/rejected this shop and when\".\n',
+            'Task #248 — single audit row for a moderation action taken against\na shop (approve \/ reject \/ suspend \/ unsuspend \/ warn \/ delete).\nReturned by `GET \/admin\/shops\/{id}` newest-first so the detail screen\ncan show \"who approved\/rejected this shop and when\".\n',
           ),
       )
       .describe("Task"),
@@ -2162,6 +2229,18 @@ export const AdminApproveShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
   ownerIsAdmin: zod
     .boolean()
     .describe(
@@ -2248,6 +2327,18 @@ export const AdminRejectShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
   ownerIsAdmin: zod
     .boolean()
     .describe(
@@ -2348,6 +2439,18 @@ export const AdminUpdateShopSubscriptionResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
   ownerIsAdmin: zod
     .boolean()
     .describe(
@@ -2428,6 +2531,18 @@ export const AdminSuspendShopResponse = zod.object({
   subscriptionStartsAt: zod.date().nullish(),
   subscriptionEndsAt: zod.date().nullish(),
   approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
   ownerIsAdmin: zod
     .boolean()
     .describe(
@@ -2441,6 +2556,130 @@ export const AdminSuspendShopResponse = zod.object({
     ),
   createdAt: zod.date(),
   updatedAt: zod.date(),
+});
+
+/**
+ * Records a moderation warning against a shop. The message is appended to
+the shop's moderation audit log, mirrored onto the shop row
+(`lastWarningMessage` / `lastWarningAt`) so the owner can see it on
+their status screen, and pushed to the owner as a `shop:warning`
+notification. The shop's status and visibility are unchanged.
+
+ * @summary Send a vendor a formal warning (admin)
+ */
+export const AdminWarnShopParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const adminWarnShopBodyMessageMax = 1000;
+
+export const AdminWarnShopBody = zod
+  .object({
+    message: zod.string().min(1).max(adminWarnShopBodyMessageMax),
+  })
+  .describe(
+    "Task #5 — body for `POST \/admin\/shops\/{id}\/warn`. `message` is the\nwarning text shown to the vendor (in their notification and on the\nshop status screen).\n",
+  );
+
+export const AdminWarnShopResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  name: zod.string(),
+  slug: zod.string(),
+  bio: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  bannerUrl: zod.string().nullish(),
+  city: zod.string().nullish(),
+  vendorFirstName: zod
+    .string()
+    .nullish()
+    .describe("Vendor's legal first name (Task"),
+  vendorLastName: zod.string().nullish(),
+  vendorImageUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Square (1:1) head-shot uploaded via `POST \/shops\/upload-image`.",
+    ),
+  shopAddress: zod
+    .string()
+    .nullish()
+    .describe(
+      "Free-form physical\/postal address of the shop. Nullable for legacy rows; new applications require it.",
+    ),
+  tinNumber: zod.string().nullish(),
+  tinExpiresAt: zod.date().nullish(),
+  tinCertUrl: zod
+    .string()
+    .nullish()
+    .describe(
+      "Object Storage URL of the uploaded TIN certificate (PDF \/ DOC \/ image).",
+    ),
+  tinCertMime: zod
+    .string()
+    .nullish()
+    .describe(
+      "Sniffed mime type of the uploaded certificate, returned alongside `tinCertUrl` so the client knows whether to render an inline preview or a download tile.",
+    ),
+  termsAcceptedAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Server-stamped timestamp of the most recent T&C agreement. `null` for shops applied under the old form.",
+    ),
+  status: zod.enum(["pending", "approved", "rejected", "suspended"]),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.enum([
+    "none",
+    "launch_free",
+    "active",
+    "past_due",
+    "expired",
+  ]),
+  subscriptionStartsAt: zod.date().nullish(),
+  subscriptionEndsAt: zod.date().nullish(),
+  approvedAt: zod.date().nullish(),
+  lastWarningMessage: zod
+    .string()
+    .nullish()
+    .describe(
+      "Task #5 — the text of the most recent admin moderation warning sent\nto the vendor, or null if the shop has never been warned. Surfaced\non the owner's shop status screen.\n",
+    ),
+  lastWarningAt: zod
+    .date()
+    .nullish()
+    .describe(
+      "Task #5 — when the most recent admin warning was issued, or null if\nthe shop has never been warned.\n",
+    ),
+  ownerIsAdmin: zod
+    .boolean()
+    .describe(
+      'True when the shop\'s owner is a platform admin. Task #246 — admin-owned\napproved shops are always visible to buyers, regardless of\nsubscription state, and the owner-side dashboard reads this flag to\nreplace the \"renew your subscription\" banner with an \"always visible\"\nbadge so the platform\'s own first-party shop never shows a misleading\n\"no active subscription\" prompt.\n',
+    ),
+  ownerName: zod
+    .string()
+    .nullish()
+    .describe(
+      "Owner display name. Only populated by the admin shops list (`GET \/admin\/shops`) so the row can show who applied without a second request; omitted from public shop responses.",
+    ),
+  createdAt: zod.date(),
+  updatedAt: zod.date(),
+});
+
+/**
+ * Soft-deletes a shop by stamping `deletedAt`. The shop, its products and
+its moderation audit trail are retained in the database, but the shop
+disappears from every owner, public and admin surface. Recovery is
+database-only — there is no restore endpoint.
+
+ * @summary Soft-delete a shop (admin)
+ */
+export const AdminDeleteShopParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdminDeleteShopResponse = zod.object({
+  message: zod.string(),
 });
 
 /**

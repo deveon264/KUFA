@@ -45,6 +45,7 @@ const LIGHT_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }
   safety:       { icon: "shield",         color: "#E05C5C", bg: "#FEF2F2" },
   promotion:    { icon: "zap",            color: "#7C5CBF", bg: "#F3F0FB" },
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#EEF9F2" },
+  "shop:warning": { icon: "alert-triangle", color: "#D97706", bg: "#FFF7EB" },
 };
 
 const DARK_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
@@ -53,6 +54,7 @@ const DARK_TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }>
   safety:       { icon: "shield",         color: "#E05C5C", bg: "#3D1F1F" },
   promotion:    { icon: "zap",            color: "#7C5CBF", bg: "#2D2040" },
   recommendation: { icon: "trending-up",  color: "#27AE60", bg: "#1F3D25" },
+  "shop:warning": { icon: "alert-triangle", color: "#F59E0B", bg: "#3D3020" },
 };
 
 function getTypeConfig(type: string, colors: { primary: string; surface: string }, isDark: boolean) {

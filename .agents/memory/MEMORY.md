@@ -1,3 +1,4 @@
 - [Account-resource migration](account-resource-migration.md) — Object Storage bucket + secrets (e.g. JWT_SECRET) never travel through git; re-provision per account, and dev fallbacks can mask a missing prod secret.
+- [Shop API wire & vendor routing](shop-api-wire-and-routing.md) — formatShop() is hand-maintained (tsc won't catch missing fields); approved shops see /shop/dashboard not /shop/status.
 - [Pill border token](pill-border-token.md) — mobile bordered pills/cards/buttons use `pillBorder` (gray in dark), not `borderLight` (purplish); borderLight stays for non-border uses (bg, ripple, stars, switch off-track).
 - [Dark mode neutral surface](dark-mode-no-navy.md) — dark theme neutral panels all use one grayish tone (navy removed from `surface`); admin shop-review screens keep a deliberate navy/gradient exception.

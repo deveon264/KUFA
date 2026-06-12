@@ -14,12 +14,15 @@ export const SHOP_REVIEW_ACTIONS = [
   "reject",
   "suspend",
   "unsuspend",
+  "warn",
+  "delete",
 ] as const;
 export type ShopReviewAction = (typeof SHOP_REVIEW_ACTIONS)[number];
 
 /**
  * Task #248 — append-only audit log of admin moderation actions taken
- * against a shop. One row per approve / reject / suspend / unsuspend.
+ * against a shop. One row per approve / reject / suspend / unsuspend /
+ * warn / delete (Task #5).
  *
  * `actorUserId` is `set null` on user delete so the audit trail survives
  * even if the admin's account is later removed; the UI falls back to a

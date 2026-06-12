@@ -46,6 +46,16 @@ export const shopsTable = pgTable("shops", {
   subscriptionStartsAt: timestamp("subscription_starts_at"),
   subscriptionEndsAt: timestamp("subscription_ends_at"),
   approvedAt: timestamp("approved_at"),
+  // Task #5 — admin moderation. The latest warning an admin sent the vendor
+  // is mirrored onto the shop row (in addition to the audit log + the
+  // notification) so the owner-facing status screen can surface it without
+  // exposing the admin-only review-events endpoint.
+  lastWarningMessage: text("last_warning_message"),
+  lastWarningAt: timestamp("last_warning_at"),
+  // Task #5 — soft delete. Set when an admin removes a shop. Deleted shops
+  // disappear from every owner / public / admin surface; recovery is
+  // DB-only (clear this column), there is intentionally no restore UI.
+  deletedAt: timestamp("deleted_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

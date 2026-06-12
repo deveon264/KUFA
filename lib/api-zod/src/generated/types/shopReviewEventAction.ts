@@ -14,4 +14,6 @@ export const ShopReviewEventAction = {
   reject: "reject",
   suspend: "suspend",
   unsuspend: "unsuspend",
+  warn: "warn",
+  delete: "delete",
 } as const;

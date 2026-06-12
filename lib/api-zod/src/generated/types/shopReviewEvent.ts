@@ -9,9 +9,9 @@ import type { ShopReviewEventAction } from "./shopReviewEventAction";
 
 /**
  * Task #248 — single audit row for a moderation action taken against
-a shop (approve / reject / suspend / unsuspend). Returned by
-`GET /admin/shops/{id}` newest-first so the detail screen can show
-"who approved/rejected this shop and when".
+a shop (approve / reject / suspend / unsuspend / warn / delete).
+Returned by `GET /admin/shops/{id}` newest-first so the detail screen
+can show "who approved/rejected this shop and when".
 
  */
 export interface ShopReviewEvent {

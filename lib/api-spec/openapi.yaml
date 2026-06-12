@@ -2034,6 +2034,95 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/shops/{id}/warn:
+    post:
+      operationId: adminWarnShop
+      tags: [shops]
+      summary: Send a vendor a formal warning (admin)
+      description: |
+        Records a moderation warning against a shop. The message is appended to
+        the shop's moderation audit log, mirrored onto the shop row
+        (`lastWarningMessage` / `lastWarningAt`) so the owner can see it on
+        their status screen, and pushed to the owner as a `shop:warning`
+        notification. The shop's status and visibility are unchanged.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarnShopRequest"
+      responses:
+        "200":
+          description: The warned shop with its latest warning recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "400":
+          description: Missing or invalid warning message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Shop not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/shops/{id}/delete:
+    post:
+      operationId: adminDeleteShop
+      tags: [shops]
+      summary: Soft-delete a shop (admin)
+      description: |
+        Soft-deletes a shop by stamping `deletedAt`. The shop, its products and
+        its moderation audit trail are retained in the database, but the shop
+        disappears from every owner, public and admin surface. Recovery is
+        database-only — there is no restore endpoint.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The shop was soft-deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Shop not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /shops/{id}:
     get:
       operationId: getShopById
@@ -3782,6 +3871,20 @@ components:
           type: string
           format: date-time
           nullable: true
+        lastWarningMessage:
+          type: string
+          nullable: true
+          description: |
+            Task #5 — the text of the most recent admin moderation warning sent
+            to the vendor, or null if the shop has never been warned. Surfaced
+            on the owner's shop status screen.
+        lastWarningAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            Task #5 — when the most recent admin warning was issued, or null if
+            the shop has never been warned.
         ownerIsAdmin:
           type: boolean
           description: |
@@ -4143,15 +4246,15 @@ components:
       type: object
       description: |
         Task #248 — single audit row for a moderation action taken against
-        a shop (approve / reject / suspend / unsuspend). Returned by
-        `GET /admin/shops/{id}` newest-first so the detail screen can show
-        "who approved/rejected this shop and when".
+        a shop (approve / reject / suspend / unsuspend / warn / delete).
+        Returned by `GET /admin/shops/{id}` newest-first so the detail screen
+        can show "who approved/rejected this shop and when".
       properties:
         id:
           type: integer
         action:
           type: string
-          enum: [approve, reject, suspend, unsuspend]
+          enum: [approve, reject, suspend, unsuspend, warn, delete]
         reason:
           type: string
           nullable: true
@@ -4452,6 +4555,20 @@ components:
           maxLength: 1000
       required:
         - reason
+
+    WarnShopRequest:
+      type: object
+      description: |
+        Task #5 — body for `POST /admin/shops/{id}/warn`. `message` is the
+        warning text shown to the vendor (in their notification and on the
+        shop status screen).
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required:
+        - message
 
     UpdateShopSubscriptionRequest:
       type: object

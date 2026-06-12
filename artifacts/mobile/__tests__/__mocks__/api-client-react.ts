@@ -304,6 +304,106 @@ export const useAdminRejectShop = vi.fn(
   }),
 );
 
+// ---------------------------------------------------------------------------
+// Moderation mutations (Task #5) — suspend ("Hide"), warn, and delete. Same
+// spy + impl-setter + pending-setter shape as approve/reject so tests can
+// assert call args and simulate success / failure / in-flight state.
+// ---------------------------------------------------------------------------
+
+interface AdminSuspendArgs {
+  id: number;
+}
+interface AdminWarnArgs {
+  id: number;
+  data: { message: string };
+}
+interface AdminDeleteArgs {
+  id: number;
+}
+
+let adminSuspendImpl: (args: AdminSuspendArgs) => Promise<unknown> = async () => ({});
+let adminWarnImpl: (args: AdminWarnArgs) => Promise<unknown> = async () => ({});
+let adminDeleteImpl: (args: AdminDeleteArgs) => Promise<unknown> = async () => ({});
+
+export function __setAdminSuspendImpl(
+  fn: (args: AdminSuspendArgs) => Promise<unknown>,
+): void {
+  adminSuspendImpl = fn;
+}
+export function __setAdminWarnImpl(
+  fn: (args: AdminWarnArgs) => Promise<unknown>,
+): void {
+  adminWarnImpl = fn;
+}
+export function __setAdminDeleteImpl(
+  fn: (args: AdminDeleteArgs) => Promise<unknown>,
+): void {
+  adminDeleteImpl = fn;
+}
+
+export const adminSuspendMutateAsync = vi.fn(
+  async (args: AdminSuspendArgs) => adminSuspendImpl(args),
+);
+export const adminWarnMutateAsync = vi.fn(
+  async (args: AdminWarnArgs) => adminWarnImpl(args),
+);
+export const adminDeleteMutateAsync = vi.fn(
+  async (args: AdminDeleteArgs) => adminDeleteImpl(args),
+);
+
+let adminSuspendPending = false;
+let adminWarnPending = false;
+let adminDeletePending = false;
+
+export function __setAdminSuspendPending(value: boolean): void {
+  adminSuspendPending = value;
+}
+export function __setAdminWarnPending(value: boolean): void {
+  adminWarnPending = value;
+}
+export function __setAdminDeletePending(value: boolean): void {
+  adminDeletePending = value;
+}
+
+function makeAdminMutationHook<TArgs>(
+  spy: (args: TArgs) => Promise<unknown>,
+  getPending: () => boolean,
+) {
+  return (): AdminMutationLike<TArgs> => ({
+    mutate: (args, options) => {
+      void (async () => {
+        try {
+          const result = await spy(args);
+          options?.onSuccess?.(result);
+        } catch (err) {
+          options?.onError?.(err instanceof Error ? err : new Error(String(err)));
+        }
+      })();
+    },
+    mutateAsync: spy,
+    isPending: getPending(),
+  });
+}
+
+export const useAdminSuspendShop = vi.fn(
+  makeAdminMutationHook<AdminSuspendArgs>(
+    adminSuspendMutateAsync,
+    () => adminSuspendPending,
+  ),
+);
+export const useAdminWarnShop = vi.fn(
+  makeAdminMutationHook<AdminWarnArgs>(
+    adminWarnMutateAsync,
+    () => adminWarnPending,
+  ),
+);
+export const useAdminDeleteShop = vi.fn(
+  makeAdminMutationHook<AdminDeleteArgs>(
+    adminDeleteMutateAsync,
+    () => adminDeletePending,
+  ),
+);
+
 export function __resetAdminMocks(): void {
   for (const key of Object.keys(adminBuckets) as AdminListShopsStatus[]) {
     adminBuckets[key] = { total: 0, shops: [] };
@@ -316,14 +416,26 @@ export function __resetAdminMocks(): void {
   adminDetailRefetchById.clear();
   adminApproveImpl = async () => ({});
   adminRejectImpl = async () => ({});
+  adminSuspendImpl = async () => ({});
+  adminWarnImpl = async () => ({});
+  adminDeleteImpl = async () => ({});
   adminApprovePending = false;
   adminRejectPending = false;
+  adminSuspendPending = false;
+  adminWarnPending = false;
+  adminDeletePending = false;
   adminApproveMutateAsync.mockClear();
   adminRejectMutateAsync.mockClear();
+  adminSuspendMutateAsync.mockClear();
+  adminWarnMutateAsync.mockClear();
+  adminDeleteMutateAsync.mockClear();
   useAdminListShops.mockClear();
   useAdminGetShopById.mockClear();
   useAdminApproveShop.mockClear();
   useAdminRejectShop.mockClear();
+  useAdminSuspendShop.mockClear();
+  useAdminWarnShop.mockClear();
+  useAdminDeleteShop.mockClear();
 }
 
 // ---------------------------------------------------------------------------

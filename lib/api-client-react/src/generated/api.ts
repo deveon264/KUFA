@@ -109,6 +109,7 @@ import type {
   UploadShopImageBody,
   UploadShopProductImageBody,
   User,
+  WarnShopRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -8070,6 +8071,194 @@ export const useAdminSuspendShop = <
   TContext
 > => {
   return useMutation(getAdminSuspendShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Records a moderation warning against a shop. The message is appended to
+the shop's moderation audit log, mirrored onto the shop row
+(`lastWarningMessage` / `lastWarningAt`) so the owner can see it on
+their status screen, and pushed to the owner as a `shop:warning`
+notification. The shop's status and visibility are unchanged.
+
+ * @summary Send a vendor a formal warning (admin)
+ */
+export const getAdminWarnShopUrl = (id: number) => {
+  return `/api/admin/shops/${id}/warn`;
+};
+
+export const adminWarnShop = async (
+  id: number,
+  warnShopRequest: WarnShopRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getAdminWarnShopUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(warnShopRequest),
+  });
+};
+
+export const getAdminWarnShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminWarnShop>>,
+    TError,
+    { id: number; data: BodyType<WarnShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminWarnShop>>,
+  TError,
+  { id: number; data: BodyType<WarnShopRequest> },
+  TContext
+> => {
+  const mutationKey = ["adminWarnShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminWarnShop>>,
+    { id: number; data: BodyType<WarnShopRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminWarnShop(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminWarnShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminWarnShop>>
+>;
+export type AdminWarnShopMutationBody = BodyType<WarnShopRequest>;
+export type AdminWarnShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a vendor a formal warning (admin)
+ */
+export const useAdminWarnShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminWarnShop>>,
+      TError,
+      { id: number; data: BodyType<WarnShopRequest> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminWarnShop>>,
+  TError,
+  { id: number; data: BodyType<WarnShopRequest> },
+  TContext
+> => {
+  return useMutation(getAdminWarnShopMutationOptions(options), queryClient);
+};
+
+/**
+ * Soft-deletes a shop by stamping `deletedAt`. The shop, its products and
+its moderation audit trail are retained in the database, but the shop
+disappears from every owner, public and admin surface. Recovery is
+database-only — there is no restore endpoint.
+
+ * @summary Soft-delete a shop (admin)
+ */
+export const getAdminDeleteShopUrl = (id: number) => {
+  return `/api/admin/shops/${id}/delete`;
+};
+
+export const adminDeleteShop = async (
+  id: number,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getAdminDeleteShopUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminDeleteShopMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminDeleteShop>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminDeleteShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["adminDeleteShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminDeleteShop>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return adminDeleteShop(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminDeleteShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminDeleteShop>>
+>;
+
+export type AdminDeleteShopMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Soft-delete a shop (admin)
+ */
+export const useAdminDeleteShop = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminDeleteShop>>,
+      TError,
+      { id: number },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminDeleteShop>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getAdminDeleteShopMutationOptions(options), queryClient);
 };
 
 /**

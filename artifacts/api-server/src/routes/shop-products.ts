@@ -21,6 +21,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNull,
   lte,
   or,
   sql,
@@ -283,7 +284,7 @@ async function loadOwnerApprovedShop(
   const [shop] = await db
     .select()
     .from(shopsTable)
-    .where(eq(shopsTable.ownerId, ownerId))
+    .where(and(eq(shopsTable.ownerId, ownerId), isNull(shopsTable.deletedAt)))
     .limit(1);
   if (!shop) {
     res.status(404).json({ error: "You have no shop yet" });
@@ -324,7 +325,7 @@ async function loadOwnerProductWithApprovedShop(
   const [shop] = await db
     .select()
     .from(shopsTable)
-    .where(eq(shopsTable.id, product.shopId))
+    .where(and(eq(shopsTable.id, product.shopId), isNull(shopsTable.deletedAt)))
     .limit(1);
   if (!shop || shop.ownerId !== ownerId) {
     res.status(404).json({ error: "Product not found" });
@@ -619,6 +620,7 @@ router.get(
         .where(
           and(
             eq(shopsTable.status, "approved"),
+            isNull(shopsTable.deletedAt),
             or(adminOwnedShop, inSubscriptionWindow),
             eq(shopProductsTable.status, "active"),
             lte(shopProductBoostsTable.startsAt, now),

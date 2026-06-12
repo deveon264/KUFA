@@ -180,6 +180,24 @@ export default function ShopStatusScreen() {
           )}
         </View>
 
+        {/* Task #5 — surface the latest admin warning. A warning doesn't
+            change the shop's status, so this card can appear alongside any
+            status (most often an otherwise-healthy approved shop). */}
+        {shop.lastWarningMessage ? (
+          <View style={styles.warningCard}>
+            <View style={styles.warningHeader}>
+              <Feather name="alert-triangle" size={18} color="#B45309" />
+              <Text style={styles.warningTitle}>Warning from KUFA</Text>
+            </View>
+            <Text style={styles.warningText}>{shop.lastWarningMessage}</Text>
+            {shop.lastWarningAt ? (
+              <Text style={styles.warningMeta}>
+                {new Date(shop.lastWarningAt).toLocaleString()}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         {isApproved && (
           <Pressable
             style={styles.primaryBtn}
@@ -292,6 +310,31 @@ const createStyles = (c: ColorPalette) =>
       letterSpacing: 0.5,
     },
     reasonText: { color: c.text, fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },
+    warningCard: {
+      borderWidth: 1,
+      borderColor: "#F59E0B",
+      borderRadius: 12,
+      padding: 16,
+      backgroundColor: "#FFF7EB",
+      gap: 6,
+    },
+    warningHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+    warningTitle: {
+      color: "#92400E",
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 15,
+    },
+    warningText: {
+      color: "#7C2D12",
+      fontFamily: "Inter_400Regular",
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    warningMeta: {
+      color: "#B45309",
+      fontFamily: "Inter_400Regular",
+      fontSize: 12,
+    },
     summaryCard: {
       borderWidth: 1,
       borderColor: c.border,

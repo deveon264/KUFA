@@ -23,11 +23,15 @@ import type { ColorPalette } from "@/constants/colors";
 import { resolveImageUri } from "@/lib/imageUrl";
 import ImageViewer from "@/components/ImageViewer";
 import RejectShopModal from "@/components/RejectShopModal";
+import WarnShopModal from "@/components/WarnShopModal";
 import {
   getAdminListShopsQueryKey,
   useAdminApproveShop,
+  useAdminDeleteShop,
   useAdminGetShopById,
   useAdminRejectShop,
+  useAdminSuspendShop,
+  useAdminWarnShop,
   type AdminShopDetail,
   type ShopReviewEvent,
   ShopReviewEventAction,
@@ -57,8 +61,21 @@ export default function AdminShopDetailScreen() {
 
   const approveMutation = useAdminApproveShop();
   const rejectMutation = useAdminRejectShop();
+  const suspendMutation = useAdminSuspendShop();
+  const warnMutation = useAdminWarnShop();
+  const deleteMutation = useAdminDeleteShop();
   const [rejectModalVisible, setRejectModalVisible] = useState(false);
+  const [warnModalVisible, setWarnModalVisible] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  // Any moderation action is in flight — disables every moderation control
+  // so an admin can't, say, delete a shop mid-suspend.
+  const moderationBusy =
+    approveMutation.isPending ||
+    rejectMutation.isPending ||
+    suspendMutation.isPending ||
+    warnMutation.isPending ||
+    deleteMutation.isPending;
 
   // Both mutations invalidate every cached `useAdminListShops` query so
   // every tab's count badge and row list stays accurate after the
@@ -138,6 +155,147 @@ export default function AdminShopDetailScreen() {
     },
     [invalidateAdminCaches, refetch, rejectMutation, shopId],
   );
+
+  // Task #5 — moderation actions on a non-pending shop. Unlike the pending
+  // Approve/Reject footer (which navigates back), these keep the admin on the
+  // detail screen and refetch so the moderation controls re-render for the new
+  // status — except Delete, which removes the shop and pops back to the list.
+  const handleWarn = useCallback(
+    (message: string) => {
+      if (moderationBusy) return;
+      warnMutation.mutate(
+        { id: shopId, data: { message } },
+        {
+          onSuccess: () => {
+            setWarnModalVisible(false);
+            invalidateAdminCaches();
+            void refetch();
+            Alert.alert(
+              "Warning sent",
+              "The vendor will see this warning in their notifications and on their shop status screen.",
+            );
+          },
+          onError: (err) => {
+            Alert.alert(
+              "Warning failed",
+              err instanceof Error ? err.message : "Unable to warn this shop.",
+            );
+          },
+        },
+      );
+    },
+    [invalidateAdminCaches, moderationBusy, refetch, shopId, warnMutation],
+  );
+
+  const submitHide = useCallback(() => {
+    if (moderationBusy) return;
+    suspendMutation.mutate(
+      { id: shopId },
+      {
+        onSuccess: () => {
+          invalidateAdminCaches();
+          void refetch();
+          Alert.alert(
+            "Shop hidden",
+            "The shop is suspended and no longer visible to buyers. You can re-publish it at any time.",
+          );
+        },
+        onError: (err) => {
+          Alert.alert(
+            "Hide failed",
+            err instanceof Error ? err.message : "Unable to hide this shop.",
+          );
+        },
+      },
+    );
+  }, [invalidateAdminCaches, moderationBusy, refetch, shopId, suspendMutation]);
+
+  const handleHide = useCallback(() => {
+    if (moderationBusy) return;
+    Alert.alert(
+      "Hide this shop?",
+      "The shop will be suspended and hidden from buyers until you re-publish it. The vendor keeps their data and products.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Hide", style: "destructive", onPress: submitHide },
+      ],
+    );
+  }, [moderationBusy, submitHide]);
+
+  // Re-publish (suspended → approved) and re-approve (rejected → approved)
+  // both flow through the approve endpoint, which clears suspension. We stay
+  // on-screen and refetch so the moderation controls update in place.
+  const submitRepublish = useCallback(() => {
+    if (moderationBusy) return;
+    approveMutation.mutate(
+      { id: shopId },
+      {
+        onSuccess: () => {
+          invalidateAdminCaches();
+          void refetch();
+          Alert.alert(
+            "Shop re-published",
+            "The shop is approved and visible to buyers again.",
+          );
+        },
+        onError: (err) => {
+          Alert.alert(
+            "Re-publish failed",
+            err instanceof Error
+              ? err.message
+              : "Unable to re-publish this shop.",
+          );
+        },
+      },
+    );
+  }, [approveMutation, invalidateAdminCaches, moderationBusy, refetch, shopId]);
+
+  const handleRepublish = useCallback(() => {
+    if (moderationBusy) return;
+    Alert.alert(
+      "Re-publish this shop?",
+      "The shop will become approved and visible to buyers again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Re-publish", style: "default", onPress: submitRepublish },
+      ],
+    );
+  }, [moderationBusy, submitRepublish]);
+
+  const submitDelete = useCallback(() => {
+    if (moderationBusy) return;
+    deleteMutation.mutate(
+      { id: shopId },
+      {
+        onSuccess: () => {
+          invalidateAdminCaches();
+          Alert.alert(
+            "Shop deleted",
+            "The shop has been removed from KUFA.",
+            [{ text: "OK", onPress: () => router.back() }],
+          );
+        },
+        onError: (err) => {
+          Alert.alert(
+            "Delete failed",
+            err instanceof Error ? err.message : "Unable to delete this shop.",
+          );
+        },
+      },
+    );
+  }, [deleteMutation, invalidateAdminCaches, moderationBusy, shopId]);
+
+  const handleDelete = useCallback(() => {
+    if (moderationBusy) return;
+    Alert.alert(
+      "Delete this shop?",
+      "This removes the shop from KUFA for buyers and the vendor. This can't be undone from the app.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: submitDelete },
+      ],
+    );
+  }, [moderationBusy, submitDelete]);
 
   if (!Number.isFinite(shopId) || shopId <= 0) {
     return (
@@ -278,6 +436,63 @@ export default function AdminShopDetailScreen() {
           ) : null}
         </Section>
 
+        {shop.status !== "pending" ? (
+          <Section title="Moderation" colors={colors}>
+            <View style={{ gap: 10 }}>
+              <ModButton
+                icon="alert-triangle"
+                label="Warn vendor"
+                tone="warn"
+                onPress={() => setWarnModalVisible(true)}
+                disabled={moderationBusy}
+                colors={colors}
+              />
+              {shop.status === "approved" ? (
+                <ModButton
+                  icon="eye-off"
+                  label="Hide shop"
+                  tone="hide"
+                  onPress={handleHide}
+                  loading={suspendMutation.isPending}
+                  disabled={moderationBusy}
+                  colors={colors}
+                />
+              ) : null}
+              {shop.status === "suspended" ? (
+                <ModButton
+                  icon="play-circle"
+                  label="Re-publish shop"
+                  tone="approve"
+                  onPress={handleRepublish}
+                  loading={approveMutation.isPending}
+                  disabled={moderationBusy}
+                  colors={colors}
+                />
+              ) : null}
+              {shop.status === "rejected" ? (
+                <ModButton
+                  icon="check-circle"
+                  label="Approve shop"
+                  tone="approve"
+                  onPress={handleRepublish}
+                  loading={approveMutation.isPending}
+                  disabled={moderationBusy}
+                  colors={colors}
+                />
+              ) : null}
+              <ModButton
+                icon="trash-2"
+                label="Delete shop"
+                tone="danger"
+                onPress={handleDelete}
+                loading={deleteMutation.isPending}
+                disabled={moderationBusy}
+                colors={colors}
+              />
+            </View>
+          </Section>
+        ) : null}
+
         <Section title="Review history" colors={colors}>
           <ReviewHistoryBlock events={data.events} colors={colors} />
         </Section>
@@ -329,6 +544,14 @@ export default function AdminShopDetailScreen() {
         submitting={rejectMutation.isPending}
         onCancel={() => setRejectModalVisible(false)}
         onSubmit={handleReject}
+      />
+
+      <WarnShopModal
+        visible={warnModalVisible}
+        shopName={shop.name}
+        submitting={warnMutation.isPending}
+        onCancel={() => setWarnModalVisible(false)}
+        onSubmit={handleWarn}
       />
 
       {previewImage ? (
@@ -626,6 +849,61 @@ function StatusBadge({
   );
 }
 
+// Task #5 — filled action button used in the Moderation section. Colors are
+// fixed (light-on-color) regardless of theme so they read clearly on the
+// navy moderation card in both light and dark mode.
+const MOD_BUTTON_TONES: Record<
+  "warn" | "hide" | "approve" | "danger",
+  string
+> = {
+  warn: "#D97706",
+  hide: "#4F46E5",
+  approve: "#16A34A",
+  danger: "#DC2626",
+};
+
+function ModButton({
+  icon,
+  label,
+  tone,
+  onPress,
+  disabled = false,
+  loading = false,
+  colors,
+}: {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  label: string;
+  tone: keyof typeof MOD_BUTTON_TONES;
+  onPress: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  colors: ColorPalette;
+}) {
+  const styles = createStyles(colors);
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={[
+        styles.modBtn,
+        { backgroundColor: MOD_BUTTON_TONES[tone] },
+        disabled && styles.modBtnDisabled,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      {loading ? (
+        <ActivityIndicator color="#FFFFFF" size="small" />
+      ) : (
+        <>
+          <Feather name={icon} size={18} color="#FFFFFF" />
+          <Text style={styles.modBtnText}>{label}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
 /**
  * Task #248 — renders the moderation audit trail returned by
  * `GET /admin/shops/:id`. Events arrive newest-first from the server.
@@ -720,6 +998,18 @@ const REVIEW_ACTION_TONES: Record<
     fg: "#166534",
     icon: "play-circle",
     label: "Unsuspended",
+  },
+  [ShopReviewEventAction.warn]: {
+    bg: "#FEF3C7",
+    fg: "#92400E",
+    icon: "alert-triangle",
+    label: "Warned",
+  },
+  [ShopReviewEventAction.delete]: {
+    bg: "#FEE2E2",
+    fg: "#991B1B",
+    icon: "trash-2",
+    label: "Deleted",
   },
 };
 
@@ -856,6 +1146,22 @@ const createStyles = (c: ColorPalette) =>
       fontSize: 14,
       fontFamily: "Inter_600SemiBold",
       color: c.accent,
+    },
+    modBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 13,
+      borderRadius: 12,
+    },
+    modBtnText: {
+      fontSize: 15,
+      fontFamily: "Inter_600SemiBold",
+      color: "#FFFFFF",
+    },
+    modBtnDisabled: {
+      opacity: 0.5,
     },
     statusBadge: {
       alignSelf: "flex-start",

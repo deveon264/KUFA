@@ -144,3 +144,4 @@ export * from "./uploadShopDocumentBody";
 export * from "./uploadShopImageBody";
 export * from "./uploadShopProductImageBody";
 export * from "./user";
+export * from "./warnShopRequest";

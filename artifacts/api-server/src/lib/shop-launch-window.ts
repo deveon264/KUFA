@@ -136,7 +136,8 @@ export type ShopHiddenReason =
   | "suspended"
   | "no_subscription"
   | "past_due"
-  | "expired";
+  | "expired"
+  | "deleted";
 
 export interface ShopVisibilityResult {
   visible: boolean;
@@ -385,6 +386,12 @@ export function getEffectiveShopVisibility(
   now: Date,
   ownerIsAdmin: boolean = false,
 ): ShopVisibilityResult {
+  // Task #5 — a soft-deleted shop is hidden everywhere, regardless of its
+  // status or subscription window. Checked first so a deleted-but-approved
+  // (or admin-owned) shop can never leak back onto a public surface.
+  if (shop.deletedAt) {
+    return { visible: false, source: null, hiddenReason: "deleted" };
+  }
   if (shop.status === "suspended") {
     return { visible: false, source: null, hiddenReason: "suspended" };
   }

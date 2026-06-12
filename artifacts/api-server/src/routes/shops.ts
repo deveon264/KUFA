@@ -23,6 +23,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNull,
   lte,
   or,
   sql,
@@ -43,6 +44,7 @@ import { getCityCoordinates } from "../city-coordinates";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sniffImageMimeType } from "../lib/imageType";
 import { stripImageMetadata } from "../lib/imageMetadata";
+import { createNotification } from "./notifications";
 
 const router: IRouter = Router();
 
@@ -281,6 +283,10 @@ function formatShop(
       ? shop.subscriptionEndsAt.toISOString()
       : null,
     approvedAt: shop.approvedAt ? shop.approvedAt.toISOString() : null,
+    // Task #5 — the most recent admin moderation warning, surfaced on the
+    // owner's shop status screen. Null when the shop has never been warned.
+    lastWarningMessage: shop.lastWarningMessage,
+    lastWarningAt: shop.lastWarningAt ? shop.lastWarningAt.toISOString() : null,
     // Task #246 — surfaces the admin-bypass flag on the wire so the mobile
     // dashboard can swap "No active subscription" for "Always visible"
     // without making a second round-trip to look up the owner.
@@ -468,7 +474,12 @@ async function findShopByOwner(
   // `shopId` is provided we restrict the lookup to that owned row; if
   // it does not belong to the caller, we return null (don't fall back
   // to the latest shop — that would re-introduce the original bug).
-  const conditions = [eq(shopsTable.ownerId, ownerId)];
+  const conditions = [
+    eq(shopsTable.ownerId, ownerId),
+    // Task #5 — never resurrect a soft-deleted shop through the owner's
+    // own /shops/me lookups.
+    isNull(shopsTable.deletedAt),
+  ];
   if (shopId !== undefined) {
     conditions.push(eq(shopsTable.id, shopId));
   }
@@ -505,7 +516,7 @@ async function loadShopOr404(
     .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
     .from(shopsTable)
     .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
-    .where(eq(shopsTable.id, id))
+    .where(and(eq(shopsTable.id, id), isNull(shopsTable.deletedAt)))
     .limit(1);
   if (!row) {
     res.status(404).json({ error: "Shop not found" });
@@ -533,7 +544,12 @@ router.get("/shops/me/all", authMiddleware, async (req: AuthRequest, res) => {
       .select({ shop: shopsTable, ownerIsAdmin: usersTable.isAdmin })
       .from(shopsTable)
       .innerJoin(usersTable, eq(usersTable.id, shopsTable.ownerId))
-      .where(eq(shopsTable.ownerId, req.userId!))
+      .where(
+        and(
+          eq(shopsTable.ownerId, req.userId!),
+          isNull(shopsTable.deletedAt),
+        ),
+      )
       .orderBy(desc(shopsTable.createdAt));
     res.json({
       shops: rows.map((row) => formatShop(row.shop, !!row.ownerIsAdmin)),
@@ -1200,6 +1216,8 @@ function visibleShopSqlConditions(now: Date) {
   return [
     eq(shopsTable.status, "approved" as const),
     or(adminOwned, inSubscriptionWindow),
+    // Task #5 — soft-deleted shops drop off every public surface.
+    isNull(shopsTable.deletedAt),
   ];
 }
 
@@ -1757,12 +1775,22 @@ router.get(
           ? status
           : null;
 
+      // Task #5 — soft-deleted shops are gone from the admin console too
+      // (recovery is DB-only), so every count/select branch filters them out.
       const totalRow = statusFilter
         ? await db
             .select({ value: count() })
             .from(shopsTable)
-            .where(eq(shopsTable.status, statusFilter))
-        : await db.select({ value: count() }).from(shopsTable);
+            .where(
+              and(
+                eq(shopsTable.status, statusFilter),
+                isNull(shopsTable.deletedAt),
+              ),
+            )
+        : await db
+            .select({ value: count() })
+            .from(shopsTable)
+            .where(isNull(shopsTable.deletedAt));
       const total = totalRow[0].value;
 
       // Task #246 — carry `ownerIsAdmin` so admin-owned rows still render
@@ -1782,11 +1810,17 @@ router.get(
 
       const joined = statusFilter
         ? await baseSelect
-            .where(eq(shopsTable.status, statusFilter))
+            .where(
+              and(
+                eq(shopsTable.status, statusFilter),
+                isNull(shopsTable.deletedAt),
+              ),
+            )
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset)
         : await baseSelect
+            .where(isNull(shopsTable.deletedAt))
             .orderBy(desc(shopsTable.createdAt))
             .limit(limitNum)
             .offset(offset);
@@ -2182,6 +2216,126 @@ router.post(
     } catch (err) {
       console.error("adminSuspendShop error:", err);
       res.status(500).json({ error: "Failed to suspend shop" });
+    }
+  },
+);
+
+/**
+ * POST /api/admin/shops/:id/warn
+ *
+ * Task #5 — admins send a vendor a formal warning. The message is:
+ *   1. recorded as a `warn` row in the moderation audit log (admin-only),
+ *   2. mirrored onto the shop (`lastWarningMessage` / `lastWarningAt`) so the
+ *      owner's status screen can surface it without the admin audit endpoint,
+ *   3. pushed to the owner as a `shop:warning` notification.
+ * The shop's status / visibility are untouched — a warning is a heads-up,
+ * not a takedown. Mirrors the reject-reason validation (1..1000 chars).
+ */
+router.post(
+  "/admin/shops/:id/warn",
+  authMiddleware,
+  adminMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(400).json({ error: "Invalid shop id" });
+        return;
+      }
+      const message =
+        typeof req.body?.message === "string" ? req.body.message.trim() : "";
+      if (!message) {
+        res.status(400).json({ error: "message is required" });
+        return;
+      }
+      if (message.length > 1000) {
+        res
+          .status(400)
+          .json({ error: "message must be at most 1000 characters" });
+        return;
+      }
+
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+      const { shop, ownerIsAdmin } = found;
+
+      const now = new Date();
+      const [updated] = await db
+        .update(shopsTable)
+        .set({
+          lastWarningMessage: message,
+          lastWarningAt: now,
+          updatedAt: now,
+        })
+        .where(eq(shopsTable.id, id))
+        .returning();
+
+      await db.insert(shopReviewEventsTable).values({
+        shopId: id,
+        actorUserId: req.userId ?? null,
+        action: "warn",
+        reason: message,
+      });
+
+      // Deliver the warning to the vendor. The `shop:warning` type rides the
+      // always-on `account` category (see notification-categories.ts) so a
+      // vendor can never accidentally mute it.
+      await createNotification(
+        shop.ownerId,
+        "shop:warning",
+        "Warning from KUFA",
+        message,
+        { shopId: id },
+      );
+
+      res.json(formatShop(updated, ownerIsAdmin));
+    } catch (err) {
+      console.error("adminWarnShop error:", err);
+      res.status(500).json({ error: "Failed to warn shop" });
+    }
+  },
+);
+
+/**
+ * POST /api/admin/shops/:id/delete
+ *
+ * Task #5 — soft-delete a shop. We stamp `deletedAt` rather than hard-
+ * deleting so the row (and its products / audit trail) survives for
+ * recovery; every owner / public / admin read filters on
+ * `deletedAt IS NULL`, so the shop vanishes from all surfaces immediately.
+ * Recovery is intentionally DB-only — there is no restore endpoint or UI.
+ */
+router.post(
+  "/admin/shops/:id/delete",
+  authMiddleware,
+  adminMiddleware,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id as string, 10);
+      if (!Number.isFinite(id)) {
+        res.status(400).json({ error: "Invalid shop id" });
+        return;
+      }
+      const found = await loadShopOr404(id, res);
+      if (!found) return;
+
+      const now = new Date();
+      await db
+        .update(shopsTable)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(eq(shopsTable.id, id));
+
+      await db.insert(shopReviewEventsTable).values({
+        shopId: id,
+        actorUserId: req.userId ?? null,
+        action: "delete",
+        reason: null,
+      });
+
+      res.json({ message: "Shop deleted" });
+    } catch (err) {
+      console.error("adminDeleteShop error:", err);
+      res.status(500).json({ error: "Failed to delete shop" });
     }
   },
 );

@@ -38,6 +38,15 @@ export interface Shop {
   subscriptionStartsAt?: Date | null;
   subscriptionEndsAt?: Date | null;
   approvedAt?: Date | null;
+  /** Task #5 — the text of the most recent admin moderation warning sent
+to the vendor, or null if the shop has never been warned. Surfaced
+on the owner's shop status screen.
+ */
+  lastWarningMessage?: string | null;
+  /** Task #5 — when the most recent admin warning was issued, or null if
+the shop has never been warned.
+ */
+  lastWarningAt?: Date | null;
   /** True when the shop's owner is a platform admin. Task #246 — admin-owned
 approved shops are always visible to buyers, regardless of
 subscription state, and the owner-side dashboard reads this flag to

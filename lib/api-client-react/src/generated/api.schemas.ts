@@ -730,6 +730,15 @@ export interface Shop {
   subscriptionStartsAt?: string | null;
   subscriptionEndsAt?: string | null;
   approvedAt?: string | null;
+  /** Task #5 — the text of the most recent admin moderation warning sent
+to the vendor, or null if the shop has never been warned. Surfaced
+on the owner's shop status screen.
+ */
+  lastWarningMessage?: string | null;
+  /** Task #5 — when the most recent admin warning was issued, or null if
+the shop has never been warned.
+ */
+  lastWarningAt?: string | null;
   /** True when the shop's owner is a platform admin. Task #246 — admin-owned
 approved shops are always visible to buyers, regardless of
 subscription state, and the owner-side dashboard reads this flag to
@@ -952,13 +961,15 @@ export const ShopReviewEventAction = {
   reject: "reject",
   suspend: "suspend",
   unsuspend: "unsuspend",
+  warn: "warn",
+  delete: "delete",
 } as const;
 
 /**
  * Task #248 — single audit row for a moderation action taken against
-a shop (approve / reject / suspend / unsuspend). Returned by
-`GET /admin/shops/{id}` newest-first so the detail screen can show
-"who approved/rejected this shop and when".
+a shop (approve / reject / suspend / unsuspend / warn / delete).
+Returned by `GET /admin/shops/{id}` newest-first so the detail screen
+can show "who approved/rejected this shop and when".
 
  */
 export interface ShopReviewEvent {
@@ -1174,6 +1185,20 @@ export interface RejectShopRequest {
    * @maxLength 1000
    */
   reason: string;
+}
+
+/**
+ * Task #5 — body for `POST /admin/shops/{id}/warn`. `message` is the
+warning text shown to the vendor (in their notification and on the
+shop status screen).
+
+ */
+export interface WarnShopRequest {
+  /**
+   * @minLength 1
+   * @maxLength 1000
+   */
+  message: string;
 }
 
 export type UpdateShopSubscriptionRequestStatus =

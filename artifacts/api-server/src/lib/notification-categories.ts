@@ -99,6 +99,10 @@ export const NOTIFICATION_TYPE_TO_CATEGORY: Record<string, string> = {
   // (the resubmit form) is wired in PushNotificationHandler, not via
   // the deep-link `url`.
   "shop:tin_expiry": "account",
+  // Admin moderation warnings (Task #5) — a vendor must always receive a
+  // formal warning from the platform, so it rides the always-on `account`
+  // category and can never be muted.
+  "shop:warning": "account",
 };
 
 /**

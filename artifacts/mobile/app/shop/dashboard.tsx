@@ -318,6 +318,24 @@ export default function ShopDashboardScreen() {
           )}
         </LinearGradient>
 
+        {/* Task #5 — surface the latest admin warning here too. Approved shops
+            land on this dashboard (not /shop/status), so without this card a
+            warned vendor would only see the warning in their notifications. */}
+        {shop.lastWarningMessage ? (
+          <View style={styles.warningCard}>
+            <View style={styles.warningHeader}>
+              <Feather name="alert-triangle" size={18} color="#B45309" />
+              <Text style={styles.warningTitle}>Warning from KUFA</Text>
+            </View>
+            <Text style={styles.warningText}>{shop.lastWarningMessage}</Text>
+            {shop.lastWarningAt ? (
+              <Text style={styles.warningMeta}>
+                {new Date(shop.lastWarningAt).toLocaleString()}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={styles.productsCard}>
           <View style={styles.productsHeaderRow}>
             <View style={styles.productsHeaderText}>
@@ -587,6 +605,31 @@ const createStyles = (c: ColorPalette) =>
       fontFamily: "Inter_400Regular",
       fontSize: 13,
       marginTop: 4,
+    },
+    warningCard: {
+      borderWidth: 1,
+      borderColor: "#F59E0B",
+      borderRadius: 12,
+      padding: 16,
+      backgroundColor: "#FFF7EB",
+      gap: 6,
+    },
+    warningHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+    warningTitle: {
+      color: "#92400E",
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 15,
+    },
+    warningText: {
+      color: "#7C2D12",
+      fontFamily: "Inter_400Regular",
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    warningMeta: {
+      color: "#B45309",
+      fontFamily: "Inter_400Regular",
+      fontSize: 12,
     },
     renewBtn: {
       marginTop: 12,

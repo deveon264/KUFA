@@ -50,6 +50,9 @@ export const NOTIFICATION_TYPE_TO_NAVIGATE_CATEGORY: Record<string, string> = {
   // so a user opening the in-app notification feed sees it grouped
   // sensibly.
   "shop:tin_expiry": "account",
+  // Admin moderation warnings (Task #5) — mirrors the server's always-on
+  // `account` mapping so the vendor can never mute a formal warning.
+  "shop:warning": "account",
 };
 
 /**
