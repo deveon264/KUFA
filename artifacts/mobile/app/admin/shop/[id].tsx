@@ -426,7 +426,7 @@ function VendorBlock({
           </Pressable>
         ) : (
           <View style={[styles.vendorImage, styles.vendorImageFallback]}>
-            <Feather name="user" size={28} color={colors.textMuted} />
+            <Feather name="user" size={28} color={NAVY_TEXT_MUTED} />
           </View>
         )}
         <View style={{ flex: 1, gap: 2 }}>
@@ -483,7 +483,7 @@ function BrandingBlock({
           </Pressable>
         ) : (
           <View style={[styles.banner, styles.imagePlaceholder]}>
-            <Feather name="image" size={20} color={colors.textMuted} />
+            <Feather name="image" size={20} color={NAVY_TEXT_MUTED} />
             <Text style={styles.placeholderText}>No banner uploaded</Text>
           </View>
         )}
@@ -504,7 +504,7 @@ function BrandingBlock({
           </Pressable>
         ) : (
           <View style={[styles.logo, styles.imagePlaceholder]}>
-            <Feather name="image" size={18} color={colors.textMuted} />
+            <Feather name="image" size={18} color={NAVY_TEXT_MUTED} />
           </View>
         )}
       </View>
@@ -679,7 +679,7 @@ function ReviewHistoryRow({
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.historyLine}>
-          <Text style={[styles.historyAction, { color: tone.fg }]}>
+          <Text style={[styles.historyAction, { color: NAVY_TEXT }]}>
             {tone.label}
           </Text>
           <Text style={styles.historyMeta}>{` by ${actorLabel}`}</Text>
@@ -723,6 +723,17 @@ const REVIEW_ACTION_TONES: Record<
   },
 };
 
+// Cards on this screen mirror the header's navy surface. Like the header,
+// they use fixed light-on-navy colors regardless of the active theme so the
+// whole screen reads as one cohesive navy surface in both light and dark mode.
+const NAVY_CARD = "#1F2937";
+const NAVY_CARD_BORDER = "#334155";
+const NAVY_INNER_SURFACE = "#334155";
+const NAVY_PLACEHOLDER_BORDER = "#475569";
+const NAVY_TEXT = "#F8FAFC";
+const NAVY_TEXT_SECONDARY = "#CBD5E1";
+const NAVY_TEXT_MUTED = "#94A3B8";
+
 const createStyles = (c: ColorPalette) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
@@ -741,17 +752,17 @@ const createStyles = (c: ColorPalette) =>
       maxWidth: 220,
     },
     section: {
-      backgroundColor: c.surface,
+      backgroundColor: NAVY_CARD,
       borderRadius: 14,
       padding: 16,
       gap: 8,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: NAVY_CARD_BORDER,
     },
     sectionTitle: {
       fontSize: 12,
       fontFamily: "Inter_700Bold",
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       textTransform: "uppercase",
       letterSpacing: 1.2,
     },
@@ -759,12 +770,12 @@ const createStyles = (c: ColorPalette) =>
     field: { gap: 4 },
     fieldLabel: {
       fontSize: 12,
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontFamily: "Inter_500Medium",
     },
     fieldValue: {
       fontSize: 14,
-      color: c.text,
+      color: NAVY_TEXT,
       fontFamily: "Inter_500Medium",
     },
     fieldValueMono: {
@@ -772,7 +783,7 @@ const createStyles = (c: ColorPalette) =>
         Platform.OS === "ios" ? "Menlo" : Platform.OS === "android" ? "monospace" : "monospace",
     },
     fieldValueMuted: {
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontSize: 12,
       fontFamily: "Inter_400Regular",
     },
@@ -785,7 +796,7 @@ const createStyles = (c: ColorPalette) =>
       width: 64,
       height: 64,
       borderRadius: 32,
-      backgroundColor: c.surfaceLight,
+      backgroundColor: NAVY_INNER_SURFACE,
     },
     vendorImageFallback: {
       alignItems: "center",
@@ -794,41 +805,41 @@ const createStyles = (c: ColorPalette) =>
     vendorName: {
       fontSize: 16,
       fontFamily: "Inter_700Bold",
-      color: c.text,
+      color: NAVY_TEXT,
     },
     vendorMeta: {
       fontSize: 13,
-      color: c.textSecondary,
+      color: NAVY_TEXT_SECONDARY,
       fontFamily: "Inter_400Regular",
     },
     vendorMetaSmall: {
       fontSize: 12,
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontFamily: "Inter_400Regular",
     },
     banner: {
       width: "100%",
       height: 120,
       borderRadius: 10,
-      backgroundColor: c.surfaceLight,
+      backgroundColor: NAVY_INNER_SURFACE,
     },
     logo: {
       width: 80,
       height: 80,
       borderRadius: 14,
-      backgroundColor: c.surfaceLight,
+      backgroundColor: NAVY_INNER_SURFACE,
     },
     imagePlaceholder: {
       alignItems: "center",
       justifyContent: "center",
       borderWidth: 1,
       borderStyle: "dashed",
-      borderColor: c.border,
+      borderColor: NAVY_PLACEHOLDER_BORDER,
       gap: 6,
     },
     placeholderText: {
       fontSize: 12,
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontFamily: "Inter_400Regular",
     },
     certBtn: {
@@ -879,7 +890,7 @@ const createStyles = (c: ColorPalette) =>
     },
     historyEmpty: {
       fontSize: 13,
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontFamily: "Inter_400Regular",
       fontStyle: "italic",
     },
@@ -905,13 +916,13 @@ const createStyles = (c: ColorPalette) =>
     },
     historyMeta: {
       fontSize: 12,
-      color: c.textMuted,
+      color: NAVY_TEXT_MUTED,
       fontFamily: "Inter_400Regular",
     },
     historyReason: {
       marginTop: 4,
       fontSize: 13,
-      color: c.text,
+      color: NAVY_TEXT,
       fontFamily: "Inter_400Regular",
       lineHeight: 18,
     },

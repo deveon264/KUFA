@@ -133,10 +133,15 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
         </View>
 
         <View style={styles.statsRow}>
-          <View style={styles.statPill}>
+          <LinearGradient
+            colors={colors.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.statPill}
+          >
             {ratingValue !== null ? (
               <>
-                <Ionicons name="star" size={12} color="#F5A623" />
+                <Ionicons name="star" size={12} color={colors.white} />
                 <Text style={styles.statPillText}>{ratingValue.toFixed(1)}</Text>
                 {typeof shop.reviewCount === "number" && shop.reviewCount > 0 ? (
                   <Text style={styles.statPillMuted}>({shop.reviewCount})</Text>
@@ -144,17 +149,22 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
               </>
             ) : (
               <>
-                <Ionicons name="star-outline" size={12} color={colors.textMuted} />
+                <Ionicons name="star-outline" size={12} color={colors.white} />
                 <Text style={styles.statPillMuted}>New</Text>
               </>
             )}
-          </View>
-          <View style={styles.statPill}>
+          </LinearGradient>
+          <LinearGradient
+            colors={colors.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.statPill}
+          >
             <Text style={styles.statPillAccent}>{productCount.toLocaleString()}</Text>
             <Text style={styles.statPillText}>
               {productCount === 1 ? "Product" : "Products"}
             </Text>
-          </View>
+          </LinearGradient>
         </View>
       </View>
     </Pressable>
@@ -264,7 +274,6 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
-      backgroundColor: isDark ? c.borderLight : "#F3F4F6",
       borderRadius: 10,
       paddingVertical: 8,
       paddingHorizontal: 10,
@@ -272,16 +281,16 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
     statPillText: {
       fontSize: 12,
       fontFamily: "Inter_600SemiBold",
-      color: c.text,
+      color: c.white,
     },
     statPillMuted: {
       fontSize: 12,
       fontFamily: "Inter_400Regular",
-      color: c.textMuted,
+      color: "rgba(255,255,255,0.85)",
     },
     statPillAccent: {
       fontSize: 13,
       fontFamily: "Inter_700Bold",
-      color: c.primary,
+      color: c.white,
     },
   });
