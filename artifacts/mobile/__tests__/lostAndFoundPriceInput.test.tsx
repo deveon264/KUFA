@@ -55,6 +55,7 @@ const holders = vi.hoisted(() => ({
   categories: [
     { id: 1, name: "Electronics" },
     { id: 2, name: "Lost & Found" },
+    { id: 3, name: "Jobs" },
   ] as Array<{ id: number; name: string }>,
   listingByIdResult: { data: undefined, isLoading: false } as unknown,
   createMutateAsync: vi.fn(async () => ({ id: 1 })),
@@ -178,6 +179,42 @@ describe("Post form — Lost & Found hides the price", () => {
   });
 });
 
+describe("Post form — switching to Lost & Found clears a stale price type", () => {
+  it("nulls priceType in the create payload after a Jobs chip is picked", async () => {
+    const { getByText, queryByText, getByPlaceholderText } =
+      renderWithProviders(<PostScreen />);
+
+    // Pick Jobs, which surfaces the per-time price-type chips.
+    fireEvent.click(getByText("Jobs"));
+    expect(getByText("Per Hour")).toBeTruthy();
+    fireEvent.click(getByText("Per Hour"));
+
+    // Switch to Lost & Found — the price-type chips disappear, but the
+    // selected value still lingers in state.
+    fireEvent.click(getByText("Lost & Found"));
+    expect(queryByText("Per Hour")).toBeNull();
+
+    fireEvent.change(getByPlaceholderText("What are you selling?"), {
+      target: { value: "Lost brown wallet" },
+    });
+    fireEvent.change(getByPlaceholderText("Describe your item..."), {
+      target: { value: "Found near the market" },
+    });
+    fireEvent.click(getByText("Select your city"));
+    fireEvent.click(getByText("Windhoek"));
+
+    fireEvent.click(getByText("Post Listing"));
+
+    await waitFor(() => {
+      expect(holders.createMutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const arg = (holders.createMutateAsync.mock.calls[0] as unknown[])[0] as {
+      data: { priceType: string | null };
+    };
+    expect(arg.data.priceType).toBeNull();
+  });
+});
+
 describe("Post form — normal category requires the price", () => {
   it("shows the price input and blocks submission when it is empty", () => {
     const { getByText, getByPlaceholderText } = renderWithProviders(
@@ -238,6 +275,45 @@ describe("Edit form — Lost & Found listing hides the price", () => {
       data: { price: number | null };
     };
     expect(arg.data.price).toBeNull();
+  });
+});
+
+describe("Edit form — switching to Lost & Found clears a stale price type", () => {
+  it("nulls priceType in the update payload for a Jobs listing", async () => {
+    useLocalSearchParams.mockReturnValue({ id: "1" });
+    holders.listingByIdResult = {
+      data: editListing({
+        categoryId: 3,
+        price: 150,
+        priceType: "per_hour",
+        title: "Plumbing help",
+        description: "Experienced plumber available",
+      }),
+      isLoading: false,
+    };
+
+    const { getByText, queryByText } = renderWithProviders(
+      <EditListingScreen />,
+    );
+
+    // Hydrates from the listing — the Jobs price-type chips are present.
+    await waitFor(() => {
+      expect(getByText("Per Hour")).toBeTruthy();
+    });
+
+    // Switch to Lost & Found, hiding the chips while the value lingers.
+    fireEvent.click(getByText("Lost & Found"));
+    expect(queryByText("Per Hour")).toBeNull();
+
+    fireEvent.click(getByText("Save Changes"));
+
+    await waitFor(() => {
+      expect(holders.updateMutateAsync).toHaveBeenCalledTimes(1);
+    });
+    const arg = (holders.updateMutateAsync.mock.calls[0] as unknown[])[0] as {
+      data: { priceType: string | null };
+    };
+    expect(arg.data.priceType).toBeNull();
   });
 });
 
