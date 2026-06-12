@@ -25,6 +25,7 @@ import type { ColorPalette } from "@/constants/colors";
 import { SearchBar } from "@/components/SearchBar";
 import { ListingCard } from "@/components/ListingCard";
 import { SkeletonGrid } from "@/components/SkeletonCard";
+import { NumericDoneAccessory, NUMERIC_ACCESSORY_ID } from "@/components/NumericDoneAccessory";
 import {
   NAMIBIAN_CITIES,
   CONDITION_LABELS,
@@ -354,6 +355,7 @@ export default function SearchScreen() {
                     placeholder="Min"
                     placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
+                    inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
                   />
                 </View>
                 <Text style={styles.priceDash}>—</Text>
@@ -365,6 +367,7 @@ export default function SearchScreen() {
                     placeholder="Max"
                     placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
+                    inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
                   />
                 </View>
               </View>
@@ -506,6 +509,7 @@ export default function SearchScreen() {
             </View>
           </View>
         </View>
+        <NumericDoneAccessory />
       </Modal>
     </View>
   );

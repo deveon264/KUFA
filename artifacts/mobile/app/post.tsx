@@ -30,6 +30,7 @@ import {
   LOST_AND_FOUND_CATEGORY,
 } from "@/constants/categories";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
+import { NumericDoneAccessory, NUMERIC_ACCESSORY_ID } from "@/components/NumericDoneAccessory";
 
 export default function PostScreen() {
   const colors = useColors();
@@ -296,6 +297,7 @@ export default function PostScreen() {
               placeholder="0.00"
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
             {showPriceType && (
               <View style={styles.priceTypeRow}>
@@ -431,6 +433,7 @@ export default function PostScreen() {
         onComplete={handleAdjustComplete}
         onCancel={handleAdjustCancel}
       />
+      <NumericDoneAccessory />
     </View>
   );
 }

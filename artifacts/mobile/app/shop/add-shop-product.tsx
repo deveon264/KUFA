@@ -37,6 +37,7 @@ import {
 import PhotoAdjustModal, {
   type PendingAsset,
 } from "@/components/PhotoAdjustModal";
+import { NumericDoneAccessory, NUMERIC_ACCESSORY_ID } from "@/components/NumericDoneAccessory";
 
 /**
  * Form to create a new shop product. Mirrors the post-listing form but
@@ -329,6 +330,7 @@ export default function AddShopProductScreen() {
               placeholder="0.00"
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
           </View>
 
@@ -440,6 +442,7 @@ export default function AddShopProductScreen() {
               placeholder="e.g. +264 81 123 4567"
               placeholderTextColor={colors.textMuted}
               keyboardType="phone-pad"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
           </View>
 
@@ -512,6 +515,7 @@ export default function AddShopProductScreen() {
         onComplete={handleAdjustComplete}
         onCancel={() => setPendingAssets([])}
       />
+      <NumericDoneAccessory />
     </View>
   );
 }

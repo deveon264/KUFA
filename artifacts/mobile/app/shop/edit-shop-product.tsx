@@ -38,6 +38,7 @@ import {
 import PhotoAdjustModal, {
   type PendingAsset,
 } from "@/components/PhotoAdjustModal";
+import { NumericDoneAccessory, NUMERIC_ACCESSORY_ID } from "@/components/NumericDoneAccessory";
 import { resolveImageUri } from "@/lib/imageUrl";
 
 const STATUS_OPTIONS = [
@@ -456,6 +457,7 @@ export default function EditShopProductScreen() {
               placeholder="0.00"
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
           </View>
 
@@ -567,6 +569,7 @@ export default function EditShopProductScreen() {
               placeholder="e.g. +264 81 123 4567"
               placeholderTextColor={colors.textMuted}
               keyboardType="phone-pad"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
           </View>
 
@@ -634,6 +637,7 @@ export default function EditShopProductScreen() {
         onComplete={handleAdjustComplete}
         onCancel={() => setPendingAssets([])}
       />
+      <NumericDoneAccessory />
     </View>
   );
 }

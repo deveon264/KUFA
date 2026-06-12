@@ -36,6 +36,7 @@ import {
 } from "@/constants/categories";
 import DraggableImageGrid from "@/components/DraggableImageGrid";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
+import { NumericDoneAccessory, NUMERIC_ACCESSORY_ID } from "@/components/NumericDoneAccessory";
 import { resolveImageUri } from "@/lib/imageUrl";
 
 type ImageItem = { uri: string; source: "existing" | "new" };
@@ -343,6 +344,7 @@ export default function EditListingScreen() {
               placeholder="0.00"
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
+              inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
             />
             {showPriceType && (
               <View style={styles.priceTypeRow}>
@@ -478,6 +480,7 @@ export default function EditListingScreen() {
         onComplete={handleAdjustComplete}
         onCancel={handleAdjustCancel}
       />
+      <NumericDoneAccessory />
     </View>
   );
 }
