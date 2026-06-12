@@ -279,30 +279,40 @@ function AdminShopRow({ shop, colors }: AdminShopRowProps) {
       // yet — typegen runs on `expo start`. Cast keeps strict typecheck
       // happy without disabling typed routes for the whole project.
       onPress={() => router.push(`/admin/shop/${shop.id}` as never)}
-      style={styles.shopRow}
+      style={styles.shopRowPressable}
       accessibilityRole="button"
       accessibilityLabel={`Review shop ${shop.name}`}
     >
-      {logoUri ? (
-        <Image source={{ uri: logoUri }} style={styles.shopLogo} contentFit="cover" />
-      ) : (
-        <View style={[styles.shopLogo, styles.shopLogoFallback]}>
-          <Feather name="briefcase" size={20} color={colors.textMuted} />
+      <LinearGradient
+        // Match the admin header chrome exactly so review rows read as part
+        // of the same surface — same slate gradient + light text, applied in
+        // both themes (the header is theme-independent navy too).
+        colors={["#1F2937", "#334155"] as const}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.shopRow}
+      >
+        {logoUri ? (
+          <Image source={{ uri: logoUri }} style={styles.shopLogo} contentFit="cover" />
+        ) : (
+          <View style={[styles.shopLogo, styles.shopLogoFallback]}>
+            <Feather name="briefcase" size={20} color="#94A3B8" />
+          </View>
+        )}
+        <View style={styles.shopRowBody}>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {shop.name}
+          </Text>
+          <Text style={styles.shopSub} numberOfLines={1}>
+            {vendorName}
+            {shop.city ? ` • ${shop.city}` : ""}
+          </Text>
+          <Text style={styles.shopMeta}>
+            Submitted {formatRelativeTime(shop.createdAt)}
+          </Text>
         </View>
-      )}
-      <View style={styles.shopRowBody}>
-        <Text style={styles.shopName} numberOfLines={1}>
-          {shop.name}
-        </Text>
-        <Text style={styles.shopSub} numberOfLines={1}>
-          {vendorName}
-          {shop.city ? ` • ${shop.city}` : ""}
-        </Text>
-        <Text style={styles.shopMeta}>
-          Submitted {formatRelativeTime(shop.createdAt)}
-        </Text>
-      </View>
-      <Feather name="chevron-right" size={20} color={colors.textMuted} />
+        <Feather name="chevron-right" size={20} color="#94A3B8" />
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -408,21 +418,21 @@ const createStyles = (c: ColorPalette) =>
     tabBadgeTextActive: {
       color: "#FFFFFF",
     },
+    shopRowPressable: {
+      borderRadius: 14,
+      overflow: "hidden",
+    },
     shopRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      backgroundColor: c.surface,
-      borderRadius: 14,
       padding: 12,
-      borderWidth: 1,
-      borderColor: c.border,
     },
     shopLogo: {
       width: 52,
       height: 52,
       borderRadius: 12,
-      backgroundColor: c.surfaceLight,
+      backgroundColor: "rgba(255, 255, 255, 0.08)",
     },
     shopLogoFallback: {
       alignItems: "center",
@@ -432,17 +442,17 @@ const createStyles = (c: ColorPalette) =>
     shopName: {
       fontSize: 15,
       fontFamily: "Inter_600SemiBold",
-      color: c.text,
+      color: "#FFFFFF",
     },
     shopSub: {
       fontSize: 13,
       fontFamily: "Inter_400Regular",
-      color: c.textSecondary,
+      color: "#CBD5E1",
     },
     shopMeta: {
       fontSize: 12,
       fontFamily: "Inter_400Regular",
-      color: c.textMuted,
+      color: "#94A3B8",
     },
     emptyText: {
       marginTop: 12,
