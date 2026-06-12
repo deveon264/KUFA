@@ -469,7 +469,7 @@ function ActionTile({
         borderColor: colors.border,
         borderRadius: 12,
         padding: 14,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.card,
         gap: 6,
         opacity: disabled ? 0.55 : pressed ? 0.7 : 1,
       })}
@@ -629,14 +629,14 @@ const createStyles = (c: ColorPalette) =>
       borderColor: c.border,
       borderRadius: 12,
       padding: 16,
-      backgroundColor: c.surface,
+      backgroundColor: c.card,
     },
     productsCard: {
       borderWidth: 1,
       borderColor: c.border,
       borderRadius: 14,
       padding: 16,
-      backgroundColor: c.surface,
+      backgroundColor: c.card,
       gap: 12,
     },
     productsHeaderRow: {
