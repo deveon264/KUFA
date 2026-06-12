@@ -64,6 +64,7 @@ export async function seedApprovedShop(
   overrides: Partial<{
     name: string;
     slug: string;
+    shopAddress: string | null;
     subscriptionStatus: "none" | "launch_free" | "active" | "past_due" | "expired";
     subscriptionStartsAt: Date | null;
     subscriptionEndsAt: Date | null;
@@ -99,6 +100,7 @@ export async function seedApprovedShop(
       ownerId,
       name,
       slug,
+      shopAddress: overrides.shopAddress ?? null,
       status: "approved",
       subscriptionStatus: inputStatus,
       subscriptionStartsAt,

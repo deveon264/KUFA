@@ -1287,6 +1287,12 @@ export const GetShopsResponse = zod.object({
         logoUrl: zod.string().nullish(),
         bannerUrl: zod.string().nullish(),
         city: zod.string().nullish(),
+        shopAddress: zod
+          .string()
+          .nullish()
+          .describe(
+            "Street address of a brick-and-mortar shop, collected during\napplication. Populated by the public list endpoint (`GET \/shops`)\nso directory cards and carousels can surface it; `null` when the\nshop has no saved address.\n",
+          ),
         status: zod.enum(["pending", "approved", "rejected", "suspended"]),
         ownerId: zod
           .number()
@@ -2992,6 +2998,12 @@ export const GetPromotedShopProductsResponse = zod.object({
             logoUrl: zod.string().nullish(),
             bannerUrl: zod.string().nullish(),
             city: zod.string().nullish(),
+            shopAddress: zod
+              .string()
+              .nullish()
+              .describe(
+                "Street address of a brick-and-mortar shop, collected during\napplication. Populated by the public list endpoint (`GET \/shops`)\nso directory cards and carousels can surface it; `null` when the\nshop has no saved address.\n",
+              ),
             status: zod.enum(["pending", "approved", "rejected", "suspended"]),
             ownerId: zod
               .number()
@@ -3097,6 +3109,12 @@ export const GetShopProductByIdResponse = zod
         logoUrl: zod.string().nullish(),
         bannerUrl: zod.string().nullish(),
         city: zod.string().nullish(),
+        shopAddress: zod
+          .string()
+          .nullish()
+          .describe(
+            "Street address of a brick-and-mortar shop, collected during\napplication. Populated by the public list endpoint (`GET \/shops`)\nso directory cards and carousels can surface it; `null` when the\nshop has no saved address.\n",
+          ),
         status: zod.enum(["pending", "approved", "rejected", "suspended"]),
         ownerId: zod
           .number()

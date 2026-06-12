@@ -16,6 +16,7 @@ export interface PublicShop {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   city?: string | null;
+  shopAddress?: string | null;
   rating?: number | null;
   reviewCount?: number;
   productCount?: number;
@@ -128,6 +129,11 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
                     : ""}
                 </Text>
               </View>
+            ) : null}
+            {shop.shopAddress && shop.shopAddress.trim() ? (
+              <Text numberOfLines={1} style={styles.addressText}>
+                {shop.shopAddress.trim()}
+              </Text>
             ) : null}
           </View>
         </View>
@@ -261,6 +267,12 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       fontFamily: "Inter_400Regular",
       color: c.textMuted,
       flexShrink: 1,
+    },
+    addressText: {
+      marginTop: 1,
+      fontSize: 11,
+      fontFamily: "Inter_400Regular",
+      color: c.textMuted,
     },
     statsRow: {
       marginTop: 12,

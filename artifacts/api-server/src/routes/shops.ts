@@ -1229,6 +1229,7 @@ interface PublicShopRow {
   logoUrl: string | null;
   bannerUrl: string | null;
   city: string | null;
+  shopAddress: string | null;
   status: "approved";
   ownerId: number;
   rating: number | null;
@@ -1360,6 +1361,7 @@ function formatPublicShopRow(
     logoUrl: shop.logoUrl,
     bannerUrl: shop.bannerUrl,
     city: shop.city,
+    shopAddress: shop.shopAddress,
     status: "approved",
     ownerId: shop.ownerId,
     rating: meta.owner.rating,

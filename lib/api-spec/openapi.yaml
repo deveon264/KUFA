@@ -3972,6 +3972,14 @@ components:
         city:
           type: string
           nullable: true
+        shopAddress:
+          type: string
+          nullable: true
+          description: |
+            Street address of a brick-and-mortar shop, collected during
+            application. Populated by the public list endpoint (`GET /shops`)
+            so directory cards and carousels can surface it; `null` when the
+            shop has no saved address.
         status:
           type: string
           enum: [pending, approved, rejected, suspended]

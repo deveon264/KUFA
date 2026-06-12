@@ -963,6 +963,27 @@ describe("Admin subscription override (Phase 5)", () => {
     expect(new Date(res.body.subscriptionEndsAt).toISOString()).toBe(endsAt);
   });
 
+  it("public directory list exposes shopAddress when present and null otherwise", async () => {
+    const withAddress = await createUser("AddrOwner");
+    const withAddressShopId = await seedApprovedShop(withAddress.id, {
+      shopAddress: "12 Independence Ave, Windhoek",
+    });
+    const noAddress = await createUser("NoAddrOwner");
+    const noAddressShopId = await seedApprovedShop(noAddress.id);
+
+    const res = await request(app).get("/api/shops");
+    expect(res.status).toBe(200);
+
+    const rows = res.body.shops as Array<{
+      id: number;
+      shopAddress: string | null;
+    }>;
+    const withAddrRow = rows.find((s) => s.id === withAddressShopId);
+    const noAddrRow = rows.find((s) => s.id === noAddressShopId);
+    expect(withAddrRow?.shopAddress).toBe("12 Independence Ave, Windhoek");
+    expect(noAddrRow?.shopAddress).toBeNull();
+  });
+
   it("setting status='past_due' makes the shop disappear from the public directory", async () => {
     const admin = await createUser("Admin");
     await makeAdmin(admin.id);

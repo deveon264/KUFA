@@ -23,6 +23,12 @@ export interface ShopSummary {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   city?: string | null;
+  /** Street address of a brick-and-mortar shop, collected during
+application. Populated by the public list endpoint (`GET /shops`)
+so directory cards and carousels can surface it; `null` when the
+shop has no saved address.
+ */
+  shopAddress?: string | null;
   status: ShopSummaryStatus;
   /** Marketplace user id of the shop's owner. Always present on responses
 from the public list endpoint and on the embedded `shop` returned by
