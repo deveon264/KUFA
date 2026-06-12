@@ -7,7 +7,6 @@ export interface CanonicalCategory {
 }
 
 export const CANONICAL_CATEGORIES: readonly CanonicalCategory[] = [
-  { name: "Lost & Found", icon: "map-marker-question", iconSet: "mci" },
   { name: "Electronics", icon: "monitor", iconSet: "feather" },
   { name: "Vehicles", icon: "car-outline", iconSet: "mci" },
   { name: "Housing", icon: "home", iconSet: "feather" },
@@ -33,6 +32,7 @@ export const CANONICAL_CATEGORIES: readonly CanonicalCategory[] = [
   { name: "Livestock", icon: "cow", iconSet: "mci" },
   { name: "Plants", icon: "flower-outline", iconSet: "mci" },
   { name: "Art", icon: "palette", iconSet: "mci" },
+  { name: "Lost & Found", icon: "map-marker-question", iconSet: "mci" },
   { name: "Other", icon: "package", iconSet: "feather" },
 ] as const;
 
