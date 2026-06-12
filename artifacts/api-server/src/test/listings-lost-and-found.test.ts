@@ -169,3 +169,48 @@ describe("PUT /api/listings/:id — Lost & Found price clearing", () => {
     expect(refetched.body.price).toBe(250);
   });
 });
+
+describe("GET /listing/:id — share/og-tag page renders sensible price text", () => {
+  it('shows "Lost & Found" (escaped) and no currency for a null-price listing', async () => {
+    const user = await createUser("Finder");
+    const categoryId = await ensureLostAndFoundCategory();
+
+    const created = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(basePayload(categoryId));
+    expect(created.status).toBe(201);
+    expect(created.body.price).toBeNull();
+
+    const res = await request(app).get(`/listing/${created.body.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/html/);
+    // "Lost & Found" is HTML-escaped to "Lost &amp; Found".
+    expect(res.text).toMatch(/Lost &amp; Found/);
+    // No currency price should appear anywhere for a Lost & Found listing.
+    expect(res.text).not.toMatch(/N\$/);
+    // og:title combines the title with the Lost & Found label.
+    expect(res.text).toContain(
+      `<meta property="og:title" content="Lost wallet near the market — Lost &amp; Found" />`,
+    );
+  });
+
+  it("shows the formatted currency price for a normally-priced listing", async () => {
+    const user = await createUser("Seller");
+    const categoryId = await ensureCategory();
+
+    const created = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send({ ...basePayload(categoryId), price: 250 });
+    expect(created.status).toBe(201);
+    expect(created.body.price).toBe(250);
+
+    const res = await request(app).get(`/listing/${created.body.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("N$250");
+    expect(res.text).not.toMatch(/Lost &amp; Found/);
+  });
+});

@@ -82,7 +82,7 @@ async function insertNotificationsBatched(values: ScheduledNotification[]) {
   }
 }
 
-async function sendRecommendations() {
+export async function sendRecommendations() {
   const sixHoursAgo = new Date(Date.now() - SIX_HOURS_MS);
 
   const userInterests = await db

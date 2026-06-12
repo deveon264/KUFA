@@ -28,6 +28,15 @@ export const Linking = {
   openURL: async (_url?: string) => {},
 };
 
+export const Dimensions = {
+  get: (_dim: "window" | "screen") => ({ width: 400, height: 800, scale: 2, fontScale: 1 }),
+  addEventListener: () => ({ remove() {} }),
+};
+
+export const Share = {
+  share: vi.fn(async (_content?: unknown) => ({ action: "sharedAction" as const })),
+};
+
 // ---------------------------------------------------------------------------
 // React primitives used by tested components
 //
@@ -336,6 +345,8 @@ export default {
   Platform,
   AppState,
   Linking,
+  Dimensions,
+  Share,
   View,
   Text,
   Pressable,
