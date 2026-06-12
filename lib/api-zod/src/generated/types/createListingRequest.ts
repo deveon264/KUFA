@@ -10,9 +10,9 @@ import type { CreateListingRequestCondition } from "./createListingRequestCondit
 export interface CreateListingRequest {
   title: string;
   description: string;
-  price: number;
+  price?: number;
   categoryId: number;
-  condition: CreateListingRequestCondition;
+  condition?: CreateListingRequestCondition;
   city: string;
   lat?: number;
   lng?: number;

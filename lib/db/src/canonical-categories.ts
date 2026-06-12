@@ -7,6 +7,7 @@ export interface CanonicalCategory {
 }
 
 export const CANONICAL_CATEGORIES: readonly CanonicalCategory[] = [
+  { name: "Lost & Found", icon: "map-marker-question", iconSet: "mci" },
   { name: "Electronics", icon: "monitor", iconSet: "feather" },
   { name: "Vehicles", icon: "car-outline", iconSet: "mci" },
   { name: "Housing", icon: "home", iconSet: "feather" },
@@ -36,3 +37,10 @@ export const CANONICAL_CATEGORIES: readonly CanonicalCategory[] = [
 ] as const;
 
 export const NON_CANONICAL_DISPLAY_ORDER = 9999;
+
+/**
+ * The Lost & Found category is special: listings posted under it are not for
+ * sale, so price and condition are optional both in the form and on the
+ * server. Routes and seeding compare against this exact name.
+ */
+export const LOST_AND_FOUND_CATEGORY_NAME = "Lost & Found";

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import multer from "multer";
-import { db } from "@workspace/db";
+import { db, LOST_AND_FOUND_CATEGORY_NAME } from "@workspace/db";
 import { listingsTable, usersTable, categoriesTable, savedListingsTable, reviewsTable } from "@workspace/db/schema";
 import type { Listing } from "@workspace/db/schema";
 import { eq, and, gte, lte, ilike, desc, asc, count, or, inArray } from "drizzle-orm";
@@ -381,19 +381,47 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone, priceType } = req.body;
 
-    if (!title || !description || price === undefined || !categoryId || !city || !images) {
+    if (!title || !description || !categoryId || !city || !images) {
+      res.status(400).json({ error: "All required fields must be provided" });
+      return;
+    }
+
+    // Resolve the selected category up front: Lost & Found listings aren't
+    // for sale, so price (and condition) are optional for them. Every other
+    // category keeps the original price-required check intact.
+    const [selectedCategory] = await db
+      .select()
+      .from(categoriesTable)
+      .where(eq(categoriesTable.id, parseInt(categoryId)))
+      .limit(1);
+    const isLostAndFound =
+      selectedCategory?.name === LOST_AND_FOUND_CATEGORY_NAME;
+
+    // Every non–Lost & Found category keeps the original price-required check:
+    // a real, numeric price must be supplied. Lost & Found may omit it entirely.
+    const priceMissingOrInvalid =
+      price === undefined ||
+      price === null ||
+      price === "" ||
+      Number.isNaN(Number(price));
+    if (!isLostAndFound && priceMissingOrInvalid) {
       res.status(400).json({ error: "All required fields must be provided" });
       return;
     }
 
     // Validate `condition` against the same nine-value enum the OpenAPI
     // spec documents. The shop-products route applies the same guard so
-    // both endpoints reject the same shapes.
+    // both endpoints reject the same shapes. An absent condition is valid
+    // (returns undefined) — required for Lost & Found, harmless elsewhere.
     const validatedCondition = validateConditionInput(condition);
     if (validatedCondition === INVALID_CONDITION) {
       res.status(400).json({ error: conditionErrorMessage() });
       return;
     }
+
+    const hasPrice =
+      price !== undefined && price !== null && price !== "";
+    const parsedPrice = hasPrice ? parseFloat(price) : null;
 
     let parsedLat = lat ? parseFloat(lat) : null;
     let parsedLng = lng ? parseFloat(lng) : null;
@@ -409,7 +437,7 @@ router.post("/listings", authMiddleware, async (req: AuthRequest, res) => {
     const [listing] = await db.insert(listingsTable).values({
       title,
       description,
-      price: parseFloat(price),
+      price: parsedPrice,
       categoryId: parseInt(categoryId),
       condition: validatedCondition ?? null,
       city,
@@ -501,9 +529,38 @@ router.put("/listings/:id", authMiddleware, async (req: AuthRequest, res) => {
 
     const updateData: Record<string, unknown> = {};
     const { title, description, price, categoryId, condition, city, lat, lng, images, contactPhone, priceType } = req.body;
+
+    // Determine the listing's effective category (the incoming one if it's being
+    // changed, otherwise the existing one) so price rules match the create route:
+    // Lost & Found may clear its price, every other category must keep a real one.
+    const effectiveCategoryId = categoryId ? parseInt(categoryId) : existing.categoryId;
+    const [effectiveCategory] = await db
+      .select()
+      .from(categoriesTable)
+      .where(eq(categoriesTable.id, effectiveCategoryId))
+      .limit(1);
+    const isLostAndFound =
+      effectiveCategory?.name === LOST_AND_FOUND_CATEGORY_NAME;
+
     if (title) updateData.title = title;
     if (description) updateData.description = description;
-    if (price !== undefined) updateData.price = parseFloat(price);
+    if (price !== undefined) {
+      if (price === null || price === "") {
+        // An explicit empty price is only valid for Lost & Found.
+        if (!isLostAndFound) {
+          res.status(400).json({ error: "Price is required for this category" });
+          return;
+        }
+        updateData.price = null;
+      } else {
+        const parsedPrice = Number(price);
+        if (Number.isNaN(parsedPrice)) {
+          res.status(400).json({ error: "Price must be a valid number" });
+          return;
+        }
+        updateData.price = parsedPrice;
+      }
+    }
     if (categoryId) updateData.categoryId = parseInt(categoryId);
     if (condition !== undefined) {
       const validatedCondition = validateConditionInput(condition);

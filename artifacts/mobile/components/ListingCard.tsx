@@ -26,7 +26,7 @@ interface ListingCardProps {
   listing: {
     id: number;
     title: string;
-    price: number;
+    price: number | null;
     priceType?: string | null;
     city: string;
     images: string[];
@@ -111,6 +111,8 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
     return `N$${price.toLocaleString()}${suffix}`;
   };
 
+  const hasPrice = listing.price != null;
+
   const timeAgo = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60000);
@@ -179,7 +181,14 @@ export function ListingCard({ listing, onPress }: ListingCardProps) {
       </View>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
-        <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+        {hasPrice ? (
+          <Text style={styles.price}>{formatPrice(listing.price as number)}</Text>
+        ) : (
+          <View style={styles.lostFoundTag}>
+            <Feather name="map-pin" size={10} color={colors.accent} />
+            <Text style={styles.lostFoundTagText}>Lost &amp; Found</Text>
+          </View>
+        )}
         <View style={styles.metaRow}>
           <View style={styles.meta}>
             <Feather name="map-pin" size={10} color={colors.textMuted} />
@@ -298,6 +307,22 @@ const createStyles = (c: ColorPalette, isDark = false) =>
       fontSize: 15,
       fontFamily: "Inter_700Bold",
       color: c.primary,
+    },
+    lostFoundTag: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      alignSelf: "flex-start",
+      backgroundColor: c.accentMuted,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+      marginTop: 1,
+    },
+    lostFoundTagText: {
+      fontSize: 12,
+      fontFamily: "Inter_700Bold",
+      color: c.accent,
     },
     title: {
       fontSize: 15,

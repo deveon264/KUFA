@@ -32,7 +32,14 @@ const PHYSICAL_GOODS_CONDITIONS = [
 
 const PERISHABLE_CONDITIONS = ["fresh", "frozen", "warm", "cold"] as const;
 
+/**
+ * Lost & Found listings aren't for sale, so the post/edit forms hide the
+ * price and condition inputs and skip their validation for this category.
+ */
+export const LOST_AND_FOUND_CATEGORY = "Lost & Found";
+
 export const CATEGORY_CONDITIONS: Record<string, readonly string[]> = {
+  "Lost & Found": [],
   Electronics: PHYSICAL_GOODS_CONDITIONS,
   Vehicles: PHYSICAL_GOODS_CONDITIONS,
   Housing: PHYSICAL_GOODS_CONDITIONS,

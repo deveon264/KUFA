@@ -2,3 +2,4 @@
 - [Shop API wire & vendor routing](shop-api-wire-and-routing.md) — formatShop() is hand-maintained (tsc won't catch missing fields); approved shops see /shop/dashboard not /shop/status.
 - [Pill border token](pill-border-token.md) — mobile bordered pills/cards/buttons use `pillBorder` (gray in dark), not `borderLight` (purplish); borderLight stays for non-border uses (bg, ripple, stars, switch off-track).
 - [Dark mode neutral surface](dark-mode-no-navy.md) — dark theme neutral panels all use one grayish tone (navy removed from `surface`); admin shop-review screens keep a deliberate navy/gradient exception.
+- [Expo Metro stale bundle](expo-metro-stale-bundle.md) — Metro syntax errors can be stale after mid-edit saves; tsc is authoritative, restart expo for a fresh bundle signal.

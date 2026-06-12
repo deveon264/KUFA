@@ -43,7 +43,10 @@ app.get("/listing/:id", async (req, res) => {
     const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
     const host = req.headers["x-forwarded-host"] || req.headers.host || "";
     const baseUrl = `${protocol}://${host}`;
-    const price = `N$${result.price.toLocaleString()}`;
+    const price =
+      result.price != null
+        ? `N$${result.price.toLocaleString()}`
+        : "Lost & Found";
     const ogTitle = `${result.title} — ${price}`;
     const ogDesc = [
       result.city,

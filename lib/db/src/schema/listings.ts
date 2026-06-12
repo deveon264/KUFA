@@ -8,7 +8,7 @@ export const listingsTable = pgTable("listings", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   description: text("description").notNull(),
-  price: real("price").notNull(),
+  price: real("price"),
   categoryId: integer("category_id").notNull().references(() => categoriesTable.id),
   condition: text("condition"),
   city: text("city").notNull(),

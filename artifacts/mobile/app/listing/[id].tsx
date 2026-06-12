@@ -188,7 +188,10 @@ export default function ListingDetailScreen() {
         ? `https://${domain}/listing/${listing.id}`
         : null;
 
-      const price = `N$${listing.price.toLocaleString()}`;
+      const price =
+        listing.price != null
+          ? `N$${listing.price.toLocaleString()}`
+          : "Lost & Found";
 
       if (listingUrl) {
         const message = [
@@ -342,7 +345,14 @@ export default function ListingDetailScreen() {
         <View style={styles.content}>
           <View style={styles.priceRow}>
             <View style={styles.priceLeft}>
-              <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+              {listing.price != null ? (
+                <Text style={styles.price}>{formatPrice(listing.price)}</Text>
+              ) : (
+                <View style={styles.lostFoundTag}>
+                  <Feather name="map-pin" size={14} color={colors.accent} />
+                  <Text style={styles.lostFoundTagText}>Lost &amp; Found</Text>
+                </View>
+              )}
               {listing.isFeatured && (
                 <View style={styles.featuredBadge}>
                   <Feather name="star" size={12} color={colors.background} />
@@ -649,6 +659,20 @@ const createStyles = (c: ColorPalette, isDark = false) => StyleSheet.create({
     fontSize: 28,
     fontFamily: "Inter_700Bold",
     color: c.primary,
+  },
+  lostFoundTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: c.accentMuted,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  lostFoundTagText: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    color: c.accent,
   },
   featuredBadge: {
     flexDirection: "row",

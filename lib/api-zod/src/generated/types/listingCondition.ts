@@ -7,7 +7,8 @@
  */
 
 export type ListingCondition =
-  (typeof ListingCondition)[keyof typeof ListingCondition];
+  | (typeof ListingCondition)[keyof typeof ListingCondition]
+  | null;
 
 export const ListingCondition = {
   new: "new",

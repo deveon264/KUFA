@@ -32,6 +32,7 @@ import {
   CONDITION_LABELS,
   NAMIBIAN_CITIES,
   getConditionsForCategory,
+  LOST_AND_FOUND_CATEGORY,
 } from "@/constants/categories";
 import DraggableImageGrid from "@/components/DraggableImageGrid";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
@@ -76,6 +77,7 @@ export default function EditListingScreen() {
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const FOOD_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+  const isLostAndFound = selectedCategoryName === LOST_AND_FOUND_CATEGORY;
   const allowedConditions = getConditionsForCategory(selectedCategoryName);
   const conditionRequired = categoryId !== null && allowedConditions.length > 0;
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
@@ -115,7 +117,7 @@ export default function EditListingScreen() {
       }
       setTitle(listing.title);
       setDescription(listing.description);
-      setPrice(listing.price.toString());
+      setPrice(listing.price != null ? listing.price.toString() : "");
       setCategoryId(listing.categoryId);
       setCondition(listing.condition ? listing.condition as CreateListingRequestCondition : "");
       setCity(listing.city);
@@ -208,7 +210,7 @@ export default function EditListingScreen() {
   };
 
   const handleSave = async () => {
-    if (!title || !description || !price || !categoryId || !city) {
+    if (!title || !description || (!isLostAndFound && !price) || !categoryId || !city) {
       Alert.alert("Missing Fields", "Please fill in all required fields");
       return;
     }
@@ -234,7 +236,7 @@ export default function EditListingScreen() {
         data: {
           title,
           description,
-          price: parseFloat(price),
+          price: isLostAndFound || !price ? null : parseFloat(price),
           categoryId,
           condition: conditionRequired ? condition : (condition || null),
           city,
@@ -331,6 +333,7 @@ export default function EditListingScreen() {
             />
           </View>
 
+          {!isLostAndFound && (
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Price (N$) *</Text>
             <TextInput
@@ -382,6 +385,7 @@ export default function EditListingScreen() {
               </View>
             )}
           </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Category *</Text>

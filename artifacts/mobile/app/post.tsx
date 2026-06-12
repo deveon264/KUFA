@@ -27,6 +27,7 @@ import {
   CONDITION_LABELS,
   NAMIBIAN_CITIES,
   getConditionsForCategory,
+  LOST_AND_FOUND_CATEGORY,
 } from "@/constants/categories";
 import PhotoAdjustModal, { type PendingAsset } from "@/components/PhotoAdjustModal";
 
@@ -57,6 +58,7 @@ export default function PostScreen() {
   const PRICE_TYPE_CATEGORIES = ["Jobs", "Services"];
   const WEIGHT_PRICE_CATEGORIES = ["Food"];
   const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+  const isLostAndFound = selectedCategoryName === LOST_AND_FOUND_CATEGORY;
   const allowedConditions = getConditionsForCategory(selectedCategoryName);
   const conditionRequired = categoryId !== null && allowedConditions.length > 0;
   const showPriceType = categoryId !== null && PRICE_TYPE_CATEGORIES.includes(selectedCategoryName);
@@ -125,7 +127,7 @@ export default function PostScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!title || !description || !price || !categoryId || !city) {
+    if (!title || !description || (!isLostAndFound && !price) || !categoryId || !city) {
       Alert.alert("Missing Fields", "Please fill in all required fields");
       return;
     }
@@ -150,7 +152,7 @@ export default function PostScreen() {
         data: {
           title,
           description,
-          price: parseFloat(price),
+          price: isLostAndFound || !price ? null : parseFloat(price),
           categoryId,
           condition: condition || null,
           city,
@@ -284,6 +286,7 @@ export default function PostScreen() {
             />
           </View>
 
+          {!isLostAndFound && (
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Price (N$) *</Text>
             <TextInput
@@ -335,6 +338,7 @@ export default function PostScreen() {
               </View>
             )}
           </View>
+          )}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Category *</Text>

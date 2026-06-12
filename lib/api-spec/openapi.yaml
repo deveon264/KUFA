@@ -3068,6 +3068,7 @@ components:
           type: string
         price:
           type: number
+          nullable: true
         categoryId:
           type: integer
         categoryName:
@@ -3075,6 +3076,7 @@ components:
         condition:
           type: string
           enum: [new, good, used, fair, poor, fresh, frozen, warm, cold]
+          nullable: true
         city:
           type: string
         lat:
@@ -3176,9 +3178,7 @@ components:
       required:
         - title
         - description
-        - price
         - categoryId
-        - condition
         - city
         - images
 

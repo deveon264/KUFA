@@ -174,7 +174,10 @@ async function sendRecommendations() {
         userId,
         type: "recommendation",
         title: `New in ${listing.categoryName}`,
-        body: `"${listing.title}" was just posted for N$${listing.price.toLocaleString()}. Check it out!`,
+        body:
+          listing.price != null
+            ? `"${listing.title}" was just posted for N$${listing.price.toLocaleString()}. Check it out!`
+            : `"${listing.title}" was just posted. Check it out!`,
         metadata: { listingId: listing.id },
       });
     } else {

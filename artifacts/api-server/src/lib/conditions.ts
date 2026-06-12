@@ -11,7 +11,7 @@ import { CreateListingBody } from "@workspace/api-zod";
  * and shop-products routes can never drift apart again.
  */
 export const ALLOWED_CONDITIONS =
-  CreateListingBody.shape.condition.options;
+  CreateListingBody.shape.condition.unwrap().options;
 
 export type AllowedCondition = (typeof ALLOWED_CONDITIONS)[number];
 

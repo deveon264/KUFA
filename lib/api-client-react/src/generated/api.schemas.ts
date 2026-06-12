@@ -277,7 +277,8 @@ export interface Category {
 }
 
 export type ListingCondition =
-  (typeof ListingCondition)[keyof typeof ListingCondition];
+  | (typeof ListingCondition)[keyof typeof ListingCondition]
+  | null;
 
 export const ListingCondition = {
   new: "new",
@@ -304,7 +305,7 @@ export interface Listing {
   id: number;
   title: string;
   description: string;
-  price: number;
+  price: number | null;
   categoryId: number;
   categoryName: string;
   condition: ListingCondition;
@@ -341,9 +342,9 @@ export const CreateListingRequestCondition = {
 export interface CreateListingRequest {
   title: string;
   description: string;
-  price: number;
+  price?: number;
   categoryId: number;
-  condition: CreateListingRequestCondition;
+  condition?: CreateListingRequestCondition;
   city: string;
   lat?: number;
   lng?: number;

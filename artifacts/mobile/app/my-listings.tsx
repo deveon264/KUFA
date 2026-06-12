@@ -72,7 +72,8 @@ export default function MyListingsScreen() {
     setRefreshing(false);
   }, [refetch]);
 
-  const formatPrice = (price: number, priceType?: string | null) => {
+  const formatPrice = (price: number | null, priceType?: string | null) => {
+    if (price == null) return "Lost & Found";
     const suffix = priceType ? PRICE_TYPE_LABELS[priceType] || "" : "";
     return `N$${price.toLocaleString()}${suffix}`;
   };
