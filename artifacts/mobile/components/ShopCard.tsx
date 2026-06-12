@@ -139,12 +139,7 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
         </View>
 
         <View style={styles.statsRow}>
-          <LinearGradient
-            colors={colors.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.statPill}
-          >
+          <View style={styles.statPill}>
             {ratingValue !== null ? (
               <>
                 <Ionicons name="star" size={12} color={colors.white} />
@@ -159,18 +154,13 @@ export function ShopCard({ shop, onPress, variant = "carousel" }: ShopCardProps)
                 <Text style={styles.statPillMuted}>New</Text>
               </>
             )}
-          </LinearGradient>
-          <LinearGradient
-            colors={colors.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.statPill}
-          >
+          </View>
+          <View style={styles.statPill}>
             <Text style={styles.statPillAccent}>{productCount.toLocaleString()}</Text>
             <Text style={styles.statPillText}>
               {productCount === 1 ? "Product" : "Products"}
             </Text>
-          </LinearGradient>
+          </View>
         </View>
       </View>
     </Pressable>
@@ -288,6 +278,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       borderRadius: 10,
       paddingVertical: 8,
       paddingHorizontal: 10,
+      backgroundColor: c.accent,
     },
     statPillText: {
       fontSize: 12,
