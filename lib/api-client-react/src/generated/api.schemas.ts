@@ -36,13 +36,13 @@ export interface MarkConversationReadResponse {
   lastReadMessageId: number;
 }
 
-export type RegisterPushTokenRequestPlatform =
-  (typeof RegisterPushTokenRequestPlatform)[keyof typeof RegisterPushTokenRequestPlatform];
+export type RegisterPushTokenRequestPlatform = typeof RegisterPushTokenRequestPlatform[keyof typeof RegisterPushTokenRequestPlatform];
+
 
 export const RegisterPushTokenRequestPlatform = {
-  ios: "ios",
-  android: "android",
-  web: "web",
+  ios: 'ios',
+  android: 'android',
+  web: 'web',
 } as const;
 
 export interface RegisterPushTokenRequest {
@@ -260,12 +260,12 @@ export interface UpdateProfileRequest {
   profilePhoto?: string | null;
 }
 
-export type CategoryIconSet =
-  (typeof CategoryIconSet)[keyof typeof CategoryIconSet];
+export type CategoryIconSet = typeof CategoryIconSet[keyof typeof CategoryIconSet];
+
 
 export const CategoryIconSet = {
-  feather: "feather",
-  mci: "mci",
+  feather: 'feather',
+  mci: 'mci',
 } as const;
 
 export interface Category {
@@ -276,20 +276,19 @@ export interface Category {
   listingsCount: number;
 }
 
-export type ListingCondition =
-  | (typeof ListingCondition)[keyof typeof ListingCondition]
-  | null;
+export type ListingCondition = typeof ListingCondition[keyof typeof ListingCondition] | null;
+
 
 export const ListingCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
 export interface SellerInfo {
@@ -324,19 +323,19 @@ export interface Listing {
   distance?: number | null;
 }
 
-export type CreateListingRequestCondition =
-  (typeof CreateListingRequestCondition)[keyof typeof CreateListingRequestCondition];
+export type CreateListingRequestCondition = typeof CreateListingRequestCondition[keyof typeof CreateListingRequestCondition];
+
 
 export const CreateListingRequestCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
 export interface CreateListingRequest {
@@ -352,19 +351,19 @@ export interface CreateListingRequest {
   contactPhone?: string;
 }
 
-export type UpdateListingRequestCondition =
-  (typeof UpdateListingRequestCondition)[keyof typeof UpdateListingRequestCondition];
+export type UpdateListingRequestCondition = typeof UpdateListingRequestCondition[keyof typeof UpdateListingRequestCondition];
+
 
 export const UpdateListingRequestCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
 export interface UpdateListingRequest {
@@ -619,26 +618,25 @@ export interface SellerReviewsResponse {
   count: number;
 }
 
-export type RecordNotificationPermissionEventRequestEventType =
-  (typeof RecordNotificationPermissionEventRequestEventType)[keyof typeof RecordNotificationPermissionEventRequestEventType];
+export type RecordNotificationPermissionEventRequestEventType = typeof RecordNotificationPermissionEventRequestEventType[keyof typeof RecordNotificationPermissionEventRequestEventType];
+
 
 export const RecordNotificationPermissionEventRequestEventType = {
-  explainer_shown: "explainer_shown",
-  explainer_accept: "explainer_accept",
-  explainer_decline: "explainer_decline",
-  os_granted: "os_granted",
-  os_denied: "os_denied",
-  os_undetermined: "os_undetermined",
+  explainer_shown: 'explainer_shown',
+  explainer_accept: 'explainer_accept',
+  explainer_decline: 'explainer_decline',
+  os_granted: 'os_granted',
+  os_denied: 'os_denied',
+  os_undetermined: 'os_undetermined',
 } as const;
 
-export type RecordNotificationPermissionEventRequestPlatform =
-  | (typeof RecordNotificationPermissionEventRequestPlatform)[keyof typeof RecordNotificationPermissionEventRequestPlatform]
-  | null;
+export type RecordNotificationPermissionEventRequestPlatform = typeof RecordNotificationPermissionEventRequestPlatform[keyof typeof RecordNotificationPermissionEventRequestPlatform] | null;
+
 
 export const RecordNotificationPermissionEventRequestPlatform = {
-  ios: "ios",
-  android: "android",
-  web: "web",
+  ios: 'ios',
+  android: 'android',
+  web: 'web',
 } as const;
 
 export interface RecordNotificationPermissionEventRequest {
@@ -681,24 +679,25 @@ export interface NotificationPermissionStatsResponse {
   daily: NotificationPermissionStatsDay[];
 }
 
-export type ShopStatus = (typeof ShopStatus)[keyof typeof ShopStatus];
+export type ShopStatus = typeof ShopStatus[keyof typeof ShopStatus];
+
 
 export const ShopStatus = {
-  pending: "pending",
-  approved: "approved",
-  rejected: "rejected",
-  suspended: "suspended",
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  suspended: 'suspended',
 } as const;
 
-export type ShopSubscriptionStatus =
-  (typeof ShopSubscriptionStatus)[keyof typeof ShopSubscriptionStatus];
+export type ShopSubscriptionStatus = typeof ShopSubscriptionStatus[keyof typeof ShopSubscriptionStatus];
+
 
 export const ShopSubscriptionStatus = {
-  none: "none",
-  launch_free: "launch_free",
-  active: "active",
-  past_due: "past_due",
-  expired: "expired",
+  none: 'none',
+  launch_free: 'launch_free',
+  active: 'active',
+  past_due: 'past_due',
+  expired: 'expired',
 } as const;
 
 export interface Shop {
@@ -754,14 +753,14 @@ badge so the platform's own first-party shop never shows a misleading
   updatedAt: string;
 }
 
-export type ShopSummaryStatus =
-  (typeof ShopSummaryStatus)[keyof typeof ShopSummaryStatus];
+export type ShopSummaryStatus = typeof ShopSummaryStatus[keyof typeof ShopSummaryStatus];
+
 
 export const ShopSummaryStatus = {
-  pending: "pending",
-  approved: "approved",
-  rejected: "rejected",
-  suspended: "suspended",
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  suspended: 'suspended',
 } as const;
 
 /**
@@ -813,11 +812,11 @@ city is not in the lookup table.
 /**
  * Always `approved` — non-approved shops 404 from this endpoint.
  */
-export type ShopDetailStatus =
-  (typeof ShopDetailStatus)[keyof typeof ShopDetailStatus];
+export type ShopDetailStatus = typeof ShopDetailStatus[keyof typeof ShopDetailStatus];
+
 
 export const ShopDetailStatus = {
-  approved: "approved",
+  approved: 'approved',
 } as const;
 
 /**
@@ -851,30 +850,29 @@ export interface ShopDetail {
   productCount: number;
 }
 
-export type ShopProductDetailCondition =
-  | (typeof ShopProductDetailCondition)[keyof typeof ShopProductDetailCondition]
-  | null;
+export type ShopProductDetailCondition = typeof ShopProductDetailCondition[keyof typeof ShopProductDetailCondition] | null;
+
 
 export const ShopProductDetailCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
-export type ShopProductDetailStatus =
-  (typeof ShopProductDetailStatus)[keyof typeof ShopProductDetailStatus];
+export type ShopProductDetailStatus = typeof ShopProductDetailStatus[keyof typeof ShopProductDetailStatus];
+
 
 export const ShopProductDetailStatus = {
-  draft: "draft",
-  active: "active",
-  paused: "paused",
-  sold_out: "sold_out",
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  sold_out: 'sold_out',
 } as const;
 
 /**
@@ -962,16 +960,16 @@ export interface AdminShopOwner {
   createdAt: string;
 }
 
-export type ShopReviewEventAction =
-  (typeof ShopReviewEventAction)[keyof typeof ShopReviewEventAction];
+export type ShopReviewEventAction = typeof ShopReviewEventAction[keyof typeof ShopReviewEventAction];
+
 
 export const ShopReviewEventAction = {
-  approve: "approve",
-  reject: "reject",
-  suspend: "suspend",
-  unsuspend: "unsuspend",
-  warn: "warn",
-  delete: "delete",
+  approve: 'approve',
+  reject: 'reject',
+  suspend: 'suspend',
+  unsuspend: 'unsuspend',
+  warn: 'warn',
+  delete: 'delete',
 } as const;
 
 /**
@@ -1210,15 +1208,15 @@ export interface WarnShopRequest {
   message: string;
 }
 
-export type UpdateShopSubscriptionRequestStatus =
-  (typeof UpdateShopSubscriptionRequestStatus)[keyof typeof UpdateShopSubscriptionRequestStatus];
+export type UpdateShopSubscriptionRequestStatus = typeof UpdateShopSubscriptionRequestStatus[keyof typeof UpdateShopSubscriptionRequestStatus];
+
 
 export const UpdateShopSubscriptionRequestStatus = {
-  none: "none",
-  launch_free: "launch_free",
-  active: "active",
-  past_due: "past_due",
-  expired: "expired",
+  none: 'none',
+  launch_free: 'launch_free',
+  active: 'active',
+  past_due: 'past_due',
+  expired: 'expired',
 } as const;
 
 /**
@@ -1234,30 +1232,29 @@ export interface UpdateShopSubscriptionRequest {
   endsAt?: string | null;
 }
 
-export type ShopProductCondition =
-  | (typeof ShopProductCondition)[keyof typeof ShopProductCondition]
-  | null;
+export type ShopProductCondition = typeof ShopProductCondition[keyof typeof ShopProductCondition] | null;
+
 
 export const ShopProductCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
-export type ShopProductStatus =
-  (typeof ShopProductStatus)[keyof typeof ShopProductStatus];
+export type ShopProductStatus = typeof ShopProductStatus[keyof typeof ShopProductStatus];
+
 
 export const ShopProductStatus = {
-  draft: "draft",
-  active: "active",
-  paused: "paused",
-  sold_out: "sold_out",
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  sold_out: 'sold_out',
 } as const;
 
 export interface ShopProduct {
@@ -1279,20 +1276,19 @@ export interface ShopProduct {
   updatedAt: string;
 }
 
-export type InsertShopProductCondition =
-  | (typeof InsertShopProductCondition)[keyof typeof InsertShopProductCondition]
-  | null;
+export type InsertShopProductCondition = typeof InsertShopProductCondition[keyof typeof InsertShopProductCondition] | null;
+
 
 export const InsertShopProductCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
 export interface InsertShopProduct {
@@ -1310,30 +1306,29 @@ export interface InsertShopProduct {
   contactPhone: string;
 }
 
-export type CreateShopProductRequestCondition =
-  | (typeof CreateShopProductRequestCondition)[keyof typeof CreateShopProductRequestCondition]
-  | null;
+export type CreateShopProductRequestCondition = typeof CreateShopProductRequestCondition[keyof typeof CreateShopProductRequestCondition] | null;
+
 
 export const CreateShopProductRequestCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
-export type CreateShopProductRequestStatus =
-  (typeof CreateShopProductRequestStatus)[keyof typeof CreateShopProductRequestStatus];
+export type CreateShopProductRequestStatus = typeof CreateShopProductRequestStatus[keyof typeof CreateShopProductRequestStatus];
+
 
 export const CreateShopProductRequestStatus = {
-  draft: "draft",
-  active: "active",
-  paused: "paused",
-  sold_out: "sold_out",
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  sold_out: 'sold_out',
 } as const;
 
 export interface CreateShopProductRequest {
@@ -1351,30 +1346,29 @@ export interface CreateShopProductRequest {
   status?: CreateShopProductRequestStatus;
 }
 
-export type UpdateShopProductRequestCondition =
-  | (typeof UpdateShopProductRequestCondition)[keyof typeof UpdateShopProductRequestCondition]
-  | null;
+export type UpdateShopProductRequestCondition = typeof UpdateShopProductRequestCondition[keyof typeof UpdateShopProductRequestCondition] | null;
+
 
 export const UpdateShopProductRequestCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
-export type UpdateShopProductRequestStatus =
-  (typeof UpdateShopProductRequestStatus)[keyof typeof UpdateShopProductRequestStatus];
+export type UpdateShopProductRequestStatus = typeof UpdateShopProductRequestStatus[keyof typeof UpdateShopProductRequestStatus];
+
 
 export const UpdateShopProductRequestStatus = {
-  draft: "draft",
-  active: "active",
-  paused: "paused",
-  sold_out: "sold_out",
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  sold_out: 'sold_out',
 } as const;
 
 /**
@@ -1439,48 +1433,48 @@ export interface InsertShopProductBoost {
 }
 
 export type GetListingsParams = {
-  search?: string;
-  categoryId?: number;
-  minPrice?: number;
-  maxPrice?: number;
-  condition?: GetListingsCondition;
-  city?: string;
-  lat?: number;
-  lng?: number;
-  /**
-   * Radius in km
-   */
-  radius?: number;
-  sort?: GetListingsSort;
-  page?: number;
-  limit?: number;
-  featured?: boolean;
-  userId?: number;
+search?: string;
+categoryId?: number;
+minPrice?: number;
+maxPrice?: number;
+condition?: GetListingsCondition;
+city?: string;
+lat?: number;
+lng?: number;
+/**
+ * Radius in km
+ */
+radius?: number;
+sort?: GetListingsSort;
+page?: number;
+limit?: number;
+featured?: boolean;
+userId?: number;
 };
 
-export type GetListingsCondition =
-  (typeof GetListingsCondition)[keyof typeof GetListingsCondition];
+export type GetListingsCondition = typeof GetListingsCondition[keyof typeof GetListingsCondition];
+
 
 export const GetListingsCondition = {
-  new: "new",
-  good: "good",
-  used: "used",
-  fair: "fair",
-  poor: "poor",
-  fresh: "fresh",
-  frozen: "frozen",
-  warm: "warm",
-  cold: "cold",
+  new: 'new',
+  good: 'good',
+  used: 'used',
+  fair: 'fair',
+  poor: 'poor',
+  fresh: 'fresh',
+  frozen: 'frozen',
+  warm: 'warm',
+  cold: 'cold',
 } as const;
 
-export type GetListingsSort =
-  (typeof GetListingsSort)[keyof typeof GetListingsSort];
+export type GetListingsSort = typeof GetListingsSort[keyof typeof GetListingsSort];
+
 
 export const GetListingsSort = {
-  newest: "newest",
-  price_asc: "price_asc",
-  price_desc: "price_desc",
-  distance: "distance",
+  newest: 'newest',
+  price_asc: 'price_asc',
+  price_desc: 'price_desc',
+  distance: 'distance',
 } as const;
 
 export type MarkListingSoldBody = {
@@ -1488,29 +1482,29 @@ export type MarkListingSoldBody = {
 };
 
 export type GetConversationsParams = {
-  /**
-   * When true, return soft-deleted conversations instead of active ones
-   */
-  deleted?: boolean;
+/**
+ * When true, return soft-deleted conversations instead of active ones
+ */
+deleted?: boolean;
 };
 
 export type GetNotificationPreferencesParams = {
-  /**
-   * The calling device's Expo push token.
-   */
-  pushToken?: string;
+/**
+ * The calling device's Expo push token.
+ */
+pushToken?: string;
 };
 
 export type GetNotificationPermissionStatsParams = {
-  /**
-   * @minimum 1
-   * @maximum 365
-   */
-  days?: number;
+/**
+ * @minimum 1
+ * @maximum 365
+ */
+days?: number;
 };
 
 export type GetShopsParams = {
-  /**
+/**
  * When `true`, return shops with an active `shop_boosts` row
 (now between startsAt and endsAt) first, ordered by
 most-recently-boosted, then fill remaining slots with
@@ -1518,121 +1512,123 @@ non-boosted visible shops by `created_at` desc. Capped at 6
 entries total. Pagination is ignored for this mode.
 
  */
-  featured?: boolean;
-  /**
-   * Case-insensitive substring match against the shop name.
-   */
-  q?: string;
-  sort?: GetShopsSort;
-  /**
-   * Required for `sort=distance`; ignored otherwise.
-   */
-  lat?: number;
-  /**
-   * Required for `sort=distance`; ignored otherwise.
-   */
-  lng?: number;
-  page?: number;
-  limit?: number;
+featured?: boolean;
+/**
+ * Case-insensitive substring match against the shop name.
+ */
+q?: string;
+sort?: GetShopsSort;
+/**
+ * Required for `sort=distance`; ignored otherwise.
+ */
+lat?: number;
+/**
+ * Required for `sort=distance`; ignored otherwise.
+ */
+lng?: number;
+page?: number;
+limit?: number;
 };
 
-export type GetShopsSort = (typeof GetShopsSort)[keyof typeof GetShopsSort];
+export type GetShopsSort = typeof GetShopsSort[keyof typeof GetShopsSort];
+
 
 export const GetShopsSort = {
-  recent: "recent",
-  rating: "rating",
-  distance: "distance",
+  recent: 'recent',
+  rating: 'rating',
+  distance: 'distance',
 } as const;
 
 export type GetMyShopParams = {
-  /**
+/**
  * Restrict the lookup to this specific shop owned by the
 caller. If omitted, returns the caller's most recent shop.
 
  */
-  shopId?: number;
+shopId?: number;
 };
 
 export type UpdateMyShopParams = {
-  /**
+/**
  * Restrict the edit to this specific shop owned by the caller.
 If omitted, edits the caller's most recent shop.
 
  */
-  shopId?: number;
+shopId?: number;
 };
 
 export type AdminListShopsParams = {
-  status?: AdminListShopsStatus;
-  page?: number;
-  limit?: number;
+status?: AdminListShopsStatus;
+page?: number;
+limit?: number;
 };
 
-export type AdminListShopsStatus =
-  (typeof AdminListShopsStatus)[keyof typeof AdminListShopsStatus];
+export type AdminListShopsStatus = typeof AdminListShopsStatus[keyof typeof AdminListShopsStatus];
+
 
 export const AdminListShopsStatus = {
-  pending: "pending",
-  approved: "approved",
-  rejected: "rejected",
-  suspended: "suspended",
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  suspended: 'suspended',
 } as const;
 
 export type GetShopProductsParams = {
-  page?: number;
-  limit?: number;
+page?: number;
+limit?: number;
 };
 
 export type GetMyShopProductsParams = {
-  /**
+/**
  * Either `me` (default) or the integer id of the caller's own shop.
 
  */
-  shopId?: "me" | number;
-  /**
+shopId?: 'me' | number;
+/**
  * Filter to one of the documented status values. Unknown values
 return `400` rather than being silently ignored.
 
  */
-  status?: GetMyShopProductsStatus;
-  search?: string;
-  page?: number;
-  limit?: number;
+status?: GetMyShopProductsStatus;
+search?: string;
+page?: number;
+limit?: number;
 };
 
-export type GetMyShopProductsStatus =
-  (typeof GetMyShopProductsStatus)[keyof typeof GetMyShopProductsStatus];
+export type GetMyShopProductsStatus = typeof GetMyShopProductsStatus[keyof typeof GetMyShopProductsStatus];
+
 
 export const GetMyShopProductsStatus = {
-  draft: "draft",
-  active: "active",
-  paused: "paused",
-  sold_out: "sold_out",
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  sold_out: 'sold_out',
 } as const;
 
 export type CreateShopProductParams = {
-  /**
+/**
  * Attach the product to this specific shop owned by the caller. If
 omitted, uses the caller's most recently created shop.
 
  * @minimum 1
  */
-  shopId?: number;
+shopId?: number;
 };
 
 export type UploadShopProductImageParams = {
-  /**
+/**
  * Scope the approval check to this specific shop owned by the caller.
 If omitted, uses the caller's most recently created shop.
 
  * @minimum 1
  */
-  shopId?: number;
+shopId?: number;
 };
 
 export type GetPromotedShopProductsParams = {
-  /**
-   * Max number of products to return. Defaults to 10, capped at 20.
-   */
-  limit?: number;
+/**
+ * Max number of products to return. Defaults to 10, capped at 20.
+ */
+limit?: number;
 };
+
