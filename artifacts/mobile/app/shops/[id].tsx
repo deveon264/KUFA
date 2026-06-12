@@ -241,7 +241,7 @@ export default function ShopDetailScreen() {
         {isOwner ? (
           <View style={styles.ctaRow}>
             <Pressable
-              style={[styles.ctaPrimary, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderLight }]}
+              style={[styles.ctaPrimary, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.pillBorder }]}
               onPress={() =>
                 router.push({
                   pathname: "/shop/dashboard",
@@ -584,7 +584,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       borderRadius: 12,
       padding: 12,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
       paddingRight: 32,
     },
     bioBlockEmpty: {

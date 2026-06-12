@@ -1,1 +1,2 @@
 - [Account-resource migration](account-resource-migration.md) — Object Storage bucket + secrets (e.g. JWT_SECRET) never travel through git; re-provision per account, and dev fallbacks can mask a missing prod secret.
+- [Pill border token](pill-border-token.md) — mobile bordered pills/cards/buttons use `pillBorder` (gray in dark), not `borderLight` (purplish); borderLight stays for non-border uses (bg, ripple, stars, switch off-track).

@@ -177,7 +177,7 @@ const createStyles = (c: ColorPalette, isDark: boolean, variant: "carousel" | "g
       backgroundColor: c.card,
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
       overflow: "hidden",
       width: variant === "grid" ? "100%" : undefined,
     },

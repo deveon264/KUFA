@@ -409,7 +409,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       borderRadius: 999,
       backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
     },
     shopLogo: {
       width: 18,
@@ -461,7 +461,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       borderRadius: 999,
       backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
     },
     metaText: {
       fontSize: 12,
@@ -504,7 +504,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       borderRadius: 22,
       backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
       alignItems: "center",
       justifyContent: "center",
     },

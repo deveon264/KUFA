@@ -5,6 +5,7 @@ export type ColorPalette = {
   card: string;
   border: string;
   borderLight: string;
+  pillBorder: string;
   primary: string;
   primaryDark: string;
   primaryMuted: string;
@@ -34,6 +35,7 @@ export const lightColors: ColorPalette = {
   card: "#F7F7F7",
   border: "#E8E8E8",
   borderLight: "#D3D3D3",
+  pillBorder: "#D3D3D3",
   primary: "#E8A76F",
   primaryDark: "#D69655",
   primaryMuted: "#F4BC9C",
@@ -63,6 +65,7 @@ export const darkColors: ColorPalette = {
   card: "#242928",
   border: "#3a4340",
   borderLight: "#404560",
+  pillBorder: "#3A4340",
   primary: "#F49B4D",
   primaryDark: "#D6843A",
   primaryMuted: "#7A5530",

@@ -320,7 +320,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       borderRadius: 12,
       backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -346,7 +346,7 @@ const createStyles = (c: ColorPalette, isDark: boolean) =>
       paddingVertical: 6,
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: c.borderLight,
+      borderColor: c.pillBorder,
       backgroundColor: c.card,
     },
     chipActive: {
